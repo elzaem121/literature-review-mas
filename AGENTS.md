@@ -78,9 +78,9 @@ From `docs/plan_v2.md`, Phase 2b; the plan wins if the two differ.
 
 - Four blocks, A to D, in this order. Each block has a goal with metrics; it is done when the goal is met, or when the
   design records why it is not.
-- One change per experiment, measured on the cluster against the cluster baseline
-  (`eval/results/20261127T160606-phase1-e7f7169.json`). A change is kept only if its metric improves and no other metric
-  gets worse. Each experiment gets one row in `docs/experiments_2b.md`.
+- One change per experiment, measured on the cluster and compared with the reference run in `eval/reference.json` (it
+  starts as the cluster baseline `eval/results/20261127T160606-phase1-e7f7169.json`). A change is kept under the
+  decision rule in `docs/designs/phase2b.md` S1. Each experiment gets one row in `docs/experiments_2b.md`.
 - The university cluster's Ollama is the target hardware; all Phase 2b runs, including the latency check, run there.
 - New code comes with tests; CI is green.
 - The project owner makes the judge calibration labels by hand.
@@ -115,8 +115,11 @@ cp .env.example .env   # OPENALEX_EMAIL is required; the app refuses to start wi
 ```
 
 An Ollama-compatible model must be reachable at `OLLAMA_BASE_URL` (default `http://localhost:11434/v1`)
-before running the real pipeline (directly, via `ollama serve` + `ollama pull qwen2.5-coder:7b`, or via
-`kubectl port-forward` to a cluster-hosted model — see `README.md` and `deploy/NOTES.md`).
+before running the real pipeline: directly via `ollama serve`, or via `kubectl port-forward` to a cluster-hosted
+model (see `README.md` and `deploy/NOTES.md`). The default model is `qwen2.5-coder:7b-ctx16k` (`num_ctx` 16384);
+`make ollama-models WHERE=local` pulls the base model and creates it. The setting and the make targets land with
+Phase 2b Block A, step 2 (`docs/designs/phase2b.md`, A1); until then the default is still `qwen2.5-coder:7b`
+(`ollama pull qwen2.5-coder:7b`).
 
 All commands run from the repo root; `src` is a plain package (no editable install).
 
@@ -165,6 +168,12 @@ python -m eval.harness.truncation_check   # does Ollama truncate extraction prom
 make eval-run                             # the baseline run: REPOSITORY_BACKEND=memory, ADAPTER=phase1
 make eval-score RUN=<run_id>              # re-score saved outputs against the current gold set
 make eval-sync                            # commit and push the data folder to its backup
+
+# Block A commands (phase2b.md); not built until their steps land
+make ollama-models WHERE=local|cluster    # pull base models, check pinned digests, create the 16k models
+make eval-judge RUN=<run_id>              # judge a run's saved outputs (faithfulness, correctness); cached
+make eval-calibrate JUDGE=<judge_id>      # score one candidate judge against the owner's labels
+make eval-compare CAND=<run_id> TARGET=<metric> [BASE=<run_id>]   # wins, losses, gates, verdict (S1)
 ```
 
 ## Coding standards

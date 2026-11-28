@@ -162,8 +162,8 @@ Columns, keys and enumerations are defined in the Phase 1 design (data model) an
 
 ## 7. LLM layer
 
-- One model per role, set in settings. Roles: `search` (query expansion), `router`, `screening`, `extraction`, `summary`, `embedding`, `judge`.
-- Phase 1 defaults are the v1 models: `qwen2.5-coder:7b` on local Ollama for every LLM role, and `all-MiniLM-L6-v2` (384 dimensions, in-process) for embeddings. Phase 1 changes code, not models. Candidate models (general instruct models such as `qwen3:8b`, embedders such as `nomic-embed-text`) are benchmarked in Phase 2b with the Phase 2a eval harness; router models in Phase 3.
+- One model per role, set in settings. Roles: `search` (query expansion), `router`, `screening`, `extraction`, `summary`, `embedding`. Eval judges are not a `get_llm` role: they are eval-only (`docs/designs/phase2b.md`, S3).
+- Phase 1 defaults are the v1 models: `qwen2.5-coder:7b` on local Ollama for every LLM role (from Phase 2b Block A the default tag is the derived `qwen2.5-coder:7b-ctx16k`, which sets `num_ctx` 16384; `docs/designs/phase2b.md`, A1), and `all-MiniLM-L6-v2` (384 dimensions, in-process) for embeddings. Phase 1 changes code, not models. Candidate models (general instruct models such as `qwen3:8b`, embedders such as `nomic-embed-text`) are benchmarked in Phase 2b with the Phase 2a eval harness; router models in Phase 3.
 - `summary` uses a local model. The eval judges are set in `docs/designs/phase2b.md` (S3): `gpt-oss:20b`, then `phi4:14b`, on the cluster's Ollama; then a Groq model from an allowed family; then the Claude CLI, for faithfulness only. No judge comes from the qwen, llama, gemma or mistral families.
 - `get_llm(role)` is the only place that builds LLM clients. It returns an Instructor-patched, OpenAI-compatible client wrapped for tracing, as in v1. `get_embedder()` builds the embedder.
 - Settings are validated at startup with Pydantic Settings. API keys come from `.env` (Kubernetes Secrets from Phase 4).
@@ -178,14 +178,14 @@ Columns, keys and enumerations are defined in the Phase 1 design (data model) an
 
 ## 8. Evaluation
 
-> Metrics, datasets, thresholds and the model-selection rule are defined in `docs/designs/eval.md`; the brainstorm record is `docs/eval_notes.md`. The principles below stay as the plan-level summary.
+> Metrics, datasets and thresholds are defined in `docs/designs/eval.md`; the Phase 2b decision rule is `docs/designs/phase2b.md` S1; the brainstorm record is `docs/eval_notes.md`. The principles below stay as the plan-level summary.
 
 **Components measured:** router, search, screening, retrieval, extraction, chat answers and summary, end-to-end latency.
 
 **Principles**
 - The judge always sees the source, not only the answer.
 - The judge is calibrated against human labels before its results are trusted; the calibration result is reported.
-- The judge is never the model that generated the output.
+- The judge never comes from the family of the model that generated the output, nor from a family Phase 2b Block D may test (qwen, llama, gemma, mistral; `docs/designs/phase2b.md`, S3).
 - Datasets are fixed and versioned in `eval/`.
 - The local results file in `eval/results/` is the record; the LangSmith upload is optional.
 - Live evals run locally at each phase exit from Phase 2a on. CI runs only lint and unit tests with the fake LLM.
@@ -241,7 +241,7 @@ Input: `docs/eval_notes.md` (brainstorm record) and `docs/reviews/2a_concepts_br
 Owner decisions 2026-11-27. Phase 2b runs in four blocks, A to D, in this order.
 
 Rules:
-- One change per experiment, measured on the cluster against the cluster baseline (`eval/results/20261127T160606-phase1-e7f7169.json`). A change is kept only if its metric improves and no other metric gets worse. Each experiment gets one row in `docs/experiments_2b.md`.
+- One change per experiment, measured on the cluster against the cluster baseline (`eval/results/20261127T160606-phase1-e7f7169.json`). A change is kept under the decision rule in `docs/designs/phase2b.md` S1. Each experiment gets one row in `docs/experiments_2b.md`.
 - New code comes with tests; CI is green.
 - The project owner makes the judge calibration labels by hand.
 - Each block has a goal with metrics. A block is done when its goal is met, or when the design records why it is not.
@@ -252,7 +252,8 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 **Goal:** the full baseline is measured.
 - [x] Brainstorm (agent review) and design section (`docs/designs/phase2b.md`)
 - [ ] Pipeline context length (`num_ctx`) (backlog #38)
-- [ ] Paired model-selection rule also counts gold excludes (backlog #41)
+- [ ] Decision rule (S1) and `eval-compare`; settles backlog #41
+- [ ] Latency budget and noise from 3 cluster runs
 - [ ] Faithfulness judge under `eval/`, calibrated against owner labels (about 20–30 values)
 - [ ] Score the saved baseline extraction outputs with the faithfulness judge (faithfulness, and correctness reported without calibration)
 - [ ] Drift check and explanation notes
@@ -282,14 +283,14 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 #### Block D — Models and close
 **Goal:** the model for each role is justified by numbers.
 - [ ] Brainstorm (agent review) and design section
-- [ ] Experiment: benchmark candidate local models for screening, extraction and embedding under the paired model-selection rule in `docs/designs/eval.md`. Models are compared on one pipeline version, separately from logic changes, so each delta has one cause. Search models are not benchmarked; router models are benchmarked in Phase 3.
+- [ ] Experiment: benchmark candidate local models for screening, extraction and embedding under the decision rule (`docs/designs/phase2b.md` S1). Models are compared on one pipeline version, separately from logic changes, so each delta has one cause. Search models are not benchmarked; router models are benchmarked in Phase 3.
 - [ ] Decision record for the model per role; switch the defaults; update model references in READMEs (backlog #6). If the embedding model changes: migrate the vector column, re-embed the stored chunks, check that all `chunks` share one `embedding_model`.
 - [ ] End-to-end run
 - [ ] Small held-out topic, measured and reported
 - [ ] Full drift report; update `docs/findings.md`
 - [ ] Tag `v0.4`
 
-**Exit:** model decision record committed: the chosen models show a delta over the baseline under the model-selection rule, or the record says why the v1 models are kept; the eval shows fewer gold-`found` fields reported as `missing` or `not_reported` than the baseline; faithfulness of the baseline and of Phase 2b is reported with human–judge agreement; fake-LLM tests show each loop stops at its limit and OpenAlex retries are capped; every `found` extraction has an evidence chunk; one run stays within the latency budget; the held-out topic is reported; every experiment is logged in `docs/experiments_2b.md`.
+**Exit:** model decision record committed: the chosen models show a delta over the baseline under the decision rule (`phase2b.md` S1), or the record says why the v1 models are kept; the eval shows fewer gold-`found` fields reported as `missing` or `not_reported` than the baseline; faithfulness of the baseline and of Phase 2b is reported with human–judge agreement; fake-LLM tests show each loop stops at its limit and OpenAlex retries are capped; every `found` extraction has an evidence chunk; one run stays within the latency budget; the held-out topic is reported; every experiment is logged in `docs/experiments_2b.md`.
 
 ### Phase 3 — Chat · `v0.5`
 Musts:
@@ -327,16 +328,16 @@ Shoulds, after the exit, in this order:
 
 - **Hardware:** the target hardware is the university GPU cluster's Ollama (namespace `mas-project`, one NVIDIA A100, used by v1); decision 2026-11-28. All Phase 2b runs, including the latency check, run there; Phase 2b has no laptop runs. Development machine: MacBook Air M4 (fanless; throttles on long runs), 16 GB RAM.
 - **Budget:** free only — local Ollama plus free API tiers. Check free-tier limits when choosing the judge (Phase 2b).
-- **Latency budget:** one `new_topic` run with `target_included` = 10 on the target hardware finishes within a budget built from the measured baseline. Phase 2b must stay within it; this is checked with one cluster run in Phase 2b Block C.
-  - **Recomputed 2026-11-28 from the cluster baseline run `20261127T160606-phase1-e7f7169`, with the same formula: 145.4 s (2.4 min)**, as 27.9 s search + 25 × 1.7 s screening + 10 × 7.4 s retrieval and extraction (`eval/reports/2a_baseline.md`, "Cluster run"). The cluster GPU is shared, so timings vary; the margin on top of this figure is set in the Phase 2b Block A brainstorm.
+- **Latency budget:** one `new_topic` run with `target_included` = 10 on the target hardware finishes within a budget built from the measured baseline. Phase 2b must stay within it; this is checked in Phase 2b Block C by applying the harness formula to one eval run on the cluster, not by timing a `new_topic` run. The budget is 1.2 × the slowest of 3 cluster baseline runs; if the check fails, the candidate is run once more (`docs/designs/phase2b.md`, S2).
+  - **Recomputed 2026-11-28 from the cluster baseline run `20261127T160606-phase1-e7f7169`, with the same formula: 145.4 s (2.4 min)**, as 27.9 s search + 25 × 1.7 s screening + 10 × 7.4 s retrieval and extraction (`eval/reports/2a_baseline.md`, "Cluster run"). The cluster GPU is shared, so timings vary; the margin on top of this figure is set in `docs/designs/phase2b.md` S2.
   - History, not used in Phase 2b: the Phase 2a laptop budget, 1,640.5 s (27.3 min), built from the baseline run `20261127T095143-phase1-4fc1921` as 27.9 s search + 25 × 23.7 s screening + 10 × 102.1 s retrieval and extraction (`docs/designs/eval.md`, "Latency budget"). It leaves out PDF download, Postgres and graph overhead. One end-to-end smoke run (topic 1, 17 papers screened, 13 extracted) took 3,093 s; it is reported in `eval/reports/2a_baseline.md` and does not define the budget.
 
 ## 12. Risks
 
 | Risk | Mitigation |
 | --- | --- |
-| Cluster models lost on pod restart: the Ollama deployment has no persistent volume | Pull the base model and create the 16k model again, following `eval/README.md` ("Run on the university cluster's Ollama") |
-| Shared cluster GPU: timings vary between runs | Steps in `eval/README.md`; the latency margin is set in Phase 2b Block A (section 11) |
+| Cluster models lost on pod restart: the Ollama deployment has no persistent volume | `make ollama-models WHERE=cluster` pulls the base models, checks their digests and creates the 16k models again (`docs/designs/phase2b.md`, A1) |
+| Shared cluster GPU: timings vary between runs | Steps in `eval/README.md`; the latency margin is set in `docs/designs/phase2b.md` S2 |
 | Cluster kubeconfig expires | Download a new kubeconfig, following `deploy/NOTES.md` ("Get a kubeconfig"), linked from `eval/README.md` |
 | Small (7–8B) local models return invalid structured output | Instructor validation and retries; model per role swappable |
 | Free API limits change | Groq is only the third-choice eval judge (`docs/designs/phase2b.md`, S3); check its limits live before using it |

@@ -1,7 +1,7 @@
 # Phase 2a — Evaluation baseline
 
 *   **Author:** Mohamed Elsayed
-*   **Status:** Proposed
+*   **Status:** Proposed. Superseded by `phase2b.md` S1: goal G10, the model-selection rule, and its hard-errors gate.
 *   **Date:** 2026-11-23
 
 --------------------------------------------------------------------------------
@@ -146,6 +146,7 @@ The Phase 2a exit checks each goal with a script result or a committed file.
     section 11) is recorded from the measured baseline (see Open Question 4).
 *   **G10 — Selection rule for Phase 2b.** The paired model-selection rule is
     written down here, with its gates, before any Phase 2b benchmark run.
+    *Superseded by `phase2b.md` S1.*
 
 ## Non-Goals
 
@@ -623,6 +624,8 @@ budget, but it does not define the budget.
 
 ### Model-selection rule for Phase 2b (G10)
 
+*Superseded by [phase2b.md](phase2b.md) S1 (the decision rule). Kept for history.*
+
 Phase 2b compares a candidate with the baseline on the same frozen inputs and
 gold set, paper by paper:
 
@@ -858,7 +861,8 @@ monitoring, and recycled aggregate.
     *   The harness sends nothing to outside services except OpenAlex (search,
         metadata) and the paper hosts (PDF download).
     *   Claude is used only for the one-time labeling and the extraction
-        pre-fill, both run by hand outside the pipeline.
+        pre-fill, both run by hand outside the pipeline, except as the
+        last-fallback faithfulness judge (`phase2b.md` S3).
     *   Groq is not used in Phase 2a.
     *   No user data is involved; every input is a public open-access paper.
 *   **Copyright:** no full text enters this public repository. Only metadata,

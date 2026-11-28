@@ -1,7 +1,7 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-11-28 · state as of commit `6e52276` (a commit cannot name its own hash)
+> Last updated: 2026-11-28 · state as of commit `8659197` (a commit cannot name its own hash)
 
 ## Phase and block
 
@@ -11,26 +11,20 @@
 
 ## Last finished step
 
-- Block A design reviewed from fresh contexts (`/egm:egm-review`, consolidated mode, all five stages). Reports in
-  `docs/reviews/2b_block_a_*_report.md`; the summary with 30 action items is
-  `docs/reviews/2b_block_a_consolidated_review_report.md`.
-- All 30 action items applied to `docs/designs/phase2b.md` (status: reviewed and revised, ready for implementation).
-  The main fixes:
-  - the prompt guard now reads each attempt's own token counts, because Instructor sums them across retries, and a
-    guard error is recorded as a failed call instead of crashing the eval;
-  - calibration runs one judge at a time, with defined file formats;
-  - the verdicts (`keep`, `reject`, `no change`) and guards are defined;
-  - model identity is the base digest plus the Modelfile, so a pod restart keeps it;
-  - the A3 noise tripwire is added, along with a Risks section and rewritten rejection reasons.
-- Deferred and cut items are kept as the review triaged them. No 2026-11-28 decision was reopened.
-  `docs/decisions.md` has a row for the review resolution.
-- `AGENTS.md`: EGM defaults for Blocks B to D (questions in one list; one consolidated design review without the
-  zoom-out stages; keep the design short), with a decision row.
+- Block A design Step 1 (doc amendments), as listed in `docs/designs/phase2b.md`:
+  - `plan_v2.md`: judges are eval-only (not a `get_llm` role); the family rule; the decision rule replaces "kept only
+    if its metric improves" and the paired model-selection rule (Block A and D, rules, exit); the latency budget rule
+    (1.2 × slowest of 3, one retry, harness-formula check in Block C); the pod-restart and shared-GPU risk rows.
+  - `architecture.md`, `eval.md`, `experiments_2b.md`, `AGENTS.md`: amended. Items of `architecture.md` and `AGENTS.md`
+    that describe code not built yet are marked *(Block A)* and lose the mark in the commit that builds them.
+  - `decisions.md`: nine rows for the drafting decisions.
+- No code changed.
 
 ## Next step
 
-- Design Step 1 (doc amendments): edit `plan_v2.md`, `architecture.md`, `eval.md`, `experiments_2b.md` and
-  `AGENTS.md` as listed, and record the drafting decisions in `docs/decisions.md`. Then start A1 (Step 2).
+- Design Step 2 (A1, context length fix): `src/llm/settings.py`, `src/llm/ollama.py` (moved from
+  `eval/harness/ollama_check.py`), the run-start check, the prompt guard, provenance fields, `eval/ollama/models.txt`,
+  `make ollama-models`. Ticks the "Pipeline context length" box in `docs/plan_v2.md`.
 
 ## Open decisions
 

@@ -3,6 +3,9 @@
 How the current (Phase 1) system is built: layout, pipeline shape, the data contract of each stage, LLM access and
 configuration. The target architecture is `docs/plan_v2.md` section 5; this file describes the code as it is.
 
+Items marked *(Block A)* are specified in `docs/designs/phase2b.md` and are not built yet. Each loses its mark in the
+commit that builds it.
+
 ## Layout
 
 ```text
@@ -15,7 +18,8 @@ src/
     ingestion/  PDF download (pdf.py), chunking, retrieval, and the graph node (node.py)
     extraction/ RAG-based structured extraction (node.py, schemas.py)
   db/         SQLAlchemy models, session, repository (all SQL), Alembic migrations
-  llm/        settings.py, client.py (get_llm / get_embedder), tracing.py, fake.py, prompts/
+  llm/        settings.py, client.py (get_llm / get_embedder), tracing.py, fake.py, prompts/;
+              ollama.py (plain HTTP helpers for Ollama's native API, no LLM client) (Block A)
   ui/         Streamlit frontend (app.py)
 tests/        unit/ (unit/eval/ for the harness), e2e/, fixtures/ (golden_run.json, OpenAlex works, PDFs, review config)
 eval/
@@ -26,13 +30,18 @@ eval/
   harness/      records, scoring, gold validation, run/score/sync commands; adapters/ wraps a pipeline version
   gold_build/   the gold-set build commands (`python -m eval.gold_build <step>`)
   snapshots/v1/ frozen v1 search results, kept for history; not used by gold set v0
+  ollama/       models.txt (pinned base digests) and the Modelfiles of the derived 16k models (Block A)
+  reference.json  the last accepted run and the latency budget (Block A)
+  judge.json    the selected faithfulness judge and its calibration result (Block A)
+  calibration/  one folder per calibration attempt: scores, 2x2 table, prompt SHA (Block A)
 ```
 
 Imports are `from src.pipeline.search import ...`. Layering: api -> graph/pipeline -> llm/db; `src/llm`
 imports nothing from `src/pipeline` (the fake LLM is a registry that tests fill in `tests/fakes.py`).
 `eval/` sits beside `src/` and imports it; nothing in `src/` imports `eval/`. Pipeline code reaches the harness only
 through `eval/harness/adapters/`, and scoring and gold validation import nothing from `src/`, so they stay the same
-across pipeline versions. Other `eval/` modules import only settings (`src/llm/settings.py`); `eval/gold_build/` also
+across pipeline versions. Other `eval/` modules import only settings (`src/llm/settings.py`) and, from Block A,
+`src/llm/ollama.py` (a plain HTTP helper, not an LLM client); `eval/gold_build/` also
 reuses the OpenAlex client, `format_openalex_work` and the PDF helpers, so labeled text is the text the pipeline sees.
 
 ## Pipeline shape
@@ -96,6 +105,11 @@ on process start the lifespan marks unfinished runs `interrupted`. `src/ui/app.p
 `src/llm/client.py` is the only place that builds LLM and embedding clients: `get_llm(role)` for roles
 `search`, `screening`, `extraction` (other roles raise) returns an Instructor-patched `AsyncOpenAI` pointed
 at Ollama, wrapped for LangSmith tracing (`src/llm/tracing.py`); `get_embedder()` returns the embedder.
+*(Block A)* `get_llm(role, guard=...)` also wraps the client in the prompt guard: it raises `PromptTruncatedError`
+when one attempt's prompt plus output tokens reach `num_ctx` minus `TRUNCATION_MARGIN_TOKENS`. Before a run starts,
+`check_context_lengths` (`src/llm/ollama.py`) reads each role model's `num_ctx` and refuses a model below
+`MIN_CONTEXT_LENGTH`. The one client built outside `get_llm` is the eval-only judge (`eval/harness/judge.py`); `judge`
+is not a role.
 Every call passes `response_model=<a Pydantic schema>` to force structured JSON output. Prompts live in
 `src/llm/prompts/<role>.py`, each with a `PROMPT_VERSION`. With `PROFILE=test`, both seams return fakes.
 
@@ -103,7 +117,8 @@ Every call passes `response_model=<a Pydantic schema>` to force structured JSON 
 
 All configuration is `src/llm/settings.py` (pydantic-settings, validated at startup, read from the
 environment and `.env`): `PROFILE`, `OLLAMA_BASE_URL`, `SEARCH_MODEL` / `SCREENING_MODEL` /
-`EXTRACTION_MODEL` (default `qwen2.5-coder:7b`), `EMBEDDING_MODEL` (default
+`EXTRACTION_MODEL` (default `qwen2.5-coder:7b`; *(Block A)* `qwen2.5-coder:7b-ctx16k`), `MIN_CONTEXT_LENGTH` (16384) and
+`TRUNCATION_MARGIN_TOKENS` (256) *(Block A)*, `EMBEDDING_MODEL` (default
 `sentence-transformers/all-MiniLM-L6-v2`), `REPOSITORY_BACKEND` (`postgres` default, or `memory` for tests),
 `DATABASE_URL` (required with the postgres backend), `OPENALEX_EMAIL`
 (required), `OPENALEX_API_KEY` (optional), `LANGSMITH_TRACING`, `PDF_DIR`, `EVAL_DATA_DIR` (optional; only eval
