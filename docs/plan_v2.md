@@ -82,7 +82,7 @@ Pipeline subgraph stages (one list, used everywhere): **search → screening →
 - **LLM layer:** `get_llm(role)` and `get_embedder()` (section 7); no agent instantiates a provider client directly.
 - **Data:** one Postgres instance with pgvector for library data, run status, and (from Phase 3) LangGraph checkpoints.
 - **Cross-cutting:** LangSmith tracing, structured JSON logs, configuration via environment variables.
-- **Data flow:** user data leaves the machine only through LangSmith tracing, which can be switched off. Groq is used only by the eval judge, on eval datasets.
+- **Data flow:** user data leaves the machine only through LangSmith tracing, which can be switched off. The eval judges run on the cluster's Ollama; only if they fail calibration do eval chunks go to Groq or the Claude CLI (`docs/designs/phase2b.md`, S3).
 
 ### 5.2 Router
 
@@ -164,7 +164,7 @@ Columns, keys and enumerations are defined in the Phase 1 design (data model) an
 
 - One model per role, set in settings. Roles: `search` (query expansion), `router`, `screening`, `extraction`, `summary`, `embedding`, `judge`.
 - Phase 1 defaults are the v1 models: `qwen2.5-coder:7b` on local Ollama for every LLM role, and `all-MiniLM-L6-v2` (384 dimensions, in-process) for embeddings. Phase 1 changes code, not models. Candidate models (general instruct models such as `qwen3:8b`, embedders such as `nomic-embed-text`) are benchmarked in Phase 2b with the Phase 2a eval harness; router models in Phase 3.
-- `summary` uses a local model. `judge` uses a stronger model from a different family on a free API tier (provisional: Groq `llama-3.3-70b`).
+- `summary` uses a local model. The eval judges are set in `docs/designs/phase2b.md` (S3): `gpt-oss:20b`, then `phi4:14b`, on the cluster's Ollama; then a Groq model from an allowed family; then the Claude CLI, for faithfulness only. No judge comes from the qwen, llama, gemma or mistral families.
 - `get_llm(role)` is the only place that builds LLM clients. It returns an Instructor-patched, OpenAI-compatible client wrapped for tracing, as in v1. `get_embedder()` builds the embedder.
 - Settings are validated at startup with Pydantic Settings. API keys come from `.env` (Kubernetes Secrets from Phase 4).
 - Profiles: `local` and `test` (`test` uses a deterministic fake LLM for unit tests).
@@ -250,7 +250,7 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 
 #### Block A — Setup and judges
 **Goal:** the full baseline is measured.
-- [ ] Brainstorm (agent review) and design section
+- [x] Brainstorm (agent review) and design section (`docs/designs/phase2b.md`)
 - [ ] Pipeline context length (`num_ctx`) (backlog #38)
 - [ ] Paired model-selection rule also counts gold excludes (backlog #41)
 - [ ] Faithfulness judge under `eval/`, calibrated against owner labels (about 20–30 values)
@@ -339,7 +339,7 @@ Shoulds, after the exit, in this order:
 | Shared cluster GPU: timings vary between runs | Steps in `eval/README.md`; the latency margin is set in Phase 2b Block A (section 11) |
 | Cluster kubeconfig expires | Download a new kubeconfig, following `deploy/NOTES.md` ("Get a kubeconfig"), linked from `eval/README.md` |
 | Small (7–8B) local models return invalid structured output | Instructor validation and retries; model per role swappable |
-| Free API limits change | Groq is used only by the eval judge; check limits when choosing it |
+| Free API limits change | Groq is only the third-choice eval judge (`docs/designs/phase2b.md`, S3); check its limits live before using it |
 | No deadline → scope creep | Exit criteria per phase; `docs/backlog.md` for new ideas |
 | Long context hurts small models | Chunk retrieval by default; full paper only if the Phase 2b experiment favours it |
 | Local cluster plus native Ollama exceed 16 GB (Phase 4) | Resource limits on cluster pods; a smaller local model |
