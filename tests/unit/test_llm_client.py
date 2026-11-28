@@ -145,6 +145,23 @@ def test_the_guard_raises_when_prompt_plus_output_reach_num_ctx_minus_the_margin
     assert len(raw.calls) == 1  # a tripped guard is not retried
 
 
+def test_the_guard_raises_when_the_reported_count_is_far_below_the_characters_sent(
+    raw, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(ollama, "context_length_for", lambda model, base_url: 16384)
+    # Ollama 0.40.14 reports num_ctx / 2 + 2 for a prompt it cut: below the num_ctx limit.
+    raw.answer = ('{"value": 7}', 8194, 5)
+
+    with pytest.raises(PromptTruncatedError, match=r"sent \d+ characters.*only 8194 prompt tokens"):
+        asyncio.run(
+            get_llm("extraction").chat.completions.create(
+                model="m",
+                response_model=Answer,
+                messages=[{"role": "user", "content": "x" * 107_800}],
+            )
+        )
+
+
 def test_a_validation_retry_is_judged_on_each_attempts_own_counts(raw):
     # Three attempts of 600 + 0 tokens add up to 1800, above the 1100 limit, but each is below it.
     raw.answer = ('{"value": "not a number"}', 600, 0)

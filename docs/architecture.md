@@ -109,8 +109,8 @@ at Ollama, wrapped for LangSmith tracing (`src/llm/tracing.py`); `get_embedder()
 when one attempt's prompt plus output tokens reach `num_ctx` minus `TRUNCATION_MARGIN_TOKENS`. Before a run starts,
 `check_context_lengths` (`src/llm/ollama.py`) reads each role model's `num_ctx` and refuses a model below
 `MIN_CONTEXT_LENGTH`. The one client built outside `get_llm` is the eval-only judge (`eval/harness/judge.py`); `judge`
-is not a role. Known gap: on the cluster's Ollama 0.40.14 a prompt longer than `num_ctx` is reported at
-`num_ctx / 2 + 2` tokens, not near `num_ctx`, so the guard does not see it (`docs/STATUS.md`, open decision).
+is not a role. The guard also raises when the reported prompt tokens are below the message characters divided by 6,
+because Ollama 0.40.14 reports a cut prompt as `num_ctx / 2 + 2` (`docs/findings.md` F12).
 Every call passes `response_model=<a Pydantic schema>` to force structured JSON output. Prompts live in
 `src/llm/prompts/<role>.py`, each with a `PROMPT_VERSION`. With `PROFILE=test`, both seams return fakes.
 

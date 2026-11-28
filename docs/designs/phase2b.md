@@ -395,13 +395,14 @@ The last sentence of the third message is there because `/api/show` cannot see a
 *   In the eval, for every role model, before the one-token precheck. On failure the eval stops.
 
 **Prompt guard.** Every local-profile LLM call raises `PromptTruncatedError` (role, model, tokens, `num_ctx`) when one
-attempt's `prompt_tokens + completion_tokens ≥ num_ctx − truncation_margin_tokens`. Ollama reports the prompt count
-after truncating (2,050 reported for a 2,048 context on the laptop), so a truncated prompt shows up as a count near
-`num_ctx`, and counting the output too catches a long answer that would overflow. The check reads each attempt's
-own counts, because Instructor adds the counts of its retries together. `num_ctx` comes from the run-start check.
-When a model's `num_ctx` is unset and `min_context_length` is 0, the guard is off for that model and logs one warning.
-Call sites do not change. The cluster verification plan sends one oversized prompt to confirm the guard fires on the
-cluster's Ollama version.
+attempt's `prompt_tokens + completion_tokens ≥ num_ctx − truncation_margin_tokens`, or when its `prompt_tokens` are
+below the characters of its messages divided by 6 (`MAX_CHARS_PER_TOKEN`). Ollama reports the prompt count after
+truncating, but not always near `num_ctx`: 2,050 for a 2,048 context on the laptop, `num_ctx / 2 + 2` on the cluster's
+0.40.14 ([findings F12](findings.md)). The first check catches the laptop's count and a long answer that would
+overflow; the second catches any count, because the characters are known. The checks read each attempt's own counts,
+because Instructor adds the counts of its retries together. `num_ctx` comes from the run-start check. When a model's
+`num_ctx` is unset and `min_context_length` is 0, the guard is off for that model and logs one warning. Call sites do
+not change.
 
 **Provenance.** `RunProvenance` gains `context_lengths` (per model), `model_identities` (per model, S3) and
 `ollama_version` (from `/api/version`). All are optional, so old provenance files still load, and re-scoring an old
@@ -760,12 +761,13 @@ sentence, section 12's Groq row, and the Block A design box.
         `check_context_lengths([model], base_url, get_settings().min_context_length)`; `None` means the guard is off
         for that model;
     *   `ollama_version(base_url) -> str`, from `/api/version`;
-    *   `class PromptTruncatedError(RuntimeError)`, and a pure
-        `check_prompt_fits(role, model, prompt_tokens, completion_tokens, num_ctx, margin) -> None`;
+    *   `class PromptTruncatedError(RuntimeError)`, and two pure checks:
+        `check_prompt_fits(role, model, prompt_tokens, completion_tokens, num_ctx, margin) -> None` and
+        `check_prompt_not_cut(role, model, prompt_tokens, prompt_chars) -> None`;
     *   `install_prompt_guard(client: AsyncOpenAI, role: str, base_url: str, margin: int) -> None`: replaces
         `client.chat.completions.create` with an async wrapper that awaits the original call, gets `num_ctx` from
-        `await asyncio.to_thread(context_length_for, kwargs["model"], base_url)`, and runs `check_prompt_fits` on that
-        response's own `usage` before returning it. It sits under Instructor, so it sees each attempt's counts
+        `await asyncio.to_thread(context_length_for, kwargs["model"], base_url)`, and runs both checks on that
+        response's own `usage` and the call's messages before returning it. It sits under Instructor, so it sees each attempt's counts
         before Instructor adds them up.
 10. **`src/llm/client.py`** (Modify). Change the signature to `get_llm(role, *, guard: bool = True)`. On the `local`
     profile with `guard`, call `install_prompt_guard(client, role, settings.ollama_base_url,
@@ -834,7 +836,8 @@ sentence, section 12's Groq row, and the Block A design box.
     *   `tests/unit/test_ollama_context.py`: large enough; unset; too low; not pulled; unreachable; `minimum` 0 turns
         it off; the cache is replaced by a later check; version read.
     *   `tests/unit/test_llm_client.py`: the guard raises `PromptTruncatedError` at `num_ctx − margin` (prompt plus
-        output), passes below it, returns the parsed model; one validation retry at 9,000 prompt tokens per attempt
+        output), passes below it, raises when the reported count is far below the characters sent (8,194 for 107,800 characters),
+        returns the parsed model; one validation retry at 9,000 prompt tokens per attempt
         does not raise; `guard=False` installs nothing; the `test` profile still returns the fake.
     *   `tests/unit/eval/test_phase1_adapter.py`: a raw call that trips the guard becomes
         `ExtractionOutput(error="PromptTruncatedError: …")`, and `is_infrastructure_error` is false for it.

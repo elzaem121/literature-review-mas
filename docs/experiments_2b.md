@@ -7,3 +7,4 @@ block and a comparison against the frozen baseline, for information.
 
 | ID | Date | Block | Change | Metric | Before | After | Other metrics | Decision | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A1 | 2026-11-28 | A | #38: derived 16k model as default; fix, no metric | none (fix) | n/a | n/a | cluster checks: no truncation at 8,860 tokens; guard raises on a 20k-token prompt | fix, no metric | see git log |

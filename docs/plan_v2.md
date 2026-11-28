@@ -251,7 +251,7 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 #### Block A — Setup and judges
 **Goal:** the full baseline is measured.
 - [x] Brainstorm (agent review) and design section (`docs/designs/phase2b.md`)
-- [ ] Pipeline context length (`num_ctx`) (backlog #38)
+- [x] Pipeline context length (`num_ctx`) (backlog #38)
 - [ ] Decision rule (S1) and `eval-compare`; settles backlog #41
 - [ ] Latency budget and noise from 3 cluster runs
 - [ ] Faithfulness judge under `eval/`, calibrated against owner labels (about 20–30 values)

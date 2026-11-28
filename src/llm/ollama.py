@@ -20,6 +20,9 @@ OPENAI_SUFFIX = "/v1"
 LATEST_TAG = ":latest"
 NUM_CTX_PARAMETER = re.compile(r"^num_ctx\s+(\d+)\s*$", re.MULTILINE)
 OLLAMA_DEFAULT = "ollama_default"
+# English prose holds about 4 characters per token and PDF text fewer; a prompt that Ollama reports
+# as fewer tokens than its characters divided by this was cut, whatever count Ollama reports.
+MAX_CHARS_PER_TOKEN = 6
 MAKE_MODELS_HINT = "make ollama-models WHERE=<local|cluster>"
 
 type ContextLength = int | Literal["ollama_default"]
@@ -151,6 +154,20 @@ def check_prompt_fits(
         )
 
 
+def check_prompt_not_cut(role: str, model: str, prompt_tokens: int, prompt_chars: int) -> None:
+    """Raise when Ollama reports fewer prompt tokens than the message characters can fit in."""
+    if prompt_tokens < prompt_chars / MAX_CHARS_PER_TOKEN:
+        raise PromptTruncatedError(
+            f"{role} call to '{model}' sent {prompt_chars} characters but Ollama reports only "
+            f"{prompt_tokens} prompt tokens; Ollama cut the prompt short"
+        )
+
+
+def _message_characters(messages: list[dict]) -> int:
+    """The number of characters in the content of all messages."""
+    return sum(len(str(message["content"])) for message in messages)
+
+
 def install_prompt_guard(client: AsyncOpenAI, role: str, base_url: str, margin: int) -> None:
     """Make each call on the client raise `PromptTruncatedError` when its tokens near `num_ctx`."""
     completions = client.chat.completions
@@ -164,6 +181,9 @@ def install_prompt_guard(client: AsyncOpenAI, role: str, base_url: str, margin: 
             usage = response.usage
             check_prompt_fits(
                 role, model, usage.prompt_tokens, usage.completion_tokens, num_ctx, margin
+            )
+            check_prompt_not_cut(
+                role, model, usage.prompt_tokens, _message_characters(kwargs["messages"])
             )
         return response
 

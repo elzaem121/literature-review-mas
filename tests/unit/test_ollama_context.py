@@ -10,6 +10,7 @@ from src.llm.ollama import (
     PromptTruncatedError,
     check_context_lengths,
     check_prompt_fits,
+    check_prompt_not_cut,
     context_length_for,
     ollama_version,
 )
@@ -174,3 +175,17 @@ def test_the_prompt_fits_below_num_ctx_minus_the_margin(prompt: int, completion:
             check_prompt_fits("extraction", "m", prompt, completion, 1356, 256)
     else:
         check_prompt_fits("extraction", "m", prompt, completion, 1356, 256)
+
+
+@pytest.mark.parametrize(
+    ("reported", "characters", "raises"),
+    [(8194, 107_800, True), (8194, 49_164, False), (8194, 49_170, True), (8194, 32_000, False)],
+)
+def test_a_count_below_the_characters_over_six_means_the_prompt_was_cut(
+    reported: int, characters: int, raises: bool
+):
+    if raises:
+        with pytest.raises(PromptTruncatedError, match=f"sent {characters} characters.*{reported}"):
+            check_prompt_not_cut("extraction", "m", reported, characters)
+    else:
+        check_prompt_not_cut("extraction", "m", reported, characters)
