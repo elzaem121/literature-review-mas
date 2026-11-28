@@ -870,7 +870,9 @@ sentence, section 12's Groq row, and the Block A design box.
     *   The warning compares `model_identities[models[role]]` per role (computed from `models.txt` for runs that lack
         it, marked "assumed") and `ollama_version`.
     *   `render(Comparison) -> str`, the Markdown block; `main`, with `--base` defaulting to `reference_run`. Run IDs
-        are resolved with `outputs_dir(data_dir(), run_id)`.
+        are resolved with `outputs_dir(data_dir(), run_id)`. `compare` also takes the keyword-only `reference_file`
+        and `search_size` (for tests), and `main` reads the judge ID from `eval/judge.json` when it exists. The
+        judgment files are read through a small private model; Step 5 may switch it to `records.Judgment`.
 27. **`eval/reference.json`** (Create). `{"reference_run": "20261127T160606-phase1-e7f7169"}`.
 28. **`Makefile`** (Modify). Add the following, and add `eval-compare` to `.PHONY`:
 

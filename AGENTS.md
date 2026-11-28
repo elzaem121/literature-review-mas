@@ -168,11 +168,11 @@ make eval-run                             # the baseline run: REPOSITORY_BACKEND
 make eval-score RUN=<run_id>              # re-score saved outputs against the current gold set
 make eval-sync                            # commit and push the data folder to its backup
 make ollama-models WHERE=local|cluster    # pull base models, check pinned digests, create the 16k models
+make eval-compare CAND=<run_id> TARGET=<metric> [BASE=<run_id>]   # wins, losses, gates, verdict (S1)
 
 # Block A commands (phase2b.md); not built until their steps land
 make eval-judge RUN=<run_id>              # judge a run's saved outputs (faithfulness, correctness); cached
 make eval-calibrate JUDGE=<judge_id>      # score one candidate judge against the owner's labels
-make eval-compare CAND=<run_id> TARGET=<metric> [BASE=<run_id>]   # wins, losses, gates, verdict (S1)
 ```
 
 ## Coding standards

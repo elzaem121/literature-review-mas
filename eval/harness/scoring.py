@@ -54,8 +54,8 @@ def score(
     all_gold = load_screening_gold(gold_dir)
     screening_gold = [r for r in all_gold if r.in_screening_set]
     extraction_gold = load_extraction_gold(gold_dir)
-    first = _load_screening_run(outputs_dir / "screening_1.json")
-    second = _load_screening_run(outputs_dir / "screening_2.json")
+    first = load_screening_run(outputs_dir / "screening_1.json")
+    second = load_screening_run(outputs_dir / "screening_2.json")
     retrieval = TypeAdapter(dict[str, list[RetrievedChunk]]).validate_json(
         _read(outputs_dir / "retrieval.json")
     )
@@ -114,12 +114,14 @@ def _read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def _load_screening_run(path: Path) -> dict[str, ScreeningRecord]:
+def load_screening_run(path: Path) -> dict[str, ScreeningRecord]:
+    """Read a `screening_*.json` file into its records by paper key."""
     records = TypeAdapter(list[ScreeningRecord]).validate_json(_read(path))
     return {record.paper_key: record for record in records}
 
 
-def _model_decision(run: dict[str, ScreeningRecord], paper_key: str, run_name: str) -> str:
+def model_decision(run: dict[str, ScreeningRecord], paper_key: str, run_name: str) -> str:
+    """The screener's decision for a paper; fails if the run has no record for it."""
     if paper_key not in run:
         raise ValueError(f"{run_name} has no screening record for paper {paper_key}")
     return run[paper_key].decision
@@ -153,7 +155,7 @@ def _screening_metrics(
 ) -> dict[str, Any]:
     table = {g: dict.fromkeys(MODEL_DECISIONS, 0) for g in GOLD_DECISIONS}
     for record in gold:
-        table[record.decision][_model_decision(run, record.paper_key, "screening_1.json")] += 1
+        table[record.decision][model_decision(run, record.paper_key, "screening_1.json")] += 1
     n_include = sum(table["include"].values())
     n_exclude = sum(table["exclude"].values())
     return {
@@ -176,8 +178,8 @@ def _noise(
     flipped = [
         record
         for record in gold
-        if _model_decision(first, record.paper_key, "screening_1.json")
-        != _model_decision(second, record.paper_key, "screening_2.json")
+        if model_decision(first, record.paper_key, "screening_1.json")
+        != model_decision(second, record.paper_key, "screening_2.json")
     ]
     return {
         "flips_total": len(flipped),

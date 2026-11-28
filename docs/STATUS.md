@@ -1,7 +1,7 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-11-28 · state as of commit `facd1af` (a commit cannot name its own hash)
+> Last updated: 2026-11-28 · state as of commit `5345ab2` (a commit cannot name its own hash)
 
 ## Phase and block
 
@@ -11,24 +11,24 @@
 
 ## Last finished step
 
-- Block A design Step 2 (A1, context length fix), closed in the two commits after `facd1af`:
-  - `src/llm/settings.py` (new default `qwen2.5-coder:7b-ctx16k`, `min_context_length`, `truncation_margin_tokens`);
-    `src/llm/ollama.py` (moved helpers, `check_context_lengths`, `context_length_for`, `ollama_version`,
-    `PromptTruncatedError`, the prompt guard with its two checks); `get_llm(role, guard=...)`; the run-start check in the
-    API and the eval run; the three provenance fields; `eval/ollama/models.txt`, `eval/harness/ollama_models.py`,
-    `make ollama-models`; docs and tests. `make test` (439) and `make integration` (16) pass; ruff is clean.
-  - Cluster checks (Ollama 0.40.14): `make ollama-models WHERE=cluster` twice gives "nothing to do"; `truncation_check`
-    reports 8,860 tokens, no truncation; an eval run with `EXTRACTION_MODEL=qwen2.5-coder:7b` stops with the `num_ctx`
-    message; the guard probe (a 20k-token extraction call, twice) raises `PromptTruncatedError` both times and a 5k
-    control passes.
-  - The probe first failed: Ollama 0.40.14 reports a cut prompt as `num_ctx / 2 + 2` ([findings F12](findings.md)).
-    The owner chose option (a): the guard also compares the reported tokens with the message characters / 6
-    (`decisions.md`, `phase2b.md` A1). Ticked: the plan box; backlog #38 is Done; `experiments_2b.md` row A1.
+- Block A design Step 3 (A2, decision rule code), in the commit after `5345ab2`:
+  - `eval/harness/compare.py` (S1: wins, losses, the three gates, the verdict, the identity and Ollama-version warning,
+    `render`, `main`); `eval/reference.json` (the cluster baseline); `make eval-compare`; `scoring.py` now exports
+    `load_screening_run` and `model_decision`; `tests/unit/eval/test_compare.py` (40 tests). `make test` (479) passes;
+    ruff is clean.
+  - Check on the saved baseline: `make eval-compare CAND=20261127T160606-phase1-e7f7169 TARGET=extraction_found` gives
+    `no change` with every gate passing (no budget yet; the run's latency estimate is 145 s).
+  - Ticked: the plan box; backlog #41 is Done. Not an experiment, so no `experiments_2b.md` row. One small decision
+    row in `decisions.md` (judge format failures are skipped; an unrecorded Ollama version warns).
+  - Faithfulness and correctness are read from `judgments/<judge_id>/` in the shape the design gives for Step 5; they
+    show "not measured" until the judge exists.
 
 ## Next step
 
-- Design Step 3 (A2, decision rule code): `eval/harness/scoring.py` renames, `eval/harness/compare.py`,
-  `eval/reference.json`, `make eval-compare`.
+- Design Step 4 (A3, latency and noise): after one warm-up call, two more `make eval-run` runs on the cluster and
+  `make eval-score` on each; check their `model_identities` against the baseline's; write `latency_budget_s` and
+  `latency_runs` to `eval/reference.json`; run `make eval-compare` on the three pairs and check the noise tripwire.
+  Needs the cluster port-forward.
 
 ## Open decisions
 
