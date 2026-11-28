@@ -1,7 +1,7 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-11-28 · state as of commit `1ac0d50` (a commit cannot name its own hash)
+> Last updated: 2026-11-28 · state as of commit `6e52276` (a commit cannot name its own hash)
 
 ## Phase and block
 
@@ -11,20 +11,26 @@
 
 ## Last finished step
 
-- Block A design drafted (EGM draft) from the brief: `docs/designs/phase2b.md` (status Proposed), with the shared
-  rules for all blocks (S1 decision rule, S2 latency budget, S3 judge contract) and Block A items A1 to A5. Working
-  draft: `docs/reviews/2b_block_a_design_draft.md`.
-- The owner settled the brief's open decisions while drafting: `num_ctx` check at run start and in the eval precheck,
-  plus a raising per-call guard in `get_llm`; reference run in `eval/reference.json`; calibration from a top-k 2 run
-  plus synthetic negatives (at least 5 hard ones); judges `gpt-oss:20b`, then `phi4:14b`, then Groq, then the Claude
-  CLI (faithfulness only); barred judge families qwen, llama, gemma, mistral; one judge call per value.
-- `plan_v2.md`: Block A design box ticked; the Groq lines (sections 5.1, 7, 12) now point to the design's judge order.
+- Block A design reviewed from fresh contexts (`/egm:egm-review`, consolidated mode, all five stages). Reports in
+  `docs/reviews/2b_block_a_*_report.md`; the summary with 30 action items is
+  `docs/reviews/2b_block_a_consolidated_review_report.md`.
+- All 30 action items applied to `docs/designs/phase2b.md` (status: reviewed and revised, ready for implementation).
+  The main fixes:
+  - the prompt guard now reads each attempt's own token counts, because Instructor sums them across retries, and a
+    guard error is recorded as a failed call instead of crashing the eval;
+  - calibration runs one judge at a time, with defined file formats;
+  - the verdicts (`keep`, `reject`, `no change`) and guards are defined;
+  - model identity is the base digest plus the Modelfile, so a pod restart keeps it;
+  - the A3 noise tripwire is added, along with a Risks section and rewritten rejection reasons.
+- Deferred and cut items are kept as the review triaged them. No 2026-11-28 decision was reopened.
+  `docs/decisions.md` has a row for the review resolution.
+- `AGENTS.md`: EGM defaults for Blocks B to D (questions in one list; one consolidated design review without the
+  zoom-out stages; keep the design short), with a decision row.
 
 ## Next step
 
-- Review the design from a fresh context: `/egm:egm-review docs/designs/phase2b.md` (reports to `docs/reviews/`).
-  After the review, record the drafting decisions in `docs/decisions.md` and apply the remaining doc amendments
-  (design, "Detailed Implementation Plan", step 1), then start A1.
+- Design Step 1 (doc amendments): edit `plan_v2.md`, `architecture.md`, `eval.md`, `experiments_2b.md` and
+  `AGENTS.md` as listed, and record the drafting decisions in `docs/decisions.md`. Then start A1 (Step 2).
 
 ## Open decisions
 
