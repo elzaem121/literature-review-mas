@@ -1,7 +1,7 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-11-28 · state as of commit `5345ab2` (a commit cannot name its own hash)
+> Last updated: 2026-11-28 · state as of commit `426bc0d` (a commit cannot name its own hash)
 
 ## Phase and block
 
@@ -11,24 +11,26 @@
 
 ## Last finished step
 
-- Block A design Step 3 (A2, decision rule code), in the commit after `5345ab2`:
-  - `eval/harness/compare.py` (S1: wins, losses, the three gates, the verdict, the identity and Ollama-version warning,
-    `render`, `main`); `eval/reference.json` (the cluster baseline); `make eval-compare`; `scoring.py` now exports
-    `load_screening_run` and `model_decision`; `tests/unit/eval/test_compare.py` (40 tests). `make test` (479) passes;
-    ruff is clean.
-  - Check on the saved baseline: `make eval-compare CAND=20261127T160606-phase1-e7f7169 TARGET=extraction_found` gives
-    `no change` with every gate passing (no budget yet; the run's latency estimate is 145 s).
-  - Ticked: the plan box; backlog #41 is Done. Not an experiment, so no `experiments_2b.md` row. One small decision
-    row in `decisions.md` (judge format failures are skipped; an unrecorded Ollama version warns).
-  - Faithfulness and correctness are read from `judgments/<judge_id>/` in the shape the design gives for Step 5; they
-    show "not measured" until the judge exists.
+- Block A design Step 4 (A3, latency and noise), in the commit after `426bc0d`:
+  - Two more cluster runs after a warm-up call: `20261128T210403-phase1-426bc0d` and `20261128T214017-phase1-426bc0d`
+    (both `complete`, scored with `make eval-score`). A first attempt at the second run failed on a dropped
+    port-forward and wrote no results file; it was re-run, not counted.
+  - Model identity is the same in both (`dae161e27b0e+b3273d3b96d4`, Ollama 0.40.14). The baseline file records no
+    identity, so `eval-compare` against it warns.
+  - `eval/reference.json` now holds `latency_budget_s` = 174.48 (1.2 × 145.4 s, the slowest of 145.4, 135.1 and
+    123.2 s) and `latency_runs`.
+  - Noise: on all three pairs every metric has 0 wins and 0 losses, every gate passes, and screening flips are 0.
+    The tripwire is not tripped, so no `decisions.md` row. Numbers are in `eval/reports/2b_block_a.md` (created; the
+    later steps add their sections).
+  - Ticked the plan box; updated the budget in `docs/plan_v2.md` section 11. Not an experiment, so no
+    `experiments_2b.md` row. Tests were not changed (no code change).
 
 ## Next step
 
-- Design Step 4 (A3, latency and noise): after one warm-up call, two more `make eval-run` runs on the cluster and
-  `make eval-score` on each; check their `model_identities` against the baseline's; write `latency_budget_s` and
-  `latency_runs` to `eval/reference.json`; run `make eval-compare` on the three pairs and check the noise tripwire.
-  Needs the cluster port-forward.
+- Design Step 5 (A4, judge build, selection and calibration): pull the judges on the cluster (check free GPU memory
+  first), build the judge under `eval/`, make the calibration sets, and get the owner's labels. The owner labels about
+  30 values; this step stops there until the labels exist. Needs the cluster port-forward.
+- The owner runs `make eval-sync` for the two new runs' outputs (not run by the agent).
 
 ## Open decisions
 

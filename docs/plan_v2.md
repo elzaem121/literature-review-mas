@@ -253,7 +253,7 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 - [x] Brainstorm (agent review) and design section (`docs/designs/phase2b.md`)
 - [x] Pipeline context length (`num_ctx`) (backlog #38)
 - [x] Decision rule (S1) and `eval-compare`; settles backlog #41
-- [ ] Latency budget and noise from 3 cluster runs
+- [x] Latency budget and noise from 3 cluster runs
 - [ ] Faithfulness judge under `eval/`, calibrated against owner labels (about 20–30 values)
 - [ ] Score the saved baseline extraction outputs with the faithfulness judge (faithfulness, and correctness reported without calibration)
 - [ ] Drift check and explanation notes
@@ -330,6 +330,7 @@ Shoulds, after the exit, in this order:
 - **Budget:** free only — local Ollama plus free API tiers. Check free-tier limits when choosing the judge (Phase 2b).
 - **Latency budget:** one `new_topic` run with `target_included` = 10 on the target hardware finishes within a budget built from the measured baseline. Phase 2b must stay within it; this is checked in Phase 2b Block C by applying the harness formula to one eval run on the cluster, not by timing a `new_topic` run. The budget is 1.2 × the slowest of 3 cluster baseline runs; if the check fails, the candidate is run once more (`docs/designs/phase2b.md`, S2).
   - **Recomputed 2026-11-28 from the cluster baseline run `20261127T160606-phase1-e7f7169`, with the same formula: 145.4 s (2.4 min)**, as 27.9 s search + 25 × 1.7 s screening + 10 × 7.4 s retrieval and extraction (`eval/reports/2a_baseline.md`, "Cluster run"). The cluster GPU is shared, so timings vary; the margin on top of this figure is set in `docs/designs/phase2b.md` S2.
+  - **Set 2026-11-28 from 3 cluster runs: 174.48 s (2.9 min)** = 1.2 × 145.4 s, the slowest of the three estimates (145.4, 135.1 and 123.2 s). It is `latency_budget_s` in `eval/reference.json`; `eval/reports/2b_block_a.md` has the runs.
   - History, not used in Phase 2b: the Phase 2a laptop budget, 1,640.5 s (27.3 min), built from the baseline run `20261127T095143-phase1-4fc1921` as 27.9 s search + 25 × 23.7 s screening + 10 × 102.1 s retrieval and extraction (`docs/designs/eval.md`, "Latency budget"). It leaves out PDF download, Postgres and graph overhead. One end-to-end smoke run (topic 1, 17 papers screened, 13 extracted) took 3,093 s; it is reported in `eval/reports/2a_baseline.md` and does not define the budget.
 
 ## 12. Risks
@@ -357,7 +358,7 @@ Shoulds, after the exit, in this order:
 
 ## 14. Open questions
 
-- ~~What is the per-run latency budget?~~ Answered in Phase 2a: 1,640.5 s on the laptop; recomputed for the cluster on 2026-11-28: 145.4 s (section 11).
+- ~~What is the per-run latency budget?~~ Answered in Phase 2a: 1,640.5 s on the laptop; recomputed for the cluster on 2026-11-28: 145.4 s, and set with its margin from 3 cluster runs at 174.48 s (section 11).
 - ~~Is the v1 GPU cluster still available as a fallback if laptop inference misses the budget?~~ Answered 2026-11-27: yes. It is the same cluster (namespace `mas-project`); its Ollama (one A100) runs the evals and reproduces the laptop baseline scores (`eval/reports/2a_baseline.md`, "Cluster run"). It is the target hardware, and all Phase 2b runs are on it (section 11).
 - Evaluation design: the brainstorm questions in `docs/eval_notes.md` are answered (2026-11-23); the remaining details are settled in `docs/designs/eval.md`. The baseline is the Phase 1 system with the v1 models; the model benchmark and any embedding change are Phase 2b tasks.
 
