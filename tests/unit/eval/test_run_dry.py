@@ -364,6 +364,11 @@ def test_an_unreachable_model_before_the_run_stops_it_without_saving_anything(
         raise OllamaCheckError("Ollama model 'qwen2.5-coder:7b' is not pulled")
 
     monkeypatch.setattr(run_module, "precheck_models", precheck_models)
+    monkeypatch.setattr(
+        run_module,
+        "check_context_lengths",
+        lambda models, base_url, minimum: dict.fromkeys(models, 16384),
+    )
 
     with pytest.raises(OllamaCheckError, match="not pulled"):
         run(workspace)
