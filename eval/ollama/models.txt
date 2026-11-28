@@ -1,0 +1,4 @@
+# derived_tag modelfile base_tag pinned_base_digest
+# Paths are relative to the repository root. `make ollama-models WHERE=local|cluster` creates every
+# derived model listed here and refuses a base model whose digest does not start with the pinned one.
+qwen2.5-coder:7b-ctx16k eval/ollama/Modelfile qwen2.5-coder:7b dae161e27b0e

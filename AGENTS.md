@@ -117,9 +117,8 @@ cp .env.example .env   # OPENALEX_EMAIL is required; the app refuses to start wi
 An Ollama-compatible model must be reachable at `OLLAMA_BASE_URL` (default `http://localhost:11434/v1`)
 before running the real pipeline: directly via `ollama serve`, or via `kubectl port-forward` to a cluster-hosted
 model (see `README.md` and `deploy/NOTES.md`). The default model is `qwen2.5-coder:7b-ctx16k` (`num_ctx` 16384);
-`make ollama-models WHERE=local` pulls the base model and creates it. The setting and the make targets land with
-Phase 2b Block A, step 2 (`docs/designs/phase2b.md`, A1); until then the default is still `qwen2.5-coder:7b`
-(`ollama pull qwen2.5-coder:7b`).
+`make ollama-models WHERE=local` pulls the base model and creates it (`docs/designs/phase2b.md`, A1). A run fails at
+start when a role model's `num_ctx` is below `MIN_CONTEXT_LENGTH`.
 
 All commands run from the repo root; `src` is a plain package (no editable install).
 
@@ -168,9 +167,9 @@ python -m eval.harness.truncation_check   # does Ollama truncate extraction prom
 make eval-run                             # the baseline run: REPOSITORY_BACKEND=memory, ADAPTER=phase1
 make eval-score RUN=<run_id>              # re-score saved outputs against the current gold set
 make eval-sync                            # commit and push the data folder to its backup
+make ollama-models WHERE=local|cluster    # pull base models, check pinned digests, create the 16k models
 
 # Block A commands (phase2b.md); not built until their steps land
-make ollama-models WHERE=local|cluster    # pull base models, check pinned digests, create the 16k models
 make eval-judge RUN=<run_id>              # judge a run's saved outputs (faithfulness, correctness); cached
 make eval-calibrate JUDGE=<judge_id>      # score one candidate judge against the owner's labels
 make eval-compare CAND=<run_id> TARGET=<metric> [BASE=<run_id>]   # wins, losses, gates, verdict (S1)

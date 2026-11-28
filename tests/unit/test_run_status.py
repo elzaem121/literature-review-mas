@@ -1,4 +1,7 @@
+import asyncio
+
 import pytest
+import requests
 
 from src.db.models import Run
 from src.db.repository import normalize_doi
@@ -31,6 +34,55 @@ def test_unfinished_runs_report_their_stored_step_and_partial_payload(api, statu
     assert (response.current_step, response.status_message) == ("screening", "Screening papers")
     assert response.raw_papers_count == 5
     assert response.screening_results is None
+
+
+def _pending_run(api, monkeypatch: pytest.MonkeyPatch, profile: str):
+    """Switch to `profile` and store a pending run; return the repository and the run id."""
+    from src.db.repository import get_repository
+    from src.llm.settings import get_settings
+
+    monkeypatch.setenv("PROFILE", profile)
+    get_settings.cache_clear()
+    repository = get_repository()
+    return repository, repository.create_run("question", {}, {"profile": profile})
+
+
+def test_a_failed_context_check_ends_the_run_failed_with_its_message(
+    api, monkeypatch: pytest.MonkeyPatch
+):
+    from src.llm.ollama import OllamaContextError
+
+    def refuse(models: list[str], base_url: str, minimum: int):
+        raise OllamaContextError("Ollama model 'm' has num_ctx 2048, below 16384.")
+
+    monkeypatch.setattr(api, "check_context_lengths", refuse)
+    repository, run_id = _pending_run(api, monkeypatch, "local")
+
+    asyncio.run(api.run_graph_in_background(run_id, {"status_message": "start"}))
+
+    run = repository.get_run(run_id)
+    assert run.status == "failed"
+    assert run.status_message == "Pipeline failed: Ollama model 'm' has num_ctx 2048, below 16384."
+
+
+def test_the_test_profile_makes_no_http_call_to_check_the_context(
+    api, monkeypatch: pytest.MonkeyPatch
+):
+    def fail(*args, **kwargs):
+        pytest.fail("the test profile must not call Ollama")
+
+    async def no_steps(initial_state):
+        return
+        yield
+
+    monkeypatch.setattr(requests, "get", fail)
+    monkeypatch.setattr(requests, "post", fail)
+    monkeypatch.setattr(api.workflow_app, "astream", no_steps)
+    repository, run_id = _pending_run(api, monkeypatch, "test")
+
+    asyncio.run(api.run_graph_in_background(run_id, {"status_message": "start"}))
+
+    assert repository.get_run(run_id).status == "completed"
 
 
 def test_status_returns_the_provenance_stored_on_the_run(api):
@@ -84,9 +136,9 @@ def test_provenance_records_models_prompt_versions_and_profile(api):
 
     assert provenance == {
         "models": {
-            "search": "qwen2.5-coder:7b",
-            "screening": "qwen2.5-coder:7b",
-            "extraction": "qwen2.5-coder:7b",
+            "search": "qwen2.5-coder:7b-ctx16k",
+            "screening": "qwen2.5-coder:7b-ctx16k",
+            "extraction": "qwen2.5-coder:7b-ctx16k",
         },
         "prompt_versions": {
             "search": search.PROMPT_VERSION,

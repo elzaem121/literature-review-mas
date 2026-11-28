@@ -17,10 +17,11 @@ import openai
 import pytest
 
 from eval.harness import run as run_module
-from eval.harness.ollama_check import OllamaCheckError
+from eval.harness.ollama_models import identity
 from eval.harness.run import RunSummary, run_eval
 from eval.harness.score import score_run
 from src.llm.fake import Messages, get_fake_answers, set_fake_answers
+from src.llm.ollama import OllamaCheckError
 from src.llm.settings import get_settings
 from src.pipeline.screening.screening_schemas import PaperScreeningResult, ScreeningDecision
 
@@ -80,7 +81,12 @@ def ollama(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
 
     monkeypatch.setattr(run_module, "precheck_models", check_models)
     monkeypatch.setattr(run_module, "check_models", check_models)
-    monkeypatch.setattr(run_module, "configured_context_length", lambda model, base_url: 16384)
+    monkeypatch.setattr(
+        run_module,
+        "check_context_lengths",
+        lambda models, base_url, minimum: dict.fromkeys(models, 16384),
+    )
+    monkeypatch.setattr(run_module, "ollama_version", lambda base_url: "0.9.9")
     return asked
 
 
@@ -137,12 +143,17 @@ def test_the_provenance_records_the_system_and_the_frozen_inputs(
     assert provenance["incomplete_reason"] is None
     assert provenance["adapter"] == "phase1"
     assert provenance["models"] == {
-        "search": "qwen2.5-coder:7b",
-        "screening": "qwen2.5-coder:7b",
-        "extraction": "qwen2.5-coder:7b",
+        "search": "qwen2.5-coder:7b-ctx16k",
+        "screening": "qwen2.5-coder:7b-ctx16k",
+        "extraction": "qwen2.5-coder:7b-ctx16k",
     }
-    assert provenance["ollama_digests"] == {"qwen2.5-coder:7b": "sha256:fixture"}
+    assert provenance["ollama_digests"] == {"qwen2.5-coder:7b-ctx16k": "sha256:fixture"}
     assert provenance["context_length"] == 16384
+    assert provenance["context_lengths"] == {"qwen2.5-coder:7b-ctx16k": 16384}
+    assert provenance["model_identities"] == {
+        "qwen2.5-coder:7b-ctx16k": identity("qwen2.5-coder:7b-ctx16k", {})
+    }
+    assert provenance["ollama_version"] == "0.9.9"
     assert provenance["gold_version"] == "gold"
     assert provenance["snapshot_retrieved_at"] == {
         "ta_mini": "2026-11-23T10:00:00Z",
@@ -159,7 +170,7 @@ def test_the_run_prints_its_progress_per_stage(
 
     lines = capsys.readouterr().out.splitlines()
     stages = [line for line in lines if not line.startswith("screening pass") or "done" in line]
-    assert lines[0] == "checking models: qwen2.5-coder:7b"
+    assert lines[0] == "checking models: qwen2.5-coder:7b-ctx16k"
     assert lines[1] == "models ready, context length 16384"
     assert [line for line in lines if line.startswith("screening pass 1/2:")] == [
         "screening pass 1/2: ta_mini, 5 papers",
@@ -181,7 +192,7 @@ def test_the_models_are_checked_once_before_and_once_after_the_run(
 ):
     run(workspace)
 
-    assert ollama == [["qwen2.5-coder:7b"], ["qwen2.5-coder:7b"]]
+    assert ollama == [["qwen2.5-coder:7b-ctx16k"], ["qwen2.5-coder:7b-ctx16k"]]
 
 
 def test_the_screening_numbers_match_the_hand_computed_expectation(
@@ -330,7 +341,12 @@ def test_ollama_failing_after_the_run_makes_it_incomplete(
 
     monkeypatch.setattr(run_module, "precheck_models", precheck_models)
     monkeypatch.setattr(run_module, "check_models", check_models)
-    monkeypatch.setattr(run_module, "configured_context_length", lambda model, base_url: 16384)
+    monkeypatch.setattr(
+        run_module,
+        "check_context_lengths",
+        lambda models, base_url, minimum: dict.fromkeys(models, 16384),
+    )
+    monkeypatch.setattr(run_module, "ollama_version", lambda base_url: "0.9.9")
 
     summary = run(workspace)
 

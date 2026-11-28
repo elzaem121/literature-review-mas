@@ -29,13 +29,8 @@ from eval.harness.gold import (
     load_screening_gold,
     load_search_snapshot,
 )
-from eval.harness.ollama_check import (
-    OllamaCheckError,
-    check_models,
-    configured_context_length,
-    is_infrastructure_error,
-    precheck_models,
-)
+from eval.harness.ollama_check import is_infrastructure_error, precheck_models
+from eval.harness.ollama_models import identity
 from eval.harness.records import (
     ExtractionOutput,
     RetrievedChunk,
@@ -47,6 +42,12 @@ from eval.harness.records import (
 from eval.harness.score import score_run
 from eval.harness.scoring import RESULTS_DIR
 from eval.harness.topics import TOPICS_DIR, Topic, load_topic
+from src.llm.ollama import (
+    OllamaCheckError,
+    check_context_lengths,
+    check_models,
+    ollama_version,
+)
 from src.llm.settings import get_settings
 
 SCREENING_PASSES = 2
@@ -225,10 +226,11 @@ async def run_eval(
     system = adapter.provenance()
     models = sorted(set(system["models"].values()))
     _progress(f"checking models: {', '.join(models)}")
-    digests = precheck_models(models, settings.ollama_base_url)
-    context_length = configured_context_length(
-        system["models"]["extraction"], settings.ollama_base_url
+    context_lengths = check_context_lengths(
+        models, settings.ollama_base_url, settings.min_context_length
     )
+    digests = precheck_models(models, settings.ollama_base_url)
+    context_length = context_lengths[system["models"]["extraction"]]
     _progress(f"models ready, context length {context_length}")
     started_at = datetime.now(UTC)
     git_commit = _git_commit()
@@ -265,6 +267,9 @@ async def run_eval(
         started_at=f"{started_at:%Y-%m-%dT%H:%M:%SZ}",
         ollama_digests=digests,
         context_length=context_length,
+        context_lengths=context_lengths,
+        model_identities={tag: identity(tag, digests) for tag in models},
+        ollama_version=ollama_version(settings.ollama_base_url),
         gold_version=gold_dir.name,
         snapshot_retrieved_at={
             topic_id: load_search_snapshot(gold_dir, topic_id).retrieved_at

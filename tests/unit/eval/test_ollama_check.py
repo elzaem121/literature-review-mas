@@ -4,13 +4,12 @@ import pytest
 import requests
 
 from eval.harness import ollama_check
-from eval.harness.ollama_check import (
+from eval.harness.ollama_check import is_infrastructure_error, precheck_models
+from src.llm.ollama import (
     OllamaCheckError,
     check_models,
     configured_context_length,
-    is_infrastructure_error,
     native_root,
-    precheck_models,
 )
 
 BASE_URL = "http://localhost:11434/v1"
@@ -65,7 +64,10 @@ def test_a_model_that_is_not_pulled_is_named_with_the_command_to_pull_it(request
     with pytest.raises(OllamaCheckError) as error:
         check_models(["qwen2.5-coder:7b", "mistral:7b"], BASE_URL)
 
-    assert str(error.value) == "Ollama model 'mistral:7b' is not pulled (ollama pull mistral:7b)"
+    assert str(error.value) == (
+        "Ollama model 'mistral:7b' is not pulled (ollama pull mistral:7b, "
+        "or make ollama-models WHERE=<local|cluster> for a derived model)"
+    )
 
 
 @pytest.mark.parametrize(

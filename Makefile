@@ -1,4 +1,4 @@
-.PHONY: up migrate test integration eval-run eval-score eval-sync hooks
+.PHONY: up migrate test integration eval-run eval-score eval-sync hooks ollama-models
 
 ADAPTER ?= phase1
 
@@ -22,6 +22,9 @@ eval-score:
 
 eval-sync:
 	python -m eval.harness.sync
+
+ollama-models:
+	python -m eval.harness.ollama_models --where $(WHERE)
 
 hooks:
 	ln -sf "$(CURDIR)/scripts/check_status_updated.sh" "$$(git rev-parse --git-path hooks)/commit-msg"

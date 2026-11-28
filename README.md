@@ -74,7 +74,7 @@ GPU, rather than a laptop, the constraint on throughput.
 |---|---|
 | Deployment | `ollama-deployment` (`ollama/ollama:latest`), 1 replica |
 | GPU | `nvidia.com/gpu: 1` (requests = limits) |
-| Model | `qwen2.5-coder:7b` |
+| Model | `qwen2.5-coder:7b-ctx16k` (`qwen2.5-coder:7b` with `num_ctx 16384`) |
 | Service | ClusterIP on port 11434 |
 
 Ollama is tuned for this workload: `OLLAMA_NUM_PARALLEL=4` matches the screening agent's
@@ -140,7 +140,8 @@ statistic.
 
 ## Getting started
 
-**Prerequisites:** Docker, and access to an Ollama instance running `qwen2.5-coder:7b`.
+**Prerequisites:** Docker, and access to an Ollama instance running `qwen2.5-coder:7b-ctx16k`. Locally,
+`make ollama-models WHERE=local` pulls `qwen2.5-coder:7b` and creates it; on the cluster, `make ollama-models WHERE=cluster`.
 
 If Ollama runs on a Kubernetes cluster, open a tunnel to it first:
 
@@ -173,7 +174,9 @@ backend refuses to start if `OPENALEX_EMAIL` is missing.
 | `OPENALEX_EMAIL` | required | backend (OpenAlex contact email) |
 | `PROFILE` | `local` | backend (`test` swaps in a fake LLM, embedder, OpenAlex and PDFs) |
 | `OLLAMA_BASE_URL` | `http://localhost:11434/v1` | backend |
-| `SEARCH_MODEL`, `SCREENING_MODEL`, `EXTRACTION_MODEL` | `qwen2.5-coder:7b` | backend (model per role) |
+| `SEARCH_MODEL`, `SCREENING_MODEL`, `EXTRACTION_MODEL` | `qwen2.5-coder:7b-ctx16k` | backend (model per role) |
+| `MIN_CONTEXT_LENGTH` | `16384` | backend (a run fails at start if a role model's `num_ctx` is lower; 0 turns the check off) |
+| `TRUNCATION_MARGIN_TOKENS` | `256` | backend (a call fails as truncated within this many tokens of `num_ctx`) |
 | `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | backend |
 | `PDF_DIR` | `pdfs_auto` | backend |
 | `REPOSITORY_BACKEND` | `postgres` | backend (`memory` keeps runs and papers in process memory; used by `make test`) |

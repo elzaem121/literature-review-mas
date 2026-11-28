@@ -19,6 +19,7 @@ from eval.harness.ollama_check import is_infrastructure_error
 from eval.harness.records import SCORED_FIELDS, RetrievedChunk
 from eval.harness.topics import Topic, load_topic
 from src.llm.fake import get_fake_answers, set_fake_answers
+from src.llm.ollama import PromptTruncatedError
 from src.pipeline.extraction.schemas import ExtractedPaperInfo
 from src.pipeline.ingestion.chunking import chunk_pages
 from src.pipeline.ingestion.retrieval import FIELD_QUERIES, RETRIEVAL_TOP_K
@@ -114,9 +115,9 @@ def test_the_provenance_names_the_models_prompts_and_retrieval_settings(
 
     assert provenance == {
         "models": {
-            "search": "qwen2.5-coder:7b",
+            "search": "qwen2.5-coder:7b-ctx16k",
             "screening": "other-model:1b",
-            "extraction": "qwen2.5-coder:7b",
+            "extraction": "qwen2.5-coder:7b-ctx16k",
         },
         "prompt_versions": {"search": "v1", "screening": "v1", "extraction": "v1"},
         "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
@@ -229,6 +230,24 @@ def test_extract_maps_the_scored_fields_and_keeps_the_raw_answer(topic: Topic, p
     assert output.fields[0].paper_key == "WA1"
     assert output.raw["limitations"] == "not explicitly specified"
     assert output.raw["paper_type"] == "qualitative interview study"
+
+
+def test_a_tripped_prompt_guard_becomes_an_extraction_error_not_an_infrastructure_error(
+    monkeypatch: pytest.MonkeyPatch, topic: Topic, pages: list[str]
+):
+    async def truncated(**kwargs: Any) -> dict[str, Any]:
+        raise PromptTruncatedError(
+            "extraction call to 'm' used 20000 prompt and 10 completion tokens"
+        )
+
+    monkeypatch.setattr(phase1, "extract_from_retrieved_chunks", truncated)
+    adapter = Phase1Adapter()
+
+    output = run(adapter.extract(PAPER, adapter.retrieve("WA1", pages), topic))
+
+    assert output.fields == []
+    assert output.error.startswith("PromptTruncatedError: extraction call to 'm' used 20000")
+    assert not is_infrastructure_error(output.error)
 
 
 def test_extract_sends_the_pipelines_messages_for_the_retrieved_chunks(

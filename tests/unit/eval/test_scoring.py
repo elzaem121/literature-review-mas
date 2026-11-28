@@ -48,6 +48,27 @@ def test_the_results_file_names_the_run_and_copies_its_provenance():
     assert results["provenance"]["context_length"] == "ollama_default"
 
 
+def test_an_old_run_without_the_new_provenance_fields_is_rescored_without_them():
+    results = score(FIXTURES / "runs" / "complete", GOLD_DIR, search_size=SEARCH_SIZE)
+
+    assert "context_lengths" not in results["provenance"]
+    assert "model_identities" not in results["provenance"]
+    assert "ollama_version" not in results["provenance"]
+
+
+def test_a_run_with_the_new_provenance_fields_keeps_them(run_dir: Path):
+    def add(data: Any) -> None:
+        data.update(context_lengths={"m": 16384}, model_identities={"m": "abc"}, ollama_version="1")
+
+    edit(run_dir / "provenance.json", add)
+
+    provenance = scored(run_dir)["provenance"]
+
+    assert provenance["context_lengths"] == {"m": 16384}
+    assert provenance["model_identities"] == {"m": "abc"}
+    assert provenance["ollama_version"] == "1"
+
+
 def test_the_gold_by_model_table_per_topic_and_pooled(run_dir: Path):
     screening = scored(run_dir)["screening"]
 

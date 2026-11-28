@@ -65,7 +65,7 @@ def test_freeze_search_stores_the_papers_the_query_and_how_they_were_made(
     assert snapshot.topic_id == "ta_mini"
     assert snapshot.fallback_used is False
     assert snapshot.synthetic_abstract.startswith("Social media use among adolescents")
-    assert snapshot.search_model == "qwen2.5-coder:7b"
+    assert snapshot.search_model == "qwen2.5-coder:7b-ctx16k"
     assert snapshot.search_prompt_version == "v1"
     assert snapshot.openalex_params == {
         "target_output_count": SEARCH_TARGET_OUTPUT_COUNT,

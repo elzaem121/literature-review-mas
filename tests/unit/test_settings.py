@@ -6,16 +6,18 @@ from pydantic import ValidationError
 from src.llm.settings import Settings, get_settings
 
 
-def test_v1_models_are_the_defaults(monkeypatch: pytest.MonkeyPatch):
+def test_the_derived_16k_model_is_the_default(monkeypatch: pytest.MonkeyPatch):
     for name in ("SEARCH_MODEL", "SCREENING_MODEL", "EXTRACTION_MODEL", "EMBEDDING_MODEL"):
         monkeypatch.delenv(name, raising=False)
 
     settings = get_settings()
 
-    assert settings.search_model == "qwen2.5-coder:7b"
-    assert settings.screening_model == "qwen2.5-coder:7b"
-    assert settings.extraction_model == "qwen2.5-coder:7b"
+    assert settings.search_model == "qwen2.5-coder:7b-ctx16k"
+    assert settings.screening_model == "qwen2.5-coder:7b-ctx16k"
+    assert settings.extraction_model == "qwen2.5-coder:7b-ctx16k"
     assert settings.embedding_model == "sentence-transformers/all-MiniLM-L6-v2"
+    assert settings.min_context_length == 16384
+    assert settings.truncation_margin_tokens == 256
 
 
 def test_postgres_is_the_default_backend_and_needs_a_database_url(

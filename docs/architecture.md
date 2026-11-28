@@ -19,7 +19,7 @@ src/
     extraction/ RAG-based structured extraction (node.py, schemas.py)
   db/         SQLAlchemy models, session, repository (all SQL), Alembic migrations
   llm/        settings.py, client.py (get_llm / get_embedder), tracing.py, fake.py, prompts/;
-              ollama.py (plain HTTP helpers for Ollama's native API, no LLM client) (Block A)
+              ollama.py (plain HTTP helpers for Ollama's native API and the prompt guard, no LLM client)
   ui/         Streamlit frontend (app.py)
 tests/        unit/ (unit/eval/ for the harness), e2e/, fixtures/ (golden_run.json, OpenAlex works, PDFs, review config)
 eval/
@@ -30,7 +30,7 @@ eval/
   harness/      records, scoring, gold validation, run/score/sync commands; adapters/ wraps a pipeline version
   gold_build/   the gold-set build commands (`python -m eval.gold_build <step>`)
   snapshots/v1/ frozen v1 search results, kept for history; not used by gold set v0
-  ollama/       models.txt (pinned base digests) and the Modelfiles of the derived 16k models (Block A)
+  ollama/       models.txt (pinned base digests) and the Modelfiles of the derived 16k models
   reference.json  the last accepted run and the latency budget (Block A)
   judge.json    the selected faithfulness judge and its calibration result (Block A)
   calibration/  one folder per calibration attempt: scores, 2x2 table, prompt SHA (Block A)
@@ -105,11 +105,12 @@ on process start the lifespan marks unfinished runs `interrupted`. `src/ui/app.p
 `src/llm/client.py` is the only place that builds LLM and embedding clients: `get_llm(role)` for roles
 `search`, `screening`, `extraction` (other roles raise) returns an Instructor-patched `AsyncOpenAI` pointed
 at Ollama, wrapped for LangSmith tracing (`src/llm/tracing.py`); `get_embedder()` returns the embedder.
-*(Block A)* `get_llm(role, guard=...)` also wraps the client in the prompt guard: it raises `PromptTruncatedError`
+`get_llm(role, guard=...)` also wraps the client in the prompt guard: it raises `PromptTruncatedError`
 when one attempt's prompt plus output tokens reach `num_ctx` minus `TRUNCATION_MARGIN_TOKENS`. Before a run starts,
 `check_context_lengths` (`src/llm/ollama.py`) reads each role model's `num_ctx` and refuses a model below
 `MIN_CONTEXT_LENGTH`. The one client built outside `get_llm` is the eval-only judge (`eval/harness/judge.py`); `judge`
-is not a role.
+is not a role. Known gap: on the cluster's Ollama 0.40.14 a prompt longer than `num_ctx` is reported at
+`num_ctx / 2 + 2` tokens, not near `num_ctx`, so the guard does not see it (`docs/STATUS.md`, open decision).
 Every call passes `response_model=<a Pydantic schema>` to force structured JSON output. Prompts live in
 `src/llm/prompts/<role>.py`, each with a `PROMPT_VERSION`. With `PROFILE=test`, both seams return fakes.
 
@@ -117,8 +118,8 @@ Every call passes `response_model=<a Pydantic schema>` to force structured JSON 
 
 All configuration is `src/llm/settings.py` (pydantic-settings, validated at startup, read from the
 environment and `.env`): `PROFILE`, `OLLAMA_BASE_URL`, `SEARCH_MODEL` / `SCREENING_MODEL` /
-`EXTRACTION_MODEL` (default `qwen2.5-coder:7b`; *(Block A)* `qwen2.5-coder:7b-ctx16k`), `MIN_CONTEXT_LENGTH` (16384) and
-`TRUNCATION_MARGIN_TOKENS` (256) *(Block A)*, `EMBEDDING_MODEL` (default
+`EXTRACTION_MODEL` (default `qwen2.5-coder:7b-ctx16k`), `MIN_CONTEXT_LENGTH` (16384) and
+`TRUNCATION_MARGIN_TOKENS` (256), `EMBEDDING_MODEL` (default
 `sentence-transformers/all-MiniLM-L6-v2`), `REPOSITORY_BACKEND` (`postgres` default, or `memory` for tests),
 `DATABASE_URL` (required with the postgres backend), `OPENALEX_EMAIL`
 (required), `OPENALEX_API_KEY` (optional), `LANGSMITH_TRACING`, `PDF_DIR`, `EVAL_DATA_DIR` (optional; only eval

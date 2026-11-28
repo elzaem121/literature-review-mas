@@ -15,9 +15,11 @@ class Settings(BaseSettings):
 
     profile: Literal["local", "test"] = "local"
     ollama_base_url: str = "http://localhost:11434/v1"
-    search_model: str = "qwen2.5-coder:7b"
-    screening_model: str = "qwen2.5-coder:7b"
-    extraction_model: str = "qwen2.5-coder:7b"
+    search_model: str = "qwen2.5-coder:7b-ctx16k"
+    screening_model: str = "qwen2.5-coder:7b-ctx16k"
+    extraction_model: str = "qwen2.5-coder:7b-ctx16k"
+    min_context_length: int = 16384  # smallest num_ctx a role model may have; 0 turns the check off
+    truncation_margin_tokens: int = 256  # the prompt guard fires within this many tokens of num_ctx
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     repository_backend: Literal["memory", "postgres"] = "postgres"
     database_url: str | None = None

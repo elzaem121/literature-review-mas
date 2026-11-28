@@ -104,7 +104,7 @@ def test_start_pipeline_stores_review_run_and_provenance(
             "additional_info": None,
         }
         assert run.result["provenance"]["profile"] == "test"
-        assert run.result["provenance"]["models"]["screening"] == "qwen2.5-coder:7b"
+        assert run.result["provenance"]["models"]["screening"] == "qwen2.5-coder:7b-ctx16k"
         assert run.result["provenance"]["prompt_versions"]["extraction"] == "v1"
         assert run.result["raw_papers_count"] == 5
 

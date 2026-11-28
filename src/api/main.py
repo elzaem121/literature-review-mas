@@ -9,6 +9,7 @@ from src.api.schemas import ResearchRequest, ResearchResponse, ScreeningResults
 from src.db.models import Run
 from src.db.repository import get_repository
 from src.graph.graph import app as workflow_app
+from src.llm.ollama import check_context_lengths
 from src.llm.prompts import extraction as extraction_prompts
 from src.llm.prompts import screening as screening_prompts
 from src.llm.prompts import search as search_prompts
@@ -74,9 +75,17 @@ async def run_graph_in_background(run_id: uuid.UUID, initial_state: dict):
     This function runs independently in the background.
     It uses astream() to capture the state AFTER EVERY AGENT finishes.
     """
+    settings = get_settings()
     repository = get_repository()
     status_message = initial_state["status_message"]
     try:
+        if settings.profile != "test":
+            models = sorted(
+                {settings.search_model, settings.screening_model, settings.extraction_model}
+            )
+            await asyncio.to_thread(
+                check_context_lengths, models, settings.ollama_base_url, settings.min_context_length
+            )
         await asyncio.to_thread(repository.start_run, run_id)
         # workflow_app.astream() yields the state step-by-step!
         async with root_trace(str(run_id)):

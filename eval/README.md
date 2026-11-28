@@ -63,10 +63,14 @@ make eval-sync
 2,050 seen), so every eval run, including the baseline, uses a derived model with an explicit context length:
 
 ```bash
-ollama create qwen2.5-coder:7b-ctx16k -f eval/ollama/Modelfile
-export SEARCH_MODEL=qwen2.5-coder:7b-ctx16k SCREENING_MODEL=qwen2.5-coder:7b-ctx16k EXTRACTION_MODEL=qwen2.5-coder:7b-ctx16k
+make ollama-models WHERE=local              # pulls the base model, creates qwen2.5-coder:7b-ctx16k
 python -m eval.harness.truncation_check     # now reports truncated: False
 ```
+
+`qwen2.5-coder:7b-ctx16k` is the default model of all three roles, so no model variables need exporting. Every run
+checks that each role model sets a `num_ctx` of at least `MIN_CONTEXT_LENGTH` and stops with a message if not. The check
+reads the model's own Modelfile, so it cannot see a server-wide `OLLAMA_CONTEXT_LENGTH`: on a server that sets one, the
+check fails although the context is large enough; set `MIN_CONTEXT_LENGTH=0` there.
 
 ### Run on the university cluster's Ollama
 
@@ -78,17 +82,13 @@ the laptop and runs the eval in minutes instead of hours; it is the reference fo
 # Terminal 1: keep open. Local port 11435, because a local Ollama usually holds 11434.
 kubectl port-forward svc/ollama-service 11435:11434 -n mas-project
 
-# Terminal 2: pull the base model and create the 16k model on the cluster.
+# Terminal 2: pull the base model, check its pinned digest, and create the 16k model on the cluster.
 # Do this again after every pod restart: the deployment has no storage volume, so pulled models are lost.
-kubectl get pods -n mas-project                 # note the Running ollama-deployment pod
-POD=<the running pod>
-kubectl exec -n mas-project $POD -- ollama pull qwen2.5-coder:7b
-kubectl cp eval/ollama/Modelfile mas-project/$POD:/tmp/Modelfile
-kubectl exec -n mas-project $POD -- ollama create qwen2.5-coder:7b-ctx16k -f /tmp/Modelfile
+# It prints "nothing to do" when the model is already there.
+make ollama-models WHERE=cluster
 
 # Run the eval against the cluster. Set the URL for this command only; do not change .env.
-M=qwen2.5-coder:7b-ctx16k
-OLLAMA_BASE_URL=http://localhost:11435/v1 SEARCH_MODEL=$M SCREENING_MODEL=$M EXTRACTION_MODEL=$M make eval-run
+OLLAMA_BASE_URL=http://localhost:11435/v1 make eval-run
 ```
 
 The first call after a pod restart takes over a minute while the model loads into GPU memory. The cluster GPU is

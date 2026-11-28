@@ -70,7 +70,7 @@ def score(
     return {
         "run_id": outputs_dir.name,
         "status": provenance.status,
-        "provenance": provenance.model_dump(),
+        "provenance": provenance.model_dump(exclude_unset=True),
         "screening": _screening_section(screening_gold, first),
         "noise": _noise(screening_gold, first, second),
         "search": _search_section(gold_dir, all_gold, snapshots, search_size),

@@ -89,3 +89,6 @@ class RunProvenance(BaseModel):
     concurrency: int
     gold_version: str
     snapshot_retrieved_at: dict[str, str]
+    context_lengths: dict[str, int | str] | None = None
+    model_identities: dict[str, str] | None = None
+    ollama_version: str | None = None

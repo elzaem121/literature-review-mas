@@ -12,7 +12,7 @@ open-weight models without external API costs or rate limits.
 | Deployment | `ollama-deployment` (1 replica, `ollama/ollama:latest`) |
 | Service | `ollama-service` — ClusterIP, port 11434 |
 | GPU | `nvidia.com/gpu: 1` (requests = limits) |
-| Model | `qwen2.5-coder:7b` (4.7 GB) |
+| Model | `qwen2.5-coder:7b` (4.7 GB) and the derived `qwen2.5-coder:7b-ctx16k` (`num_ctx 16384`; `make ollama-models WHERE=cluster`) |
 
 ## Ollama configuration
 
@@ -112,9 +112,9 @@ slower, but no cluster required.
 Then, on any platform:
 
     ollama serve                        # runs on http://localhost:11434
-    ollama pull qwen2.5-coder:7b
+    make ollama-models WHERE=local      # pulls qwen2.5-coder:7b and creates qwen2.5-coder:7b-ctx16k
     ollama list
-    ollama run qwen2.5-coder:7b         # quick sanity check
+    ollama run qwen2.5-coder:7b-ctx16k  # quick sanity check
 
 No configuration change is needed: `OLLAMA_BASE_URL` already defaults to
 `http://localhost:11434/v1`.

@@ -24,6 +24,7 @@ from src.db.memory_repository import InMemoryRepository
 from src.db.records import NewChunk
 from src.graph.nodes import screening_node
 from src.llm.client import get_llm
+from src.llm.ollama import PromptTruncatedError
 from src.llm.prompts import extraction as extraction_prompt
 from src.llm.prompts import screening as screening_prompt
 from src.llm.prompts import search as search_prompt
@@ -53,7 +54,7 @@ SCREENING_BUCKETS = {
     "excluded_papers": "exclude",
     "uncertain_papers": "uncertain",
 }
-EXTRACTION_ERRORS = (openai.OpenAIError, InstructorError)
+EXTRACTION_ERRORS = (openai.OpenAIError, InstructorError, PromptTruncatedError)
 
 
 def v1_status(value: str) -> FieldStatus:
@@ -83,7 +84,9 @@ def extraction_messages(
 
 async def reported_prompt_tokens(messages: list[dict[str, str]]) -> int:
     """The prompt token count Ollama reports for one extraction call (for the truncation check)."""
-    _, completion = await get_llm("extraction").chat.completions.create_with_completion(
+    _, completion = await get_llm(
+        "extraction", guard=False
+    ).chat.completions.create_with_completion(
         model=get_settings().extraction_model,
         response_model=ExtractedPaperInfo,
         messages=messages,
