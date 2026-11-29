@@ -4,6 +4,8 @@ from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, Field
 
+from eval.harness.judge_prompts import CorrectnessVerdict, FaithfulnessVerdict
+
 ScoredField = Literal["method", "dataset", "task", "main_findings", "limitations"]
 SCORED_FIELDS: tuple[str, ...] = get_args(ScoredField)
 
@@ -92,3 +94,42 @@ class RunProvenance(BaseModel):
     context_lengths: dict[str, int | str] | None = None
     model_identities: dict[str, str] | None = None
     ollama_version: str | None = None
+
+
+JudgmentFlag = Literal["quote_not_in_context", "format_failure"]
+
+
+class Judgment(BaseModel):
+    """One judge verdict under its cache key; `paper_key` is the item id for calibration items."""
+
+    key: str
+    paper_key: str
+    field: str
+    value: str
+    verdict: FaithfulnessVerdict | CorrectnessVerdict | None
+    flags: list[JudgmentFlag] = Field(default_factory=list)
+
+
+class CalibrationItem(BaseModel):
+    """One value and the chunks it is judged against; the owner does not see its kind."""
+
+    item_id: str
+    field: ScoredField
+    value: str
+    chunks: list[str]
+
+
+class CalibrationResult(BaseModel):
+    """A judge's agreement with the owner's labels; `table` is the 2x2 plus format failures."""
+
+    n: int
+    agree: int
+    unfaithful: int
+    caught: int
+    hard: int
+    hard_caught: int
+    table: dict[str, int]
+    recall_by_kind: dict[str, float]
+    format_failures: int
+    passed: bool
+    repeat_diff: int | None = None

@@ -235,3 +235,123 @@ def test_a_run_without_retrieval_for_a_gold_paper_is_an_error(run_dir: Path):
 
     with pytest.raises(ValueError, match="retrieval.json has no entry for.*WB1"):
         scored(run_dir)
+
+
+FOUND = [
+    ("WA1", "method"),
+    ("WA1", "dataset"),
+    ("WA1", "main_findings"),
+    ("WB1", "task"),
+    ("WB1", "main_findings"),
+]
+
+
+def write_judgments(run_dir: Path, name: str, rows: list[tuple[str, str, dict[str, Any] | None]]):
+    """Write a judgments file; each row is (paper, field, verdict dict or None)."""
+    judgments = {
+        f"k{number}": {
+            "key": f"k{number}",
+            "paper_key": paper,
+            "field": field,
+            "value": "v",
+            "verdict": verdict,
+            "flags": ["format_failure"] if verdict is None else [],
+        }
+        for number, (paper, field, verdict) in enumerate(rows)
+    }
+    path = run_dir / "judgments" / "j1" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(judgments), encoding="utf-8")
+
+
+def supported(quote: str = "q") -> dict[str, str]:
+    return {"verdict": "supported", "support_quote": quote, "reason": "r"}
+
+
+def unsupported() -> dict[str, str]:
+    return {"verdict": "unsupported", "support_quote": "", "reason": "r"}
+
+
+@pytest.fixture
+def judge_file(tmp_path: Path) -> Path:
+    path = tmp_path / "judge.json"
+    path.write_text(json.dumps({"judge_id": "j1"}), encoding="utf-8")
+    return path
+
+
+def scored_with(run_dir: Path, judge_file: Path) -> dict[str, Any]:
+    return score(run_dir, GOLD_DIR, search_size=SEARCH_SIZE, judge_file=judge_file)
+
+
+def test_a_run_without_a_judge_file_is_scored_exactly_as_before(run_dir: Path, tmp_path: Path):
+    write_judgments(run_dir, "faithfulness.json", [(p, f, supported()) for p, f in FOUND])
+
+    results = scored_with(run_dir, tmp_path / "no-such-judge.json")
+
+    assert "faithfulness" not in results and "correctness" not in results
+    assert results == scored(run_dir)
+
+
+def test_a_judge_file_but_an_unjudged_run_adds_no_sections(run_dir: Path, judge_file: Path):
+    results = scored_with(run_dir, judge_file)
+
+    assert "faithfulness" not in results and "correctness" not in results
+
+
+def test_faithfulness_is_the_share_of_found_values_the_judge_supports(
+    run_dir: Path, judge_file: Path
+):
+    verdicts = [supported(), supported(), unsupported(), supported(), unsupported()]
+    write_judgments(run_dir, "faithfulness.json", [(p, f, v) for (p, f), v in zip(FOUND, verdicts)])
+    correct = {"correct": "yes", "reason": "r"}
+    wrong = {"correct": "partial", "reason": "r"}
+    write_judgments(
+        run_dir,
+        "correctness.json",
+        [(p, f, v) for (p, f), v in zip(FOUND, [correct, correct, wrong, correct, wrong])],
+    )
+
+    results = scored_with(run_dir, judge_file)
+
+    faithfulness = results["faithfulness"]
+    assert faithfulness["judge_id"] == "j1"
+    assert kn(faithfulness["pooled"]) == (3, 5)
+    assert kn(faithfulness["fields"]["main_findings"]) == (0, 2)
+    assert kn(faithfulness["fields"]["method"]) == (1, 1)
+    assert kn(faithfulness["fields"]["limitations"]) == (0, 0)
+    assert faithfulness["quote_not_in_context"] == 0
+    assert kn(results["correctness"]["pooled"]) == (3, 5)
+    assert results["correctness"]["calibrated"] is False
+
+
+def test_a_supported_verdict_flagged_for_its_quote_is_not_faithful_and_is_counted(
+    run_dir: Path, judge_file: Path
+):
+    write_judgments(run_dir, "faithfulness.json", [(p, f, supported()) for p, f in FOUND])
+    write_judgments(run_dir, "correctness.json", [(p, f, None) for p, f in FOUND])
+    path = run_dir / "judgments" / "j1" / "faithfulness.json"
+    data = json.loads(path.read_text("utf-8"))
+    data["k0"]["flags"] = ["quote_not_in_context"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    results = scored_with(run_dir, judge_file)
+
+    assert kn(results["faithfulness"]["pooled"]) == (4, 5)
+    assert results["faithfulness"]["quote_not_in_context"] == 1
+    assert results["correctness"]["format_failures"] == 5
+    assert kn(results["correctness"]["pooled"]) == (0, 0)
+
+
+def test_judgments_that_do_not_cover_the_found_values_are_refused(run_dir: Path, judge_file: Path):
+    write_judgments(run_dir, "faithfulness.json", [(p, f, supported()) for p, f in FOUND[:4]])
+    write_judgments(run_dir, "correctness.json", [(p, f, None) for p, f in FOUND])
+
+    with pytest.raises(ValueError, match="faithfulness.json is out of date"):
+        scored_with(run_dir, judge_file)
+
+
+def test_scoring_with_judgments_twice_gives_the_same_results(run_dir: Path, judge_file: Path):
+    write_judgments(run_dir, "faithfulness.json", [(p, f, supported()) for p, f in FOUND])
+    write_judgments(run_dir, "correctness.json", [(p, f, None) for p, f in FOUND])
+
+    assert scored_with(run_dir, judge_file) == scored_with(run_dir, judge_file)

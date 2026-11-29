@@ -48,3 +48,50 @@ What this does and does not show: the model's answers did not change between thr
 decision rule's threshold of 2 is not being set against any observed noise yet. Latency did vary, by 18% between the
 fastest and slowest estimate (123.2 to 145.4 s); the 20% margin covers that spread, and the slowest run is the baseline
 itself. The faithfulness judge's repeat difference (S3) is measured in Step 5.
+
+## Judge build and calibration set (A4, design Step 5)
+
+Status: the judge step and the calibration set are built; the owner's labels are the next input. No judge has been
+scored, so there is no calibration result, no `eval/judge.json` and no baseline faithfulness number yet.
+
+**Judges pulled** (cluster Ollama 0.40.14; the slice is 40,192 MiB and qwen used 8,740 MiB before the pulls, so about
+31 GB was free). `make ollama-models WHERE=cluster` created both derived models; the base digests are pinned in
+`eval/ollama/models.txt`.
+
+| Judge | Base digest | Size on disk | GPU memory loaded at `num_ctx` 16384 (qwen evicted) | Fits |
+| --- | --- | --- | --- | --- |
+| `gpt-oss:20b-ctx16k` | `f38aa0c53da5` | 13 GB | 14.5 GB | yes |
+| `phi4:14b-ctx16k` | `ac896e5b8b34` | 9.1 GB | 22.1 GB | yes |
+
+Memory was read with `nvidia-smi` in the pod. Both fit, so no judge was skipped for memory. The base tags exist in the
+Ollama library (`gpt-oss:20b`, `phi4:14b`). `OLLAMA_MAX_LOADED_MODELS=1`, so loading a judge evicts qwen; the eval's
+one-token precheck reloads qwen before any timed run.
+
+**Calibration run.** `20261128T215416-phase1-k2-8b88c65` (adapter `phase1-k2`, top 2 chunks per field; calibration-only,
+not an experiment, not compared). `complete`, 0 failed calls. Against the baseline it shows what fewer chunks do:
+retrieval recall@5 falls from 6/29 to 3/29 (only two chunks are kept) and `found` from 25/29 to 17/29 gold fields. The
+working tree had the new adapter uncommitted when the run started, so its `git_commit` (`8b88c65`) is the parent.
+
+**Calibration set** (`<data>/labeling/calibration_v1/`, 30 items, seed 20261128): 16 natural values from the k2 run,
+6 leave-one-out (gold quote removed from the chunks, from the baseline and the k2 run), 4 swaps (a baseline value with
+another paper's chunks) and 4 number perturbations of baseline values with their own chunks. No item pairs a
+baseline value with its own unchanged baseline chunks. Ids `i01` to `i30` follow a seeded shuffle. The owner's sheet
+shows no kind or source. The largest item has 27.7k characters of chunks, so every judge call fits in `num_ctx` 16384.
+
+**Judge prompt frozen:** version `v1`, SHA `8383188636fd60573410642a712b4ab09886f7b05a1557644304a1767caacf94`
+(also in `meta.json`), recorded before the owner's labels exist.
+
+**Format check before labels.** One `gpt-oss:20b-ctx16k` pass over three calibration items (no labels involved, results
+not kept) gave valid JSON each time in 5 to 13 s per call. This shows the format works with Instructor's JSON mode;
+it says nothing about agreement. `phi4` has not been run.
+
+**Deviations from the design text** (the design section is amended to match):
+
+*   `rebuild_context` lives in `eval/harness/text.py`, not `judge.py`; `judge.py` imports it, which avoids an import
+    cycle with `calibration.py`.
+*   The quote check looks for the quote in any single chunk. The design said `joined_runs`; the judge sees the chunks
+    as separate blocks, so a quote spanning two blocks is not a verbatim span of what it saw.
+*   Leave-one-out removes only the chunks that hold the start or the end of the gold quote (in rank order), not
+    every chunk up to them, so the rest of the context stays natural.
+*   Added: `items.html` (the page the owner reads), `meta.json`, and `calibration status` (counts and the top-up
+    size).

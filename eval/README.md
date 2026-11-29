@@ -101,6 +101,25 @@ answers, screens the screening set twice, retrieves and extracts the extraction-
 `incomplete` and is not scored. Re-scoring after correcting a gold label needs no model call, and gives the same file
 for the same outputs and gold set.
 
+## Judge calibration (Block A, `docs/designs/phase2b.md` A4)
+
+The faithfulness judge is scored against your labels before its numbers are used. The set is built from the saved
+`phase1-k2` run and the baseline; it lives in `<EVAL_DATA_DIR>/labeling/calibration_v1/`.
+
+```bash
+python -m eval.harness.calibration build --k2-run <k2_run_id> --base-run <baseline_run_id>   # once; refuses to overwrite
+python -m eval.harness.calibration status      # after labelling: counts, and whether a top-up is needed
+python -m eval.harness.calibration top-up N    # N more items, if status asks for them; label the new rows too
+make eval-calibrate JUDGE=gpt-oss-20b-ctx16k   # one candidate judge at a time (needs the cluster port-forward)
+make eval-calibrate JUDGE=<selected> REPEAT=1  # once, for the selected judge: the repeat-run difference
+```
+
+Open `items.html` to read each item and fill `labels.csv`, one row per `item_id`. `label` is `supported`, `partial` or
+`unsupported`, judged from the chunks shown and nothing else (not the paper's title, not what you know of the paper).
+Put `yes` in `uninformative` for a generic value such as "empirical study": it counts as faithful. `note` is free text.
+A run is refused while any label is empty. `key.json` (each item's kind) is the answer key: do not open it before you
+finish.
+
 ## Tests
 
 `make test` covers the scoring, validation and build logic on the fake surface and fixtures in `tests/fixtures/eval/`

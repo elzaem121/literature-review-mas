@@ -1,0 +1,184 @@
+import asyncio
+import json
+import shutil
+from pathlib import Path
+from typing import Any
+
+import pytest
+from pydantic import BaseModel, TypeAdapter
+
+from eval.gold_build.files import write_json
+from eval.harness.adapters.phase1 import extraction_messages
+from eval.harness.judge import (
+    check_revision_rule,
+    correctness_call,
+    faithfulness_call,
+    judge_run,
+    load_judgments,
+)
+from eval.harness.judge_prompts import CorrectnessVerdict, FaithfulnessVerdict, prompt_sha
+from eval.harness.records import RetrievedChunk
+from eval.harness.text import rebuild_context
+
+FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "eval"
+GOLD_DIR = FIXTURES / "gold"
+JUDGE_ID = "gpt-oss-20b-ctx16k"
+
+
+class FakeJudge:
+    """Answers every call with a fixed verdict and records the messages it was sent."""
+
+    tag = "gpt-oss:20b-ctx16k"
+    identity = "digest+modelfile"
+
+    def __init__(self, quote: str = "") -> None:
+        self.quote = quote
+        self.calls: list[tuple[str, str, type[BaseModel]]] = []
+
+    async def judge(self, system: str, user: str, schema: type[BaseModel]) -> BaseModel:
+        self.calls.append((system, user, schema))
+        if schema is FaithfulnessVerdict:
+            return FaithfulnessVerdict(verdict="supported", support_quote=self.quote, reason="r")
+        return CorrectnessVerdict(correct="yes", reason="r")
+
+
+@pytest.fixture
+def run_dir(tmp_path: Path) -> Path:
+    shutil.copytree(FIXTURES / "runs" / "complete", tmp_path / "complete")
+    return tmp_path / "complete"
+
+
+def run[T](coroutine: Any) -> T:
+    return asyncio.run(coroutine)
+
+
+def retrieved(run_dir: Path, paper_key: str) -> list[RetrievedChunk]:
+    data = TypeAdapter(dict[str, list[RetrievedChunk]]).validate_json(
+        (run_dir / "retrieval.json").read_text("utf-8")
+    )
+    return data[paper_key]
+
+
+def test_rebuild_context_is_the_chunks_of_the_extraction_prompt_in_order(run_dir: Path):
+    chunks = retrieved(run_dir, "WA1")
+    prompt = extraction_messages({"title": "T"}, chunks, "RQ")[1]["content"]
+
+    position = 0
+    for text in rebuild_context(chunks):
+        position = prompt.index(text, position) + len(text)
+
+    assert len(rebuild_context(chunks)) == len(chunks)
+
+
+def test_the_faithfulness_input_has_no_gold_quote_and_the_correctness_input_no_chunks(
+    run_dir: Path, tmp_path: Path
+):
+    gold_dir = tmp_path / "gold"
+    shutil.copytree(GOLD_DIR, gold_dir)
+    gold = json.loads((gold_dir / "extraction.json").read_text("utf-8"))
+    for paper in gold:
+        for field in paper["fields"]:
+            field["quote"] = f"GOLDMARK-{paper['paper_key']}-{field['field']}"
+    (gold_dir / "extraction.json").write_text(json.dumps(gold), encoding="utf-8")
+    chunk_texts = [c.text for key in ("WA1", "WB1") for c in retrieved(run_dir, key)]
+    judge = FakeJudge()
+
+    run(judge_run(run_dir, gold_dir, judge, JUDGE_ID))
+
+    faithfulness = [user for _, user, schema in judge.calls if schema is FaithfulnessVerdict]
+    correctness = [user for _, user, schema in judge.calls if schema is CorrectnessVerdict]
+    assert faithfulness and correctness
+    assert not any("GOLDMARK" in user for user in faithfulness)
+    assert all("GOLDMARK" in user for user in correctness)
+    assert not any(text in user for user in correctness for text in chunk_texts)
+    assert not any("CHUNK" in user for user in correctness)
+
+
+def test_only_found_values_are_judged(run_dir: Path):
+    counts = run(judge_run(run_dir, GOLD_DIR, FakeJudge(), JUDGE_ID))
+
+    assert counts == {"faithfulness": 5, "correctness": 5, "format_failures": 0}
+    judged = load_judgments(run_dir / "judgments" / JUDGE_ID / "faithfulness.json")
+    assert sorted((j.paper_key, j.field) for j in judged.values()) == [
+        ("WA1", "dataset"),
+        ("WA1", "main_findings"),
+        ("WA1", "method"),
+        ("WB1", "main_findings"),
+        ("WB1", "task"),
+    ]
+
+
+def test_a_supported_verdict_whose_quote_is_not_in_the_context_is_flagged(run_dir: Path):
+    run(judge_run(run_dir, GOLD_DIR, FakeJudge(quote="a sentence that is nowhere"), JUDGE_ID))
+
+    judged = load_judgments(run_dir / "judgments" / JUDGE_ID / "faithfulness.json")
+    assert {tuple(j.flags) for j in judged.values()} == {("quote_not_in_context",)}
+
+
+def test_a_supported_verdict_with_a_quote_from_the_chunks_is_not_flagged(run_dir: Path):
+    quote = "We used a qualitative study design"
+    run(judge_run(run_dir, GOLD_DIR, FakeJudge(quote=quote), JUDGE_ID))
+
+    judged = load_judgments(run_dir / "judgments" / JUDGE_ID / "faithfulness.json")
+    assert {j.field: j.flags for j in judged.values() if j.paper_key == "WA1"}["method"] == []
+
+
+def test_stored_keys_are_skipped_and_repeat_ignores_them(run_dir: Path):
+    run(judge_run(run_dir, GOLD_DIR, FakeJudge(), JUDGE_ID))
+    second = FakeJudge()
+    run(judge_run(run_dir, GOLD_DIR, second, JUDGE_ID))
+    third = FakeJudge()
+    run(judge_run(run_dir, GOLD_DIR, third, JUDGE_ID, repeat=True))
+
+    assert second.calls == []
+    assert len(third.calls) == 10
+    repeat = run_dir / "judgments" / JUDGE_ID / "repeat"
+    assert (repeat / "faithfulness.json").is_file() and (repeat / "correctness.json").is_file()
+
+
+def test_a_new_prompt_sha_or_identity_changes_every_key():
+    base = faithfulness_call(JUDGE_ID, "id-a", "P", "method", "v", ["c"])
+    same = faithfulness_call(JUDGE_ID, "id-a", "P", "method", "v", ["c"])
+    other_identity = faithfulness_call(JUDGE_ID, "id-b", "P", "method", "v", ["c"])
+    other_chunks = faithfulness_call(JUDGE_ID, "id-a", "P", "method", "v", ["c", "d"])
+
+    assert base.key == same.key
+    assert len({base.key, other_identity.key, other_chunks.key}) == 3
+    assert correctness_call(JUDGE_ID, "id-a", "P", "method", "v", "q").key != base.key
+    assert len(prompt_sha()) == 64
+
+
+def test_a_family_clash_is_refused_before_any_call(run_dir: Path):
+    judge = FakeJudge()
+    judge.tag = "qwen2.5:7b"
+
+    with pytest.raises(ValueError, match="barred family"):
+        run(judge_run(run_dir, GOLD_DIR, judge, JUDGE_ID))
+    assert judge.calls == []
+
+
+def test_the_revision_rule_refuses_a_third_prompt_and_a_second_without_format_failures(
+    tmp_path: Path,
+):
+    attempts = tmp_path / JUDGE_ID
+    check_revision_rule(attempts, "sha1")
+
+    write_json(attempts / "sha1.json", {"format_failures": 0})
+    check_revision_rule(attempts, "sha1")
+    with pytest.raises(ValueError, match="first attempt had no format failures"):
+        check_revision_rule(attempts, "sha2")
+
+    write_json(attempts / "sha1.json", {"format_failures": 2})
+    check_revision_rule(attempts, "sha2")
+
+    write_json(attempts / "sha2.json", {"format_failures": 0})
+    check_revision_rule(attempts, "sha2")
+    with pytest.raises(ValueError, match="no third is allowed"):
+        check_revision_rule(attempts, "sha3")
+
+
+def test_the_judgment_files_are_json_objects_of_key_to_judgment(run_dir: Path):
+    run(judge_run(run_dir, GOLD_DIR, FakeJudge(), JUDGE_ID))
+
+    data = json.loads((run_dir / "judgments" / JUDGE_ID / "correctness.json").read_text("utf-8"))
+    assert all(key == value["key"] for key, value in data.items())

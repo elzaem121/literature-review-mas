@@ -2,3 +2,7 @@
 # Paths are relative to the repository root. `make ollama-models WHERE=local|cluster` creates every
 # derived model listed here and refuses a base model whose digest does not start with the pinned one.
 qwen2.5-coder:7b-ctx16k eval/ollama/Modelfile qwen2.5-coder:7b dae161e27b0e
+# Judges (eval-only, `phase2b.md` A4). Memory on the cluster's 40 GB slice, measured 2026-11-28 with the model
+# loaded at num_ctx 16384 (qwen is evicted, OLLAMA_MAX_LOADED_MODELS=1): gpt-oss 14.5 GB, phi4 22.1 GB.
+gpt-oss:20b-ctx16k eval/ollama/Modelfile.gpt-oss-20b gpt-oss:20b f38aa0c53da5
+phi4:14b-ctx16k eval/ollama/Modelfile.phi4-14b phi4:14b ac896e5b8b34

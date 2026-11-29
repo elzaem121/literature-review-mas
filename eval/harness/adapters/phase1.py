@@ -107,6 +107,7 @@ class Phase1Adapter:
     """The Phase 1 system behind the four harness calls."""
 
     name = "phase1"
+    retrieval_top_k = RETRIEVAL_TOP_K
 
     async def search(self, topic: Topic) -> SearchRecord:
         """Run the graph's search entry point with the topic's rendered criteria."""
@@ -219,9 +220,24 @@ class Phase1Adapter:
             },
             "embedding_model": settings.embedding_model,
             "chunker_version": CHUNKER_VERSION,
-            "retrieval_top_k": RETRIEVAL_TOP_K,
+            "retrieval_top_k": self.retrieval_top_k,
             "concurrency": SCREENING_CONCURRENCY,
         }
+
+
+class Phase1K2Adapter(Phase1Adapter):
+    """Calibration only: Phase 1 keeping the top 2 chunks per field, so the model guesses more."""
+
+    name = "phase1-k2"
+    retrieval_top_k = 2
+
+    def retrieve(self, paper_key: str, pages: list[str]) -> list[RetrievedChunk]:
+        """Retrieve as Phase 1 does, then keep the chunks of rank `retrieval_top_k` or better."""
+        return [
+            chunk
+            for chunk in super().retrieve(paper_key, pages)
+            if chunk.rank <= self.retrieval_top_k
+        ]
 
 
 def _screening_records(results: dict[str, list[dict[str, Any]]]) -> dict[str, ScreeningRecord]:

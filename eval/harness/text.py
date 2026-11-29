@@ -1,6 +1,6 @@
 """Text helpers shared by gold validation and scoring."""
 
-from eval.harness.records import RetrievedChunk
+from eval.harness.records import SCORED_FIELDS, RetrievedChunk
 
 
 def normalize_ws(text: str) -> str:
@@ -35,3 +35,13 @@ def joined_runs(chunks: list[RetrievedChunk]) -> list[str]:
         else:
             runs.append([chunk])
     return ["".join(chunk.text for chunk in run) for run in runs]
+
+
+def rebuild_context(retrieval: list[RetrievedChunk]) -> list[str]:
+    """The chunk texts of one paper in the extraction prompt's order: by field, then rank.
+
+    A chunk retrieved for two fields appears twice, as it does in the prompt.
+    """
+    field_order = {name: position for position, name in enumerate(SCORED_FIELDS)}
+    ordered = sorted(retrieval, key=lambda chunk: (field_order[chunk.field], chunk.rank))
+    return [chunk.text for chunk in ordered]

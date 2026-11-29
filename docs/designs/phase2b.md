@@ -943,10 +943,11 @@ sentence, section 12's Groq row, and the Block A design box.
 41. **`eval/harness/judge.py`** (Create):
     *   `rebuild_context(retrieval: list[RetrievedChunk]) -> list[str]`: the chunk texts in `SCORED_FIELDS` order,
         each field's chunks sorted by `rank`. Repeats across fields are kept, as in the prompt. It does not import the
-        adapter.
+        adapter. It lives in `eval/harness/text.py` and `judge.py` imports it, so that `judge.py` and
+        `calibration.py` do not import each other.
     *   `judge_run(run_dir, gold_dir, judge, judge_id, *, repeat=False)`: checks the family rule, builds the
         faithfulness and correctness inputs, skips stored keys (unless `repeat`), calls the judge, and applies the
-        quote check (`quote_on_page` over `joined_runs` of the chunks). It writes
+        quote check (`quote_on_page` in any one chunk, because the judge sees the chunks as separate blocks). It writes
         `judgments/<judge_id>[/repeat]/faithfulness.json` and `correctness.json`, each a JSON object of key →
         `Judgment`.
     *   The key is the SHA-256 of canonical JSON, `json.dumps(obj, sort_keys=True, separators=(",", ":"),
@@ -958,10 +959,12 @@ sentence, section 12's Groq row, and the Block A design box.
         `eval/judge.json`. `--repeat` adds `repeat_diff` to `eval/judge.json`.
 42. **`eval/harness/calibration.py`** (Create). `SEED = 20261128`. The `<data>/labeling/calibration_v1/` layout is
     `items/<item_id>.json` (a `CalibrationItem`), `labels.csv` (header `item_id,label,uninformative,note`) and
-    `key.json` (`{item_id: {kind, source_run, paper_key, field}}`, not shown to the owner). CSV and seeds reuse
+    `key.json` (`{item_id: {kind, source_run, paper_key, field}}`, not shown to the owner), `meta.json` (seed, the two
+    run IDs, the prompt SHA at build time) and `items.html` (the page the owner reads while labelling; written by
+    `build` and `top_up`). `python -m eval.harness.calibration build|top-up N|status` runs them. CSV and seeds reuse
     `eval/gold_build/files.py` and the pattern of `blind_sample.py`.
-    *   `build(data_root, gold_dir, k2_run, base_run)`: the A4 mix. Leave-one-out removes chunks in rank order until
-        `quote_on_page(quote, joined_runs(rest))` is false. A swap pairs each paper with the next in seeded order.
+    *   `build(data_root, gold_dir, k2_run, base_run)`: the A4 mix. Leave-one-out removes the chunks that hold the start or the end
+        of the gold quote, in rank order, until `quote_on_page(quote, joined_runs(rest))` is false. A swap pairs each paper with the next in seeded order.
         A perturbation changes the first number in the value: an integer n becomes n + 1, and a decimal gains 1 in
         its first decimal place.
     *   `top_up(data_root, gold_dir, n) -> list[str]`: n more items, leftover leave-one-out first, then

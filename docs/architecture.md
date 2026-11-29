@@ -27,7 +27,8 @@ eval/
   gold/v0/      frozen search, candidate pools, gold labels, labeling prompts, provenance (committed)
   results/      one results file per eval run (committed)
   reports/      one written report per eval phase (2a_baseline.md: baseline numbers and error analysis)
-  harness/      records, scoring, gold validation, run/score/sync/compare commands; adapters/ wraps a pipeline version
+  harness/      records, scoring, gold validation, run/score/sync/compare commands; adapters/ wraps a pipeline version;
+                judge step (judge.py, judge_clients.py, judge_prompts.py, calibration.py, families.py; eval-only)
   gold_build/   the gold-set build commands (`python -m eval.gold_build <step>`)
   snapshots/v1/ frozen v1 search results, kept for history; not used by gold set v0
   ollama/       models.txt (pinned base digests) and the Modelfiles of the derived 16k models
@@ -108,7 +109,7 @@ at Ollama, wrapped for LangSmith tracing (`src/llm/tracing.py`); `get_embedder()
 `get_llm(role, guard=...)` also wraps the client in the prompt guard: it raises `PromptTruncatedError`
 when one attempt's prompt plus output tokens reach `num_ctx` minus `TRUNCATION_MARGIN_TOKENS`. Before a run starts,
 `check_context_lengths` (`src/llm/ollama.py`) reads each role model's `num_ctx` and refuses a model below
-`MIN_CONTEXT_LENGTH`. The one client built outside `get_llm` is the eval-only judge (`eval/harness/judge.py`); `judge`
+`MIN_CONTEXT_LENGTH`. The one client built outside `get_llm` is the eval-only judge (`eval/harness/judge_clients.py`); `judge`
 is not a role. The guard also raises when the reported prompt tokens are below the message characters divided by 6,
 because Ollama 0.40.14 reports a cut prompt as `num_ctx / 2 + 2` (`docs/findings.md` F12).
 Every call passes `response_model=<a Pydantic schema>` to force structured JSON output. Prompts live in

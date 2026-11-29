@@ -24,8 +24,11 @@ from eval.harness.gold import (
 )
 from eval.harness.records import (
     SCORED_FIELDS,
+    CorrectnessVerdict,
     ExtractionOutput,
+    FaithfulnessVerdict,
     GoldDecision,
+    Judgment,
     ModelDecision,
     RetrievedChunk,
     RunProvenance,
@@ -35,6 +38,8 @@ from eval.harness.records import (
 from eval.harness.text import joined_runs, quote_on_page
 
 RESULTS_DIR = Path(__file__).resolve().parents[1] / "results"
+JUDGE_FILE = Path(__file__).resolve().parents[1] / "judge.json"
+JUDGMENTS_DIR = "judgments"
 RECALL_K = 5
 BUDGET_SCREENING_PAPERS = 25
 BUDGET_EXTRACTION_PAPERS = 10
@@ -43,7 +48,11 @@ MODEL_DECISIONS: tuple[str, ...] = get_args(ModelDecision)
 
 
 def score(
-    outputs_dir: Path, gold_dir: Path = DEFAULT_GOLD_DIR, *, search_size: int = SEARCH_SET_SIZE
+    outputs_dir: Path,
+    gold_dir: Path = DEFAULT_GOLD_DIR,
+    *,
+    search_size: int = SEARCH_SET_SIZE,
+    judge_file: Path = JUDGE_FILE,
 ) -> dict[str, Any]:
     """Score one run's saved outputs against the gold set; refuses a run marked incomplete."""
     provenance = RunProvenance.model_validate_json(_read(outputs_dir / "provenance.json"))
@@ -67,7 +76,7 @@ def score(
         topic_id: load_search_snapshot(gold_dir, topic_id)
         for topic_id in sorted({r.topic_id for r in all_gold})
     }
-    return {
+    results = {
         "run_id": outputs_dir.name,
         "status": provenance.status,
         "provenance": provenance.model_dump(exclude_unset=True),
@@ -84,6 +93,8 @@ def score(
         "timings": _timings_section(timings, extraction_gold),
         "latency_budget_s": _latency_budget(timings, extraction_gold, snapshots),
     }
+    results.update(_judgment_sections(outputs_dir, judge_file, extraction_gold, extraction))
+    return results
 
 
 def ratio(k: int, n: int) -> dict[str, Any]:
@@ -288,3 +299,86 @@ def _latency_budget(
         + BUDGET_SCREENING_PAPERS * _screening_per_paper(timings)
         + BUDGET_EXTRACTION_PAPERS * _extraction_per_paper(timings, keys)
     )
+
+
+def _judgment_sections(
+    outputs_dir: Path,
+    judge_file: Path,
+    gold: list[ExtractionGold],
+    extraction: dict[str, ExtractionOutput],
+) -> dict[str, Any]:
+    """The faithfulness and correctness sections, when a judge is selected and the run is judged."""
+    if not judge_file.is_file():
+        return {}
+    judge_id = json.loads(judge_file.read_text(encoding="utf-8"))["judge_id"]
+    base = outputs_dir / JUDGMENTS_DIR / judge_id
+    if not (base / "faithfulness.json").is_file() or not (base / "correctness.json").is_file():
+        return {}
+    faithfulness = _read_judgments(base / "faithfulness.json")
+    correctness = _read_judgments(base / "correctness.json")
+    found = {
+        (key, record.field)
+        for key, output in extraction.items()
+        for record in output.fields
+        if record.status == "found"
+    }
+    _require_coverage(faithfulness, found, "faithfulness.json")
+    gold_found = {
+        (paper.paper_key, field.field)
+        for paper in gold
+        for field in paper.fields
+        if (paper.paper_key, field.field) in found
+    }
+    _require_coverage(correctness, gold_found, "correctness.json")
+    return {
+        "faithfulness": _judged_ratios(faithfulness, _is_faithful)
+        | {
+            "judge_id": judge_id,
+            "quote_not_in_context": sum("quote_not_in_context" in j.flags for j in faithfulness),
+        },
+        "correctness": _judged_ratios(correctness, _is_correct)
+        | {"judge_id": judge_id, "calibrated": False},
+    }
+
+
+def _read_judgments(path: Path) -> list[Judgment]:
+    return list(TypeAdapter(dict[str, Judgment]).validate_json(_read(path)).values())
+
+
+def _require_coverage(judgments: list[Judgment], expected: set[tuple[str, str]], name: str) -> None:
+    """Fail when the judgments do not cover exactly the values that were to be judged."""
+    covered = {(j.paper_key, j.field) for j in judgments}
+    if covered != expected:
+        raise ValueError(f"{name} is out of date: run `make eval-judge` again for this run")
+
+
+def _is_faithful(judgment: Judgment) -> bool:
+    verdict = judgment.verdict
+    return (
+        isinstance(verdict, FaithfulnessVerdict)
+        and verdict.verdict == "supported"
+        and not judgment.flags
+    )
+
+
+def _is_correct(judgment: Judgment) -> bool:
+    verdict = judgment.verdict
+    return isinstance(verdict, CorrectnessVerdict) and verdict.correct == "yes"
+
+
+def _judged_ratios(
+    judgments: list[Judgment], is_good: Callable[[Judgment], bool]
+) -> dict[str, Any]:
+    """The share of judged values that are good, pooled and per field, without format failures."""
+    judged = [j for j in judgments if j.verdict is not None]
+    return {
+        "pooled": ratio(sum(is_good(j) for j in judged), len(judged)),
+        "fields": {
+            name: ratio(
+                sum(is_good(j) for j in judged if j.field == name),
+                sum(1 for j in judged if j.field == name),
+            )
+            for name in SCORED_FIELDS
+        },
+        "format_failures": len(judgments) - len(judged),
+    }

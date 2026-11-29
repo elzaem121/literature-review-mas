@@ -1,0 +1,81 @@
+"""The cluster judge client. Judges are eval-only: nothing here is reached through `get_llm`."""
+
+from typing import Protocol
+
+import instructor
+from instructor.core.exceptions import InstructorRetryException
+from openai import AsyncOpenAI
+from pydantic import BaseModel, ValidationError
+
+from eval.harness.ollama_models import identity
+from src.llm.ollama import (
+    PromptTruncatedError,
+    check_context_lengths,
+    check_models,
+    install_prompt_guard,
+    ollama_version,
+)
+from src.llm.settings import get_settings
+
+OLLAMA_API_KEY = "local-ollama-key"
+JUDGE_ROLE = "judge"
+# One retry of a verdict that fails JSON validation; more would hide a judge that cannot follow it.
+JUDGE_MAX_RETRIES = 1
+# Judge ID (used in paths) -> Ollama tag, in the order they are tried (`phase2b.md` S3).
+CLUSTER_JUDGES = {
+    "gpt-oss-20b-ctx16k": "gpt-oss:20b-ctx16k",
+    "phi4-14b-ctx16k": "phi4:14b-ctx16k",
+}
+
+
+class Judge(Protocol):
+    """What the judge step needs from a judge: its model tag, identity and one answer call."""
+
+    tag: str
+    identity: str
+
+    async def judge[T: BaseModel](self, system: str, user: str, schema: type[T]) -> T | None:
+        """Answer one call with a `schema` verdict, or None when the answer fails validation."""
+        ...
+
+
+class OllamaJudge:
+    """A judge model on the cluster's Ollama; `check` must run before the first call."""
+
+    def __init__(self, tag: str, base_url: str) -> None:
+        self.tag = tag
+        self.base_url = base_url
+        self.identity = ""
+        self.ollama_version = ""
+        client = AsyncOpenAI(base_url=base_url, api_key=OLLAMA_API_KEY)
+        install_prompt_guard(client, JUDGE_ROLE, base_url, get_settings().truncation_margin_tokens)
+        self._llm = instructor.from_openai(client, mode=instructor.Mode.JSON)
+
+    def check(self) -> None:
+        """Check the model is pulled with a large `num_ctx`; read its identity and the version."""
+        check_context_lengths([self.tag], self.base_url, get_settings().min_context_length)
+        digests = check_models([self.tag], self.base_url)
+        self.identity = identity(self.tag, digests)
+        self.ollama_version = ollama_version(self.base_url)
+
+    async def judge[T: BaseModel](self, system: str, user: str, schema: type[T]) -> T | None:
+        """Answer one call at temperature 0; None if the answer fails validation after one retry."""
+        try:
+            return await self._llm.chat.completions.create(
+                model=self.tag,
+                response_model=schema,
+                messages=[
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+                temperature=0,
+                max_retries=JUDGE_MAX_RETRIES,
+            )
+        except InstructorRetryException as exc:
+            if isinstance(exc.__cause__, PromptTruncatedError):
+                raise exc.__cause__ from exc
+            if isinstance(exc.__cause__, ValueError):  # a ValidationError or invalid JSON
+                return None
+            raise
+        except ValidationError:
+            return None
