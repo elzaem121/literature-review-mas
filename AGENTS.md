@@ -90,17 +90,17 @@ From `docs/plan_v2.md`, Phase 2b; the plan wins if the two differ.
 - A block's list holds candidates, not decisions; the block's brainstorm chooses and orders them.
 - Ideas outside the current block go to `docs/backlog.md`, not into code.
 
-### EGM defaults for Blocks B to D
+### EGM defaults for Blocks C, B and D
 
-Owner decision 2026-11-28, after the Block A review. They apply to each block's EGM cycle unless the owner says
-otherwise for that block.
+Owner decision 2026-11-28, amended 2026-11-29. Block C runs before Block B (F13: retrieval is the main problem; the
+blocks are measured independently).
 
-- **Questions:** collect every question for the owner into one numbered list in one message. Do not ask one question
-  per turn, and do not stop at each gate for a choice the agent can make itself; decide details and say what was
-  decided.
-- **One design review per block:** `/egm:egm-review` in consolidated mode (one report, no stops between stages), with
-  the zoom-out stages (5 and 8) skipped. Run Stages 6, 7 and 9 only. Reports go to `docs/reviews/` with the block
-  in the name.
+- **Questions:** always collect every question for the owner into one numbered list in one message. Do not ask one
+  question per turn, and do not stop at each gate for a choice the agent can make itself; decide details and say what
+  was decided.
+- **Design review:** Block C uses the full EGM cycle with all review stages (do not skip the zoom-out stages 5 and 8),
+  in consolidated mode (one report, no stops between stages). Block B's process is decided after Block C. Reports go
+  to `docs/reviews/` with the block in the name.
 - **Keep the design short:** the block's section in `docs/designs/phase2b.md` links to the shared rules (S1 to S3)
   and to `docs/decisions.md` instead of restating them. A review revision should not grow the design; pair each
   addition with a cut, and send ideas for later blocks to `docs/backlog.md`.

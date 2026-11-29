@@ -1,7 +1,7 @@
 # Research Assistant v2 — Project Plan
 
 > Reference plan for v2. Phase-level designs live in `docs/designs/` and must stay consistent with this plan.
-> Status: active · new ideas go to `docs/backlog.md` · Last updated: 2026-11-27
+> Status: active · new ideas go to `docs/backlog.md` · Last updated: 2026-11-29
 > Versions: "v1" is the legacy system this repository started from. This plan is v2; its release tags run from `v0.1` to `v1.0`, and `v1.0` is the first v2 release.
 
 ## 1. Goal
@@ -238,7 +238,7 @@ Input: `docs/eval_notes.md` (brainstorm record) and `docs/reviews/2a_concepts_br
 **Exit:** baseline results file committed (screening with the flip count, search precision@10, retrieval recall, extraction field status); baseline extraction outputs saved; error analysis recorded; latency budget recorded.
 
 ### Phase 2b — Pipeline · `v0.4`
-Owner decisions 2026-11-27. Phase 2b runs in four blocks, A to D, in this order.
+Owner decisions 2026-11-27, amended 2026-11-29. Phase 2b runs in four blocks in order **A, C, B, D**: Block C runs before Block B (F13: retrieval is the main problem, and the blocks are measured independently).
 
 Rules:
 - One change per experiment, measured on the cluster against the cluster baseline (`eval/results/20261127T160606-phase1-e7f7169.json`). A change is kept under the decision rule in `docs/designs/phase2b.md` S1. Each experiment gets one row in `docs/experiments_2b.md`.
@@ -246,7 +246,7 @@ Rules:
 - The project owner makes the judge calibration labels by hand.
 - Each block has a goal with metrics. A block is done when its goal is met, or when the design records why it is not.
 
-Process (the default; a block may adjust it): one EGM cycle per block. Its brainstorm is the agent review: read the block's code against the error analysis in `eval/reports/2a_baseline.md`, confirm the causes, and compare the options. The brainstorm runs just before the block. Design sections go in `docs/designs/phase2b.md`. Each block ends with a drift check and explanation notes. Each block lists candidates, not decisions; the block's brainstorm chooses and orders them.
+Process (the default; a block may adjust it): one EGM cycle per block. Its brainstorm is the agent review: read the block's code against the error analysis in `eval/reports/2a_baseline.md`, confirm the causes, and compare the options. The brainstorm runs just before the block. Design sections go in `docs/designs/phase2b.md`. Each block ends with a drift check and explanation notes. Each block lists candidates, not decisions; the block's brainstorm chooses and orders them. Questions for the owner are always batched in one list. Block C uses the full EGM cycle with all review stages and about 4 experiments chosen by expected impact; Block B's process is decided after Block C.
 
 #### Block A — Setup and judges
 **Goal:** the full baseline is measured.
@@ -259,6 +259,7 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 - [x] Drift check and explanation notes
 
 #### Block B — Paper selection
+*(Runs after Block C; process decided after Block C.)*
 **Goal:** exclude recall above 8/36 with include recall kept; search precision@10 above 12/30; retrievable PDFs above 15/22 gold includes.
 - [ ] Brainstorm (agent review) and design section
 - [ ] Screening: output per criterion; prompt v2; `uncertain` papers downstream (backlog #37)
@@ -270,6 +271,7 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 - [ ] Drift check and explanation notes
 
 #### Block C — Paper reading
+*(Runs before Block B; full EGM cycle with all review stages, questions batched in one list, ~4 experiments chosen by expected impact.)*
 **Goal:** retrieval recall@5 above 6/29; faithfulness above the baseline; every `found` field with evidence; one cluster run within the latency budget (section 11).
 - [ ] Brainstorm (agent review) and design section
 - [ ] Chunking: chunk size in tokens below the embedder's limit (backlog #33); overlap (backlog #32)
