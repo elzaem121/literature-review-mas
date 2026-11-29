@@ -21,6 +21,11 @@ OLLAMA_API_KEY = "local-ollama-key"
 JUDGE_ROLE = "judge"
 # One retry of a verdict that fails JSON validation; more would hide a judge that cannot follow it.
 JUDGE_MAX_RETRIES = 1
+# A verdict is a few dozen tokens; a longer answer is a judge that is not answering (gpt-oss at its
+# default reasoning effort spent 8,794 tokens on one item), and counts as a format failure.
+JUDGE_MAX_TOKENS = 2048
+# Models that reason before answering, and the effort they get; others are sent no such option.
+REASONING_EFFORT = {"gpt-oss:20b-ctx16k": "low"}
 # Judge ID (used in paths) -> Ollama tag, in the order they are tried (`phase2b.md` S3).
 CLUSTER_JUDGES = {
     "gpt-oss-20b-ctx16k": "gpt-oss:20b-ctx16k",
@@ -47,6 +52,8 @@ class OllamaJudge:
         self.base_url = base_url
         self.identity = ""
         self.ollama_version = ""
+        effort = REASONING_EFFORT.get(tag)
+        self._options = {"reasoning_effort": effort} if effort else {}
         client = AsyncOpenAI(base_url=base_url, api_key=OLLAMA_API_KEY)
         install_prompt_guard(client, JUDGE_ROLE, base_url, get_settings().truncation_margin_tokens)
         self._llm = instructor.from_openai(client, mode=instructor.Mode.JSON)
@@ -69,7 +76,9 @@ class OllamaJudge:
                     {"role": "user", "content": user},
                 ],
                 temperature=0,
+                max_tokens=JUDGE_MAX_TOKENS,
                 max_retries=JUDGE_MAX_RETRIES,
+                **self._options,
             )
         except InstructorRetryException as exc:
             if isinstance(exc.__cause__, PromptTruncatedError):

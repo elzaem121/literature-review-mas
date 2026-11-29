@@ -1,7 +1,7 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-11-29 · state as of commit `8b88c65` (a commit cannot name its own hash)
+> Last updated: 2026-11-29 · state as of commit `46b99d5` (a commit cannot name its own hash)
 
 ## Phase and block
 
@@ -11,30 +11,27 @@
 
 ## Last finished step
 
-- Block A design Step 5 (A4, judge build), up to the owner's labels.
-  - Judges on the cluster: `gpt-oss:20b-ctx16k` (14.5 GB loaded) and `phi4:14b-ctx16k` (22.1 GB) fit the 40 GB slice;
-    both are in `eval/ollama/models.txt` with pinned base digests.
-  - Code: `phase1-k2` adapter, `families.py`, `judge_prompts.py` (v1, SHA `83831886…`), `judge_clients.py`,
-    `judge.py`, `calibration.py`, judgment sections in `scoring.py`, `make eval-judge` and `make eval-calibrate`,
-    tests (`make test` 551 passed, ruff clean).
-  - Calibration run `20261128T215416-phase1-k2-8b88c65` (complete, calibration-only) and the 30-item set in
-    `<data>/labeling/calibration_v1/`. Details and deviations from the design text: `eval/reports/2b_block_a.md`.
-  - Plan boxes for the judge and the baseline scoring stay unticked until a judge passes calibration.
+- Block A design Step 5 (A4), calibration done: the owner labelled the 30 items (decision row in `decisions.md`); both
+  cluster judges were scored and **both failed** the gate (gpt-oss 19/30 agree, 11/12 caught, 8/9 hard; phi4 18/30,
+  10/12, 7/9). No format failures, so no prompt revision is allowed. No `eval/judge.json`. Numbers, 2×2 tables and the
+  gpt-oss reasoning-effort setup: `eval/reports/2b_block_a.md`.
+  - `gpt-oss` now runs with `reasoning_effort=low` and `max_tokens=2048` (default effort looped for 8.8k tokens).
+  - Step 6 (A5, block close) is not started: it needs a calibrated judge.
 
 ## Next step
 
-- **Owner:** label the 30 items (`eval/README.md`, "Judge calibration"), then run
-  `python -m eval.harness.calibration status`. If it asks for a top-up, run `top-up N` and label the new rows.
-- Then, with the cluster port-forward: `make eval-calibrate JUDGE=gpt-oss-20b-ctx16k`. On a fail, one prompt revision
-  (format failures only) or the next judge (`phi4-14b-ctx16k`); on a pass, `REPEAT=1`, then design Step 6 (A5).
-- The owner runs `make eval-sync` for the new run's outputs and the calibration folder (not run by the agent).
+- **Owner decision (Q7 and the judge order):** the S3 order continues with Groq, then the Claude CLI (faithfulness only).
+  Both send eval chunks off the machine, and S3 asks the owner to re-decide the call unit (per value or per paper)
+  first. Options: (a) go to Groq (check its free limits live first); (b) go straight to the Claude CLI on the owner's
+  subscription; (c) stop at "no judge passes": Block A closes with faithfulness unreported (S3, Verification Plan).
+- Then build that client, calibrate it on the same labels, and run design Step 6 (A5 and block close).
+- The owner runs `make eval-sync` for the calibration folder (not run by the agent).
 
 ## Open decisions
 
-- Q7 in the design: the judge call unit (per value or per paper) if the judge falls back to Groq or the Claude CLI.
-  Decided only if that fallback is reached.
+- Q7 in the design: the judge call unit (per value or per paper) for Groq or the Claude CLI. The fallback is reached
+  now: both cluster judges failed.
 
 ## Blockers
 
-- The owner's calibration labels. The faithfulness judge needs about 30 labels (at least 8 unfaithful, at least 5 hard)
-  before its scores are trusted.
+- No calibrated faithfulness judge (G5, G6 open) until the owner decides how to continue past the cluster judges.

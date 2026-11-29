@@ -50,8 +50,19 @@ def test_a_judge_call_runs_at_temperature_zero_with_one_retry():
     assert ask(judge) == verdict
     assert completions.kwargs["temperature"] == 0
     assert completions.kwargs["max_retries"] == 1
+    assert completions.kwargs["max_tokens"] == 2048
+    assert completions.kwargs["reasoning_effort"] == "low"
     assert completions.kwargs["model"] == "gpt-oss:20b-ctx16k"
     assert completions.kwargs["response_model"] is CorrectnessVerdict
+
+
+def test_a_model_that_does_not_reason_is_sent_no_reasoning_effort():
+    judge = OllamaJudge("phi4:14b-ctx16k", "http://localhost:11434/v1")
+    judge._llm = Llm(CorrectnessVerdict(correct="yes", reason="same"))
+
+    ask(judge)
+
+    assert "reasoning_effort" not in judge._llm.chat.completions.kwargs
 
 
 def test_an_answer_that_fails_validation_is_a_format_failure_not_an_error():

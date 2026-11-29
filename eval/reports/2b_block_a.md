@@ -51,8 +51,9 @@ itself. The faithfulness judge's repeat difference (S3) is measured in Step 5.
 
 ## Judge build and calibration set (A4, design Step 5)
 
-Status: the judge step and the calibration set are built; the owner's labels are the next input. No judge has been
-scored, so there is no calibration result, no `eval/judge.json` and no baseline faithfulness number yet.
+Status (updated 2026-11-29): the owner labelled the set; the two cluster judges were scored and both failed the gate.
+There is no `eval/judge.json` and no baseline faithfulness number yet. The next judge in the S3 order (Groq) needs the
+owner's Q7 decision first.
 
 **Judges pulled** (cluster Ollama 0.40.14; the slice is 40,192 MiB and qwen used 8,740 MiB before the pulls, so about
 31 GB was free). `make ollama-models WHERE=cluster` created both derived models; the base digests are pinned in
@@ -95,3 +96,41 @@ it says nothing about agreement. `phi4` has not been run.
     every chunk up to them, so the rest of the context stays natural.
 *   Added: `items.html` (the page the owner reads), `meta.json`, and `calibration status` (counts and the top-up
     size).
+
+## Calibration results (A4, design Step 5)
+
+The owner's labels: 18 `supported`, 9 `partial`, 3 `unsupported` (12 unfaithful, 9 of them hard, none marked
+uninformative). Gate (S3, n = 30, u = 12, h = 9): agree on at least 26, catch at least 11 of 12 unfaithful, catch at
+least 8 of 9 hard. Two judges and one prompt each were tried (prompt `v1`, SHA `83831886…`, unchanged). Attempt files:
+`eval/calibration/<judge_id>/<prompt_sha>.json`.
+
+| Judge | Agree (26 needed) | Caught (11 needed) | Hard caught (8 needed) | Format failures | Passed |
+| --- | --- | --- | --- | --- | --- |
+| `gpt-oss-20b-ctx16k` (`f38aa0c53da5+6ade43d4df82`) | 19 / 30 | 11 / 12 | 8 / 9 | 0 | no |
+| `phi4-14b-ctx16k` (`ac896e5b8b34+13cb41fd3136`) | 18 / 30 | 10 / 12 | 7 / 9 | 0 | no |
+
+2×2 table (owner in rows, judge in columns):
+
+| | gpt-oss: faithful | gpt-oss: unfaithful | phi4: faithful | phi4: unfaithful |
+| --- | --- | --- | --- | --- |
+| Owner faithful (18) | 8 | 10 | 8 | 10 |
+| Owner unfaithful (12) | 1 | 11 | 2 | 10 |
+
+Recall of unfaithful values by kind: gpt-oss leave-one-out 1.0, natural 0.75, perturbation 1.0, swap 1.0; phi4
+leave-one-out 0.5, natural 0.75, perturbation 1.0, swap 1.0.
+
+**Reading.** Both judges catch most unfaithful values (gpt-oss clears the recall gates) but fail on agreement because
+they call 10 of the owner's 18 faithful values unfaithful. For gpt-oss, 7 of those are `unsupported` verdicts and 3 are
+`supported` verdicts whose quote is not verbatim in the chunks (`quote_not_in_context`). For phi4, 8 are `partial`
+and 1 is `unsupported`, and 1 is a quote flag. Neither judge had a format failure, so the revision rule (S3) allows no second
+prompt for either. Repeat-run difference was not measured (no judge selected).
+
+**gpt-oss setup.** At Ollama's default reasoning effort the first attempt stopped on item `i21` after 20 items: one
+call used 8,794 completion tokens and the prompt guard raised. The 20 stored verdicts were deleted, and all 30 were
+judged again with `reasoning_effort="low"` and `max_tokens=2048` (a longer answer is a format failure), set in
+`judge_clients.py`. The prompt did not change, so this is not a prompt revision; the first attempt had produced no
+result and no attempt file. phi4 is sent neither option.
+
+**Not met so far.** G5 and G6 (a calibrated faithfulness judge and baseline faithfulness) are not met. Judge 3 (Groq)
+and judge 4 (the Claude CLI) are not built: S3 requires the owner to decide the call unit (Q7) first, and sending the
+eval chunks to Groq, or running the Claude CLI over them, is the owner's call.
