@@ -13,8 +13,13 @@ from eval.harness.judge import (
     check_revision_rule,
     correctness_call,
     faithfulness_call,
+    flags_for,
     judge_run,
     load_judgments,
+    quote_in_chunks,
+)
+from eval.harness.judge import (
+    main as judge_main,
 )
 from eval.harness.judge_prompts import CorrectnessVerdict, FaithfulnessVerdict, prompt_sha
 from eval.harness.records import RetrievedChunk
@@ -157,18 +162,12 @@ def test_a_family_clash_is_refused_before_any_call(run_dir: Path):
     assert judge.calls == []
 
 
-def test_the_revision_rule_refuses_a_third_prompt_and_a_second_without_format_failures(
-    tmp_path: Path,
-):
+def test_the_revision_rule_allows_one_second_prompt_and_refuses_a_third(tmp_path: Path):
     attempts = tmp_path / JUDGE_ID
     check_revision_rule(attempts, "sha1")
 
     write_json(attempts / "sha1.json", {"format_failures": 0})
     check_revision_rule(attempts, "sha1")
-    with pytest.raises(ValueError, match="first attempt had no format failures"):
-        check_revision_rule(attempts, "sha2")
-
-    write_json(attempts / "sha1.json", {"format_failures": 2})
     check_revision_rule(attempts, "sha2")
 
     write_json(attempts / "sha2.json", {"format_failures": 0})
@@ -182,3 +181,80 @@ def test_the_judgment_files_are_json_objects_of_key_to_judgment(run_dir: Path):
 
     data = json.loads((run_dir / "judgments" / JUDGE_ID / "correctness.json").read_text("utf-8"))
     assert all(key == value["key"] for key, value in data.items())
+
+
+@pytest.mark.parametrize(
+    ("quote", "text", "found"),
+    [
+        ("capabil- ities of models", "the capabil-\nities of models", True),
+        ("capabilities of models", "the capabil-\nities of models", True),
+        ("long-term effects", "long-\nterm   effects", True),
+        ("two   spaces", "two spaces", True),
+        ("", "anything", False),
+        ("not there", "something else", False),
+    ],
+)
+def test_the_judge_quote_check_ignores_whitespace_and_line_break_hyphenation(
+    quote: str, text: str, found: bool
+):
+    assert quote_in_chunks(quote, [text]) is found
+
+
+def test_a_quote_may_run_from_one_chunk_into_another_in_either_order():
+    chunks = ["unrelated", "ends with the first half of a", "sentence that continues here"]
+
+    assert quote_in_chunks("first half of a sentence that continues", chunks)
+    assert quote_in_chunks("first half of a sentence that continues", chunks[::-1])
+
+
+def test_a_quote_made_of_verbatim_spans_is_found_when_spliced_at_sentences_or_ellipses():
+    chunks = ["The study had 20 children. Many details follow here. The study ended."]
+
+    assert quote_in_chunks("The study had 20 children. The study ended.", chunks)
+    assert quote_in_chunks("The study had 20 children ... The study ended.", chunks)
+    assert quote_in_chunks("The study had 20 children\u2026 The study ended.", chunks)
+
+
+def test_a_span_that_is_not_in_the_chunks_makes_the_whole_quote_not_found():
+    chunks = ["The study had 20 children. Many details follow here."]
+
+    assert not quote_in_chunks("The study had 20 children. The study ended.", chunks)
+    assert not quote_in_chunks("The study had 20 children ... Nothing like it.", chunks)
+
+
+def test_flags_are_derived_from_the_verdict_and_the_chunks():
+    ok = FaithfulnessVerdict(verdict="supported", support_quote="capabil- ities", reason="r")
+    partial = FaithfulnessVerdict(verdict="partial", support_quote="nowhere", reason="r")
+
+    assert flags_for(ok, ["more capabil-\nities"]) == []
+    assert flags_for(ok, ["something else"]) == ["quote_not_in_context"]
+    assert flags_for(partial, ["something else"]) == []
+    assert flags_for(None, []) == ["format_failure"]
+
+
+def test_a_stored_verdict_gets_its_flags_derived_again_without_a_call(run_dir: Path):
+    quote = "We used a qualitative study design"
+    run(judge_run(run_dir, GOLD_DIR, FakeJudge(quote=quote), JUDGE_ID))
+    path = run_dir / "judgments" / JUDGE_ID / "faithfulness.json"
+    stale = json.loads(path.read_text("utf-8"))
+    for judgment in stale.values():
+        judgment["flags"] = ["quote_not_in_context"]
+    path.write_text(json.dumps(stale), encoding="utf-8")
+    second = FakeJudge()
+
+    run(judge_run(run_dir, GOLD_DIR, second, JUDGE_ID))
+
+    assert second.calls == []
+    flags = {j.field: j.flags for j in load_judgments(path).values() if j.paper_key == "WA1"}
+    assert flags["method"] == []
+
+
+CALIBRATION_FLAGS = [["--calibration", "--judge", JUDGE_ID], ["--rescore", "abc"]]
+
+
+@pytest.mark.parametrize("flags", CALIBRATION_FLAGS)
+def test_calibration_and_rescore_need_a_set(flags: list[str], capsys):
+    with pytest.raises(SystemExit):
+        judge_main(flags)
+
+    assert "need --set" in capsys.readouterr().err

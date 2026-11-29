@@ -12,6 +12,7 @@ from eval.harness.adapters.phase1 import (
     RETRIEVAL_FIELDS,
     Phase1Adapter,
     Phase1K2Adapter,
+    Phase1K3Adapter,
     extraction_messages,
     v1_status,
 )
@@ -99,12 +100,12 @@ def test_the_retrieval_field_keys_are_exactly_the_pipelines_and_cover_the_scored
 
 
 def test_the_registry_returns_a_fresh_adapter_and_rejects_other_names():
-    assert list(ADAPTERS) == ["phase1", "phase1-k2"]
+    assert list(ADAPTERS) == ["phase1", "phase1-k2", "phase1-k3"]
     assert isinstance(get_adapter("phase1"), Phase1Adapter)
     assert isinstance(get_adapter("phase1-k2"), Phase1K2Adapter)
     with pytest.raises(
         ValueError,
-        match="Unknown adapter 'phase9'; expected one of \\['phase1', 'phase1-k2'\\]",
+        match="Unknown adapter 'phase9'; expected one of \\['phase1', 'phase1-k2', 'phase1-k3'\\]",
     ):
         get_adapter("phase9")
 
@@ -116,6 +117,14 @@ def test_phase1_k2_keeps_only_the_top_two_chunks_of_each_field(pages: list[str])
     assert kept == [chunk for chunk in full if chunk.rank <= 2]
     assert {chunk.rank for chunk in full} - {1, 2}
     assert {chunk.rank for chunk in kept} == {1, 2}
+
+
+def test_phase1_k3_keeps_only_the_top_three_chunks_of_each_field(pages: list[str]):
+    full = Phase1Adapter().retrieve("WA1", pages)
+
+    assert Phase1K3Adapter().retrieve("WA1", pages) == [c for c in full if c.rank <= 3]
+    assert Phase1K3Adapter().provenance()["retrieval_top_k"] == 3
+    assert Phase1K3Adapter.name == "phase1-k3"
 
 
 def test_phase1_k2_reports_top_k_2_and_phase1_still_reports_5():

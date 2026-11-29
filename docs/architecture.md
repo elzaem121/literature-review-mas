@@ -3,9 +3,6 @@
 How the current (Phase 1) system is built: layout, pipeline shape, the data contract of each stage, LLM access and
 configuration. The target architecture is `docs/plan_v2.md` section 5; this file describes the code as it is.
 
-Items marked *(Block A)* are specified in `docs/designs/phase2b.md` and are not built yet. Each loses its mark in the
-commit that builds it.
-
 ## Layout
 
 ```text
@@ -32,9 +29,9 @@ eval/
   gold_build/   the gold-set build commands (`python -m eval.gold_build <step>`)
   snapshots/v1/ frozen v1 search results, kept for history; not used by gold set v0
   ollama/       models.txt (pinned base digests) and the Modelfiles of the derived 16k models
-  reference.json  the last accepted run and the latency budget (Block A)
-  judge.json    the selected faithfulness judge and its calibration result (Block A)
-  calibration/  one folder per calibration attempt: scores, 2x2 table, prompt SHA (Block A)
+  reference.json  the last accepted run and the latency budget
+  judge.json    the selected faithfulness judge and its calibration result
+  calibration/  one folder per calibration set and judge: scores, 2x2 table, prompt SHA, one file per attempt
 ```
 
 Imports are `from src.pipeline.search import ...`. Layering: api -> graph/pipeline -> llm/db; `src/llm`

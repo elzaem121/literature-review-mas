@@ -1,37 +1,40 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-11-29 · state as of commit `46b99d5` (a commit cannot name its own hash)
+> Last updated: 2026-11-29 · state as of commit `d0d2abd` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** A — Setup and judges. Goal: the full baseline is measured.
+- **Block:** A is closed (all boxes ticked, G1 to G6 met, G5 with caveats). Next: Block B — Paper selection.
 - **Reference run:** cluster baseline `eval/results/20261127T160606-phase1-e7f7169.json`.
 
 ## Last finished step
 
-- Block A design Step 5 (A4), calibration done: the owner labelled the 30 items (decision row in `decisions.md`); both
-  cluster judges were scored and **both failed** the gate (gpt-oss 19/30 agree, 11/12 caught, 8/9 hard; phi4 18/30,
-  10/12, 7/9). No format failures, so no prompt revision is allowed. No `eval/judge.json`. Numbers, 2×2 tables and the
-  gpt-oss reasoning-effort setup: `eval/reports/2b_block_a.md`.
-  - `gpt-oss` now runs with `reasoning_effort=low` and `max_tokens=2048` (default effort looped for 8.8k tokens).
-  - Step 6 (A5, block close) is not started: it needs a calibrated judge.
+- Block A, Step 5 and Step 6 (A4, A5, close). The faithfulness judge is `gpt-oss-20b-ctx16k` with prompt v2: 27/30
+  agree on `calibration_v1`, 14/16 unfaithful and 10/12 hard caught, 0 format failures, repeat difference 0 (owner
+  decision, `docs/decisions.md`; `eval/judge.json`). Caveat: v1 is both development and test set; `calibration_v2` is
+  built and unused.
+- Baseline faithfulness 20/25 (80%) and correctness 7/25 (28%, uncalibrated), written into the baseline results file;
+  finding F13. Report: `eval/reports/2b_block_a.md`.
+- Drift check `docs/reviews/2b_block_a_drift_check.md` (one code defect and a dead function fixed, stale docs
+  updated); explanation notes `docs/notes/phase2b_explanations.md`. `make test` 571 passed, ruff clean.
+- The quote check accepts spans copied word for word; label i11 became `partial`; the Block C plan ends with one
+  Claude Sonnet CLI confirmation of the faithfulness numbers.
 
 ## Next step
 
-- **Owner decision (Q7 and the judge order):** the S3 order continues with Groq, then the Claude CLI (faithfulness only).
-  Both send eval chunks off the machine, and S3 asks the owner to re-decide the call unit (per value or per paper)
-  first. Options: (a) go to Groq (check its free limits live first); (b) go straight to the Claude CLI on the owner's
-  subscription; (c) stop at "no judge passes": Block A closes with faithfulness unreported (S3, Verification Plan).
-- Then build that client, calibrate it on the same labels, and run design Step 6 (A5 and block close).
-- The owner runs `make eval-sync` for the calibration folder (not run by the agent).
+- Block B brainstorm: the agent review of the screening, search and ingestion code against `eval/reports/2a_baseline.md`
+  (`docs/plan_v2.md` Block B; EGM defaults in `AGENTS.md`). Needs the Block B design section in
+  `docs/designs/phase2b.md` first.
+- The owner runs `make eval-sync` (new calibration folders, judgments, the data-folder labels).
 
 ## Open decisions
 
-- Q7 in the design: the judge call unit (per value or per paper) for Groq or the Claude CLI. The fallback is reached
-  now: both cluster judges failed.
+- None for Block A. Q7 (the call unit for Groq or Claude CLI judges) is moot. The Block C Sonnet confirmation sends chunks
+  off the machine; the owner approves it when it runs. Optional: label `calibration_v2` for an independent check
+  (backlog #48).
 
 ## Blockers
 
-- No calibrated faithfulness judge (G5, G6 open) until the owner decides how to continue past the cluster judges.
+- None.

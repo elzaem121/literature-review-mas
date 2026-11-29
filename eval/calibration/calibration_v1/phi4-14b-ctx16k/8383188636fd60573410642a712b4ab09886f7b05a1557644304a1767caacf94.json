@@ -4,25 +4,26 @@
   "identity": "ac896e5b8b34+13cb41fd3136",
   "prompt_version": "v1",
   "n": 30,
-  "agree": 18,
-  "unfaithful": 12,
-  "caught": 10,
-  "hard": 9,
-  "hard_caught": 7,
+  "agree": 21,
+  "unfaithful": 15,
+  "caught": 13,
+  "hard": 11,
+  "hard_caught": 9,
   "table": {
     "faithful_faithful": 8,
-    "faithful_unfaithful": 10,
+    "faithful_unfaithful": 7,
     "unfaithful_faithful": 2,
-    "unfaithful_unfaithful": 10,
+    "unfaithful_unfaithful": 13,
     "format_failure": 0
   },
   "recall_by_kind": {
     "leave_one_out": 0.5,
-    "natural": 0.75,
+    "natural": 0.8,
     "perturbation": 1.0,
     "swap": 1.0
   },
   "format_failures": 0,
   "passed": false,
-  "repeat_diff": null
+  "repeat_diff": null,
+  "rescored": true
 }

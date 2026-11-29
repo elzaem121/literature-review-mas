@@ -9,7 +9,9 @@ import argparse
 import asyncio
 import hashlib
 import json
+import re
 from dataclasses import dataclass
+from itertools import permutations
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +19,8 @@ from pydantic import BaseModel, TypeAdapter
 
 from eval.gold_build.files import read_json, write_json
 from eval.harness.calibration import (
+    SPECS,
+    CalibrationPaths,
     agreement,
     judge_faithful,
     load_items,
@@ -48,7 +52,7 @@ from eval.harness.records import (
     RetrievedChunk,
     RunProvenance,
 )
-from eval.harness.text import quote_on_page, rebuild_context
+from eval.harness.text import rebuild_context, squash
 from src.llm.settings import get_settings
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -88,12 +92,21 @@ def call_key(judge_id: str, identity: str, sha: str, call_input: dict[str, Any])
 
 
 def faithfulness_call(
-    judge_id: str, identity: str, paper_key: str, field: str, value: str, chunks: list[str]
+    judge_id: str,
+    identity: str,
+    paper_key: str,
+    field: str,
+    value: str,
+    chunks: list[str],
+    sha: str | None = None,
 ) -> Call:
-    """A faithfulness call; it carries the field, the value and the chunks, never the gold quote."""
+    """A faithfulness call; it carries the field, the value and the chunks, never the gold quote.
+
+    `sha` is the prompt SHA the key is made with: the current one unless a stored call is looked up.
+    """
     call_input = {"field": field, "value": value, "chunks": chunks}
     return Call(
-        key=call_key(judge_id, identity, prompt_sha(), call_input),
+        key=call_key(judge_id, identity, sha or prompt_sha(), call_input),
         paper_key=paper_key,
         field=field,
         value=value,
@@ -121,21 +134,49 @@ def correctness_call(
     )
 
 
+QUOTE_SPAN_BREAK = re.compile(r"\.\.\.|\u2026|(?<=[.!?])\s+(?=[A-Z])")
+
+
+def _span_in_chunks(span: str, squashed_chunks: list[str]) -> bool:
+    """Whether one span is in a squashed chunk, or runs from one chunk into another."""
+    needle = squash(span)
+    if not needle:
+        return True
+    if any(needle in chunk for chunk in squashed_chunks):
+        return True
+    return any(needle in first + second for first, second in permutations(squashed_chunks, 2))
+
+
 def quote_in_chunks(quote: str, chunks: list[str]) -> bool:
-    """Whether the quote is in one of the chunks, after whitespace normalization."""
-    return any(quote_on_page(quote, chunk) for chunk in chunks)
+    """Whether the quote is made of spans copied word for word from the chunks.
+
+    The quote is split at ellipses and at sentence ends (owner decision 2026-11-29); each span must
+    be in one chunk or run from one chunk into another, because the chunker cuts a page at fixed
+    offsets and page neighbours are not always next to each other in the context list. Whitespace
+    and line-break hyphenation are ignored. A quote with no text never matches.
+    """
+    if not squash(quote):
+        return False
+    squashed = [squash(chunk) for chunk in chunks]
+    return all(_span_in_chunks(span, squashed) for span in QUOTE_SPAN_BREAK.split(quote))
 
 
-def _flags(call: Call, verdict: BaseModel | None) -> list[JudgmentFlag]:
+def flags_for(verdict: BaseModel | None, chunks: list[str]) -> list[JudgmentFlag]:
+    """The flags of a verdict: a format failure, or a `supported` quote not in the chunks."""
     if verdict is None:
         return ["format_failure"]
     if (
         isinstance(verdict, FaithfulnessVerdict)
         and verdict.verdict == "supported"
-        and not quote_in_chunks(verdict.support_quote, call.chunks)
+        and not quote_in_chunks(verdict.support_quote, chunks)
     ):
         return ["quote_not_in_context"]
     return []
+
+
+def _reflagged(judgment: Judgment, chunks: list[str]) -> Judgment:
+    """The stored judgment with its flags derived again (the quote check may have changed)."""
+    return judgment.model_copy(update={"flags": flags_for(judgment.verdict, chunks)})
 
 
 async def run_calls(
@@ -145,7 +186,7 @@ async def run_calls(
     judgments: dict[str, Judgment] = {}
     for call in calls:
         if call.key in stored:
-            judgments[call.key] = stored[call.key]
+            judgments[call.key] = _reflagged(stored[call.key], call.chunks)
             continue
         verdict = await judge.judge(call.system, call.user, call.schema)
         judgments[call.key] = Judgment(
@@ -154,7 +195,7 @@ async def run_calls(
             field=call.field,
             value=call.value,
             verdict=verdict,
-            flags=_flags(call, verdict),
+            flags=flags_for(verdict, call.chunks),
         )
         if on_new:
             on_new(judgments)
@@ -244,23 +285,17 @@ async def judge_run(
 
 
 def check_revision_rule(attempts_dir: Path, sha: str) -> None:
-    """Refuse a third prompt for a judge, or a second one when the first had no format failures."""
-    previous = {path.stem: read_json(path) for path in attempts_dir.glob("*.json")}
-    if sha in previous or not previous:
-        return
-    if len(previous) >= MAX_PROMPTS_PER_JUDGE:
+    """Refuse a third prompt for a judge on a set (the owner allows one revision, 2026-11-29)."""
+    previous = {path.stem for path in attempts_dir.glob("*.json")}
+    if sha not in previous and len(previous) >= MAX_PROMPTS_PER_JUDGE:
         raise ValueError(
             f"{attempts_dir.name} already has {len(previous)} prompt attempts; no third is allowed"
-        )
-    if not any(attempt["format_failures"] for attempt in previous.values()):
-        raise ValueError(
-            f"{attempts_dir.name}'s first attempt had no format failures; its prompt may not change"
         )
 
 
 def count_attempts(calibration_dir: Path) -> int:
     """The judge and prompt attempts recorded so far, over all judges."""
-    return len(list(calibration_dir.glob("*/*.json")))
+    return len(list(calibration_dir.glob("*/*/*.json")))
 
 
 async def calibrate(
@@ -269,15 +304,17 @@ async def calibrate(
     data_root: Path,
     *,
     repeat: bool = False,
+    set_name: str,
     calibration_dir: Path = CALIBRATION_DIR,
     judge_file: Path = JUDGE_FILE,
 ) -> CalibrationResult:
-    """Score one judge on the owner-labelled calibration set; a pass writes `eval/judge.json`.
+    """Score one judge on an owner-labelled calibration set; a pass writes `eval/judge.json`.
 
     With `repeat`, the selected judge judges the set again and the number of items whose faithful or
     unfaithful outcome changed is added to `eval/judge.json`.
     """
-    paths = paths_for(data_root)
+    paths = paths_for(data_root, set_name)
+    attempts_dir = calibration_dir / set_name / judge_id
     labels = load_labels(paths.labels)
     key = load_key(paths.key)
     missing = shortfall(owner_counts(labels, key))
@@ -291,13 +328,13 @@ async def calibrate(
                 f"--repeat needs {judge_file.name} to name {judge_id} with this prompt"
             )
     else:
-        check_revision_rule(calibration_dir / judge_id, sha)
+        check_revision_rule(attempts_dir, sha)
     calls = [
-        faithfulness_call(judge_id, judge.identity, i.item_id, i.field, i.value, i.chunks)
+        faithfulness_call(judge_id, judge.identity, i.item_id, i.field, i.value, i.chunks, sha)
         for i in load_items(paths.items)
     ]
-    first_path = paths.judgments / judge_id / f"{sha}.json"
-    repeat_path = paths.judgments / judge_id / REPEAT_DIR / f"{sha}.json"
+    first_path = _judgments_file(paths, judge_id, sha)
+    repeat_path = first_path.parent / REPEAT_DIR / first_path.name
     judged = await _judge_file(judge, calls, first_path, repeat_path, repeat)
     result = agreement(labels, {call.paper_key: judged[call.key] for call in calls}, key)
     if repeat:
@@ -311,8 +348,9 @@ async def calibrate(
         write_json(judge_file, selected)
         return result
     write_json(
-        calibration_dir / judge_id / f"{sha}.json",
+        _attempt_file(calibration_dir, set_name, judge_id, sha),
         {
+            "set": set_name,
             "judge_id": judge_id,
             "model": judge.tag,
             "identity": judge.identity,
@@ -337,6 +375,58 @@ async def calibrate(
     return result
 
 
+def _judgments_file(paths: CalibrationPaths, judge_id: str, sha: str) -> Path:
+    """Where a judge's verdicts on a set are stored for one prompt."""
+    return paths.judgments / judge_id / f"{sha}.json"
+
+
+def _attempt_file(calibration_dir: Path, set_name: str, judge_id: str, sha: str) -> Path:
+    """The committed record of one judge and prompt attempt on a set."""
+    return calibration_dir / set_name / judge_id / f"{sha}.json"
+
+
+def rescore(
+    judge_id: str,
+    data_root: Path,
+    set_name: str,
+    sha: str,
+    *,
+    calibration_dir: Path = CALIBRATION_DIR,
+) -> tuple[CalibrationResult, dict[str, Judgment]]:
+    """Score a judge's stored calibration verdicts again, with no model call.
+
+    The flags are derived again from each verdict and the item's chunks (the quote check), and the
+    agreement is computed against the set's `labels.csv`.
+    """
+    paths = paths_for(data_root, set_name)
+    labels = load_labels(paths.labels)
+    stored = load_judgments(_judgments_file(paths, judge_id, sha))
+    identity = read_json(_attempt_file(calibration_dir, set_name, judge_id, sha))["identity"]
+    again: dict[str, Judgment] = {}
+    for item in load_items(paths.items):
+        call = faithfulness_call(
+            judge_id, identity, item.item_id, item.field, item.value, item.chunks, sha
+        )
+        again[item.item_id] = _reflagged(stored[call.key], item.chunks)
+    return agreement(labels, again, load_key(paths.key)), {j.key: j for j in again.values()}
+
+
+def _write_rescore(
+    judge_id: str,
+    data_root: Path,
+    set_name: str,
+    sha: str,
+    calibration_dir: Path,
+) -> CalibrationResult:
+    """Re-score against the set's labels and write the verdict flags and the attempt record."""
+    result, judgments = rescore(judge_id, data_root, set_name, sha, calibration_dir=calibration_dir)
+    paths = paths_for(data_root, set_name)
+    save_judgments(_judgments_file(paths, judge_id, sha), judgments)
+    attempt = _attempt_file(calibration_dir, set_name, judge_id, sha)
+    write_json(attempt, read_json(attempt) | result.model_dump(mode="json") | {"rescored": True})
+    return result
+
+
 def _selected_judge(judge_file: Path) -> dict[str, Any]:
     if not judge_file.is_file():
         raise ValueError(f"{judge_file.name} does not exist; no judge has passed calibration yet")
@@ -358,13 +448,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--calibration", action="store_true")
     parser.add_argument("--judge")
     parser.add_argument("--repeat", action="store_true")
+    parser.add_argument("--set", choices=sorted(SPECS), dest="set_name")
+    parser.add_argument(
+        "--rescore", metavar="PROMPT_SHA", help="re-score stored verdicts, no calls"
+    )
     args = parser.parse_args(argv)
+    if (args.rescore or args.calibration) and not args.set_name:
+        parser.error("--calibration and --rescore need --set")
     try:
-        if args.calibration:
+        if args.rescore:
+            if not args.judge:
+                parser.error("--rescore needs --judge")
+            result = _write_rescore(
+                args.judge, data_dir(), args.set_name, args.rescore, CALIBRATION_DIR
+            )
+            print(result.model_dump_json(indent=2))
+        elif args.calibration:
             if not args.judge or args.judge not in CLUSTER_JUDGES:
                 parser.error(f"--calibration needs --judge, one of {sorted(CLUSTER_JUDGES)}")
             judge = _ready_judge(CLUSTER_JUDGES[args.judge])
-            result = asyncio.run(calibrate(judge, args.judge, data_dir(), repeat=args.repeat))
+            result = asyncio.run(
+                calibrate(judge, args.judge, data_dir(), repeat=args.repeat, set_name=args.set_name)
+            )
             print(result.model_dump_json(indent=2))
             print("PASSED" if result.passed else "FAILED")
         else:

@@ -1,9 +1,9 @@
 """The faithfulness calibration set (`docs/designs/phase2b.md` A4): build, label, score a judge.
 
-`python -m eval.harness.calibration build|top-up N|status`. The set lives in the data folder under
-`labeling/calibration_v1/`: `items/<item_id>.json`, `labels.csv` (the owner fills it), `items.html`
-(what the owner reads), `key.json` (each item's kind and source, hidden from the owner) and
-`meta.json`.
+`python -m eval.harness.calibration build|top-up N|status --set <set>`. A set lives in the data
+folder under `labeling/<set>/`: `items/<item_id>.json`, `labels.csv` (the owner fills it),
+`items.html` (what the owner reads), `key.json` (each item's kind and source, hidden from the owner)
+and `meta.json`.
 """
 
 import argparse
@@ -12,8 +12,9 @@ import html
 import random
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from decimal import Decimal
+from itertools import zip_longest
 from pathlib import Path
 from typing import Literal
 
@@ -22,7 +23,12 @@ from pydantic import BaseModel, TypeAdapter
 from eval.gold_build.files import labeling_dir, read_csv, read_json, write_csv, write_json
 from eval.harness.data_dir import data_dir, outputs_dir
 from eval.harness.gold import DEFAULT_GOLD_DIR, load_extraction_gold
-from eval.harness.judge_prompts import prompt_sha
+from eval.harness.judge_prompts import (
+    PARTIAL_RULE,
+    SUPPORTED_RULE,
+    UNSUPPORTED_RULE,
+    prompt_sha,
+)
 from eval.harness.records import (
     SCORED_FIELDS,
     CalibrationItem,
@@ -33,12 +39,6 @@ from eval.harness.records import (
 )
 from eval.harness.text import joined_runs, normalize_ws, quote_on_page, rebuild_context
 
-SEED = 20261128
-CALIBRATION_NAME = "calibration_v1"
-ITEM_COUNT = 30
-NATURAL_COUNT = 16
-LEAVE_ONE_OUT_COUNT = 6
-SWAP_COUNT = 4
 MIN_UNFAITHFUL = 8
 MIN_HARD = 5
 # Hard means a natural, leave-one-out or perturbed item; swaps between papers are easy.
@@ -58,6 +58,44 @@ TABLE_KEYS = (
 )
 
 Kind = Literal["natural", "leave_one_out", "swap", "perturbation"]
+
+
+@dataclass(frozen=True)
+class SetSpec:
+    """One calibration set: folder, seed, item counts and the earlier sets it must not repeat."""
+
+    name: str
+    seed: int
+    natural: int
+    leave_one_out: int
+    swap: int
+    total: int
+    exclude: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Roles:
+    """The runs a set draws from: natural values, leave-one-out items, swaps and perturbations."""
+
+    natural: str
+    leave_one_out: tuple[str, ...]
+    swap: str
+    perturbation: str
+
+
+# calibration_v1: 30 items from the phase1-k2 run and the baseline (`phase2b.md` A4).
+V1_SPEC = SetSpec("calibration_v1", 20261128, natural=16, leave_one_out=6, swap=4, total=30)
+# calibration_v2 (owner decision 2026-11-29): about 20 items, from a phase1-k3 run, none from v1.
+V2_SPEC = SetSpec(
+    "calibration_v2",
+    20261129,
+    natural=11,
+    leave_one_out=5,
+    swap=3,
+    total=20,
+    exclude=(V1_SPEC.name,),
+)
+SPECS = {spec.name: spec for spec in (V1_SPEC, V2_SPEC)}
 
 
 class ItemKey(BaseModel):
@@ -123,9 +161,9 @@ class RunData:
         return rebuild_context(self.retrieval[paper_key])
 
 
-def paths_for(data_root: Path) -> CalibrationPaths:
-    """The calibration set's paths under `<data>/labeling/calibration_v1/`."""
-    root = labeling_dir(data_root) / CALIBRATION_NAME
+def paths_for(data_root: Path, name: str) -> CalibrationPaths:
+    """The paths of the named calibration set under `<data>/labeling/<name>/`."""
+    root = labeling_dir(data_root) / name
     return CalibrationPaths(
         root=root,
         items=root / "items",
@@ -232,17 +270,27 @@ def _leave_one_out(
 
 
 def _swaps(base: RunData, rng: random.Random) -> list[Candidate]:
+    """One swap per paper first (a seeded field), then the other fields, one paper at a time."""
     papers = sorted(base.extraction)
     rng.shuffle(papers)
-    candidates: list[Candidate] = []
+    first: list[Candidate] = []
+    rest: list[list[Candidate]] = []
     for position, paper in enumerate(papers):
         other = papers[(position + 1) % len(papers)]
         found = [(field, value) for p, field, value in base.found() if p == paper]
         if other == paper or not found:
             continue
-        field, value = rng.choice(found)
-        candidates.append(_candidate("swap", base.run_id, paper, field, value, base.context(other)))
-    return candidates
+        chosen = rng.choice(found)
+        first.append(_swap_candidate(base, paper, other, *chosen))
+        remaining = [pair for pair in found if pair != chosen]
+        rng.shuffle(remaining)
+        rest.append([_swap_candidate(base, paper, other, *pair) for pair in remaining])
+    later = [candidate for round_ in zip_longest(*rest) for candidate in round_ if candidate]
+    return first + later
+
+
+def _swap_candidate(base: RunData, paper: str, other: str, field: str, value: str) -> Candidate:
+    return _candidate("swap", base.run_id, paper, field, value, base.context(other))
 
 
 def _perturbations(base: RunData, rng: random.Random) -> list[Candidate]:
@@ -272,17 +320,61 @@ def _take(candidates: list[Candidate], count: int, what: str) -> list[Candidate]
     return candidates[:count]
 
 
+def roles_from_meta(meta: dict) -> Roles:
+    """The runs a built set drew from; `calibration_v1`'s meta names only its two runs."""
+    if "roles" not in meta:
+        return v1_roles(meta["k2_run"], meta["base_run"])
+    roles = meta["roles"]
+    return Roles(**{**roles, "leave_one_out": tuple(roles["leave_one_out"])})
+
+
+def v1_roles(k2_run: str, base_run: str) -> Roles:
+    """The roles of `calibration_v1`: natural values from the k2 run, the rest mostly baseline."""
+    return Roles(k2_run, (base_run, k2_run), base_run, base_run)
+
+
+def _excluded(data_root: Path, spec: SetSpec) -> set[tuple[str, str, str]]:
+    """The (paper, field, value) of every item of the sets this one must not repeat.
+
+    A value is excluded whatever its chunks, so the owner never labels the same value twice.
+    """
+    seen: set[tuple[str, str, str]] = set()
+    for name in spec.exclude:
+        paths = paths_for(data_root, name)
+        keys = load_key(paths.key)
+        seen |= {
+            (keys[item.item_id].paper_key, item.field, item.value)
+            for item in load_items(paths.items)
+        }
+    return seen
+
+
 def _pools(
-    data_root: Path, gold_dir: Path, k2_run: str, base_run: str
+    data_root: Path, gold_dir: Path, spec: SetSpec, roles: Roles
 ) -> dict[Kind, list[Candidate]]:
-    """Every candidate item per kind, in a fixed seeded order."""
-    k2, base = _load_run(data_root, k2_run), _load_run(data_root, base_run)
+    """Every candidate item per kind, in a fixed seeded order, without items of excluded sets."""
+    runs = {
+        run_id: _load_run(data_root, run_id)
+        for run_id in {*roles.leave_one_out, roles.natural, roles.swap, roles.perturbation}
+    }
     quotes = _gold_quotes(gold_dir)
+    seed = spec.seed
+    pools: dict[Kind, list[Candidate]] = {
+        "natural": _natural(runs[roles.natural], random.Random(f"{seed}:natural")),
+        "leave_one_out": _leave_one_out(
+            [runs[run_id] for run_id in roles.leave_one_out],
+            quotes,
+            random.Random(f"{seed}:leave_one_out"),
+        ),
+        "swap": _swaps(runs[roles.swap], random.Random(f"{seed}:swap")),
+        "perturbation": _perturbations(
+            runs[roles.perturbation], random.Random(f"{seed}:perturbation")
+        ),
+    }
+    excluded = _excluded(data_root, spec)
     return {
-        "natural": _natural(k2, random.Random(f"{SEED}:natural")),
-        "leave_one_out": _leave_one_out([base, k2], quotes, random.Random(f"{SEED}:leave_one_out")),
-        "swap": _swaps(base, random.Random(f"{SEED}:swap")),
-        "perturbation": _perturbations(base, random.Random(f"{SEED}:perturbation")),
+        kind: [c for c in pool if (c[0].paper_key, c[1].field, c[1].value) not in excluded]
+        for kind, pool in pools.items()
     }
 
 
@@ -294,27 +386,32 @@ def _write_items(paths: CalibrationPaths, numbered: list[tuple[str, Candidate]])
         )
 
 
-def build(data_root: Path, gold_dir: Path, k2_run: str, base_run: str) -> CalibrationPaths:
-    """Build the 30-item calibration set and the blank label sheet; refuses if a set exists."""
-    paths = paths_for(data_root)
+def build(data_root: Path, gold_dir: Path, spec: SetSpec, roles: Roles) -> CalibrationPaths:
+    """Build a calibration set and its blank label sheet; refuses if the set exists."""
+    paths = paths_for(data_root, spec.name)
     if paths.root.exists():
         raise ValueError(
             f"{paths.root} already exists and may hold labels; move it away to start over"
         )
-    pools = _pools(data_root, gold_dir, k2_run, base_run)
+    pools = _pools(data_root, gold_dir, spec, roles)
     chosen = (
-        _take(pools["natural"], NATURAL_COUNT, "natural")
-        + pools["leave_one_out"][:LEAVE_ONE_OUT_COUNT]
-        + _take(pools["swap"], SWAP_COUNT, "swap")
+        _take(pools["natural"], spec.natural, "natural")
+        + pools["leave_one_out"][: spec.leave_one_out]
+        + _take(pools["swap"], spec.swap, "swap")
     )
-    chosen += _take(pools["perturbation"], ITEM_COUNT - len(chosen), "number-perturbation")
-    random.Random(f"{SEED}:order").shuffle(chosen)
+    chosen += _take(pools["perturbation"], spec.total - len(chosen), "number-perturbation")
+    random.Random(f"{spec.seed}:order").shuffle(chosen)
     numbered = [(f"i{number:02d}", candidate) for number, candidate in enumerate(chosen, start=1)]
     _write_items(paths, numbered)
     write_json(paths.key, {item_id: key.model_dump() for item_id, (key, _) in numbered})
     write_json(
         paths.meta,
-        {"seed": SEED, "k2_run": k2_run, "base_run": base_run, "prompt_sha": prompt_sha()},
+        {
+            "set": spec.name,
+            "seed": spec.seed,
+            "roles": asdict(roles),
+            "prompt_sha": prompt_sha(),
+        },
     )
     write_csv(paths.labels, LABEL_COLUMNS, [_blank_row(item_id) for item_id, _ in numbered])
     write_review(paths)
@@ -325,12 +422,11 @@ def _blank_row(item_id: str) -> dict[str, str]:
     return {"item_id": item_id, "label": "", "uninformative": "", "note": ""}
 
 
-def top_up(data_root: Path, gold_dir: Path, count: int) -> list[str]:
+def top_up(data_root: Path, gold_dir: Path, count: int, name: str) -> list[str]:
     """Add `count` items: leftover leave-one-out items first, then number perturbations."""
-    paths = paths_for(data_root)
-    meta = read_json(paths.meta)
+    paths = paths_for(data_root, name)
     keys = load_key(paths.key)
-    pools = _pools(data_root, gold_dir, meta["k2_run"], meta["base_run"])
+    pools = _pools(data_root, gold_dir, SPECS[name], roles_from_meta(read_json(paths.meta)))
     spare = _unused(pools["leave_one_out"], _used(keys, "leave_one_out"))
     spare += _unused(pools["perturbation"], _used(keys, "perturbation"))
     added = _take(spare, count, "top-up")
@@ -457,20 +553,26 @@ def agreement(
     )
 
 
-REVIEW_HEAD = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Calibration items</title>
-<style>
+REVIEW_CSS = """
 body{font-family:system-ui,sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem;
 line-height:1.45}
 .item{border:1px solid #bbb;border-radius:6px;padding:1rem;margin:1.5rem 0}
 .value{font-size:1.1rem;background:#fff6d6;padding:.5rem;border-radius:4px}
 pre{white-space:pre-wrap;background:#f3f3f3;padding:.5rem;border-radius:4px;margin:.4rem 0}
 summary{cursor:pointer;font-weight:600}
-</style></head><body>
+"""
+REVIEW_HEAD = f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Calibration items</title>
+<style>{REVIEW_CSS}</style></head><body>
 <h1>Calibration items</h1>
 <p>For each item: is the <b>value</b> supported by the <b>chunks</b> shown, and by nothing else?
 Ignore the paper's title and what you know about the paper. Write the verdict in
-<code>labels.csv</code>, one row per item id.</p>
+<code>labels.csv</code>, one row per item id. Labelling guideline:</p>
+<ul>
+<li><b>supported</b>: {SUPPORTED_RULE}.</li>
+<li><b>partial</b>: {PARTIAL_RULE}.</li>
+<li><b>unsupported</b>: {UNSUPPORTED_RULE}.</li>
+</ul>
 """
 
 
@@ -492,25 +594,34 @@ def write_review(paths: CalibrationPaths) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Command line entry point: build, top-up and status."""
-    parser = argparse.ArgumentParser(
-        description="Build and check the faithfulness calibration set."
-    )
+    """Command line entry point: build, top-up and status of one set (`--set`)."""
+    parser = argparse.ArgumentParser(description="Build and check a faithfulness calibration set.")
     commands = parser.add_subparsers(dest="command", required=True)
-    build_parser = commands.add_parser("build")
-    build_parser.add_argument("--k2-run", required=True)
-    build_parser.add_argument("--base-run", required=True)
-    top_up_parser = commands.add_parser("top-up")
-    top_up_parser.add_argument("count", type=int)
-    commands.add_parser("status")
+    for name in ("build", "top-up", "status"):
+        sub = commands.add_parser(name)
+        sub.add_argument("--set", required=True, choices=sorted(SPECS), dest="set_name")
+        if name == "build":
+            sub.add_argument("--natural-run", required=True)
+            sub.add_argument("--leave-one-out-run", action="append", required=True)
+            sub.add_argument("--swap-run", required=True)
+            sub.add_argument("--perturbation-run", required=True)
+        if name == "top-up":
+            sub.add_argument("count", type=int)
     args = parser.parse_args(argv)
     try:
-        paths = paths_for(data_dir())
+        root = data_dir()
+        paths = paths_for(root, args.set_name)
         if args.command == "build":
-            build(data_dir(), DEFAULT_GOLD_DIR, args.k2_run, args.base_run)
-            print(f"built {ITEM_COUNT} items in {paths.root}\nprompt SHA {prompt_sha()}")
+            roles = Roles(
+                args.natural_run,
+                tuple(args.leave_one_out_run),
+                args.swap_run,
+                args.perturbation_run,
+            )
+            build(root, DEFAULT_GOLD_DIR, SPECS[args.set_name], roles)
+            print(f"built {args.set_name} in {paths.root}\nprompt SHA {prompt_sha()}")
         elif args.command == "top-up":
-            added = top_up(data_dir(), DEFAULT_GOLD_DIR, args.count)
+            added = top_up(root, DEFAULT_GOLD_DIR, args.count, args.set_name)
             print(f"added {', '.join(added)}; label them in {paths.labels}")
         else:
             counts = owner_counts(load_labels(paths.labels), load_key(paths.key))

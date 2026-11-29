@@ -254,9 +254,9 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 - [x] Pipeline context length (`num_ctx`) (backlog #38)
 - [x] Decision rule (S1) and `eval-compare`; settles backlog #41
 - [x] Latency budget and noise from 3 cluster runs
-- [ ] Faithfulness judge under `eval/`, calibrated against owner labels (about 20–30 values)
-- [ ] Score the saved baseline extraction outputs with the faithfulness judge (faithfulness, and correctness reported without calibration)
-- [ ] Drift check and explanation notes
+- [x] Faithfulness judge under `eval/`, calibrated against owner labels (about 20–30 values): `gpt-oss-20b-ctx16k`, prompt v2, 27/30 on `calibration_v1` (development and test set, see `docs/decisions.md`)
+- [x] Score the saved baseline extraction outputs with the faithfulness judge (faithfulness, and correctness reported without calibration): 20/25 faithful, 7/25 correct
+- [x] Drift check and explanation notes
 
 #### Block B — Paper selection
 **Goal:** exclude recall above 8/36 with include recall kept; search precision@10 above 12/30; retrievable PDFs above 15/22 gold includes.
@@ -278,6 +278,7 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 - [ ] Experiment: full-paper context vs. chunk retrieval for extraction (latency, faithfulness) (backlog #28)
 - [ ] Loop 2 for `missing` fields, if needed
 - [ ] Parallel extraction
+- [ ] Last step of the block: confirm the final faithfulness numbers (baseline against final) once with Claude Sonnet through the CLI, one call per paper (decision 2026-11-29); the chunks leave the machine, so the owner approves it first
 - [ ] Drift check and explanation notes
 
 #### Block D — Models and close

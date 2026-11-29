@@ -6,18 +6,30 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 
-FAITHFULNESS_SYSTEM_PROMPT = """\
+# The labelling guideline (owner decision 2026-11-29). The owner labels by it and the judge prompt
+# repeats it word for word, so both apply the same line between supported and partial.
+SUPPORTED_RULE = "the chunks state the value, or its meaning is clearly implied by what they say"
+PARTIAL_RULE = (
+    "reaching the value needs an inference leap, or the value adds a detail (such as a number, "
+    "name, scope or qualifier) that the chunks do not give"
+)
+UNSUPPORTED_RULE = "the chunks do not address the value, or they contradict it"
+
+FAITHFULNESS_SYSTEM_PROMPT = f"""\
 You check whether one extracted value is supported by the text chunks it was extracted from.
 
 Rules:
 - Judge only from the chunks you are given. The paper's title and the research question are not \
 given, and your own knowledge does not count as support.
-- "supported": the chunks state the whole value, or clearly imply it.
-- "partial": part of the value is supported by the chunks and part is not (for example an invented \
-number, dataset, finding or limitation).
-- "unsupported": the chunks do not support the value.
+- "supported": {SUPPORTED_RULE}.
+- "partial": {PARTIAL_RULE}.
+- "unsupported": {UNSUPPORTED_RULE}.
+- Split the value into its atomic claims (numbers, names, populations, measures) and check each \
+claim against the chunks. A claim that the chunks clearly imply counts as matched. If any claim \
+does not match the chunks, the verdict is "partial" even when the other claims match; it is \
+"unsupported" only when no claim matches.
 - A generic value (for example "empirical study") is "supported" only if the chunks are \
 consistent with it.
 - A "supported" verdict needs "support_quote": one span copied word for word from the chunks. For \

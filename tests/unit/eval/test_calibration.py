@@ -1,6 +1,7 @@
 import asyncio
 import csv
 import json
+from dataclasses import asdict, replace
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -11,8 +12,11 @@ from pydantic import BaseModel, TypeAdapter
 from eval.gold_build.files import read_json
 from eval.harness.calibration import (
     HARD_KINDS,
+    V1_SPEC,
+    V2_SPEC,
     ItemKey,
     OwnerLabel,
+    Roles,
     agreement,
     build,
     load_items,
@@ -22,11 +26,13 @@ from eval.harness.calibration import (
     paths_for,
     perturb_first_number,
     remove_quote_holders,
+    roles_from_meta,
     shortfall,
     top_up,
+    v1_roles,
 )
 from eval.harness.data_dir import outputs_dir
-from eval.harness.judge import calibrate
+from eval.harness.judge import calibrate, rescore
 from eval.harness.judge_prompts import (
     FaithfulnessVerdict,
     render_faithfulness_user,
@@ -44,6 +50,7 @@ BASE_RUN = "base-run"
 K2_RUN = "k2-run"
 PAPERS = [f"P{number}" for number in range(1, 7)]
 JUDGE_ID = "gpt-oss-20b-ctx16k"
+SET = V1_SPEC.name
 
 
 def quote_of(paper: str, field: str) -> str:
@@ -133,26 +140,26 @@ def data_root(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def built(data_root: Path, gold_dir: Path) -> Path:
-    build(data_root, gold_dir, K2_RUN, BASE_RUN)
+    build(data_root, gold_dir, V1_SPEC, v1_roles(K2_RUN, BASE_RUN))
     return data_root
 
 
 def kinds(data_root: Path) -> dict[str, str]:
-    return {i: k.kind for i, k in load_key(paths_for(data_root).key).items()}
+    return {i: k.kind for i, k in load_key(paths_for(data_root, SET).key).items()}
 
 
 def test_the_set_has_the_designed_mix_of_30_items(built: Path):
     counts = {kind: list(kinds(built).values()).count(kind) for kind in set(kinds(built).values())}
 
     assert counts == {"natural": 16, "leave_one_out": 6, "swap": 4, "perturbation": 4}
-    assert len(load_items(paths_for(built).items)) == 30
+    assert len(load_items(paths_for(built, SET).items)) == 30
 
 
 def test_natural_items_come_from_the_k2_run_and_never_pair_a_baseline_value_with_its_context(
     built: Path,
 ):
-    key = load_key(paths_for(built).key)
-    items = {item.item_id: item for item in load_items(paths_for(built).items)}
+    key = load_key(paths_for(built, SET).key)
+    items = {item.item_id: item for item in load_items(paths_for(built, SET).items)}
 
     for item_id, item_key in key.items():
         if item_key.kind == "natural":
@@ -163,8 +170,8 @@ def test_natural_items_come_from_the_k2_run_and_never_pair_a_baseline_value_with
 
 
 def test_leave_one_out_items_no_longer_hold_the_gold_quote(built: Path):
-    key = load_key(paths_for(built).key)
-    items = {item.item_id: item for item in load_items(paths_for(built).items)}
+    key = load_key(paths_for(built, SET).key)
+    items = {item.item_id: item for item in load_items(paths_for(built, SET).items)}
 
     loo = [i for i, k in key.items() if k.kind == "leave_one_out"]
 
@@ -176,8 +183,8 @@ def test_leave_one_out_items_no_longer_hold_the_gold_quote(built: Path):
 
 
 def test_a_swap_pairs_a_value_with_another_papers_chunks(built: Path):
-    key = load_key(paths_for(built).key)
-    items = {item.item_id: item for item in load_items(paths_for(built).items)}
+    key = load_key(paths_for(built, SET).key)
+    items = {item.item_id: item for item in load_items(paths_for(built, SET).items)}
 
     swaps = [i for i, k in key.items() if k.kind == "swap"]
 
@@ -188,8 +195,8 @@ def test_a_swap_pairs_a_value_with_another_papers_chunks(built: Path):
 
 
 def test_a_perturbed_item_changes_the_first_number_and_keeps_the_papers_own_chunks(built: Path):
-    key = load_key(paths_for(built).key)
-    items = {item.item_id: item for item in load_items(paths_for(built).items)}
+    key = load_key(paths_for(built, SET).key)
+    items = {item.item_id: item for item in load_items(paths_for(built, SET).items)}
 
     for item_id, item_key in key.items():
         if item_key.kind == "perturbation":
@@ -206,18 +213,18 @@ def test_ids_are_opaque_and_the_order_is_shuffled_by_a_fixed_seed(
     other = tmp_path / "other"
     write_run(other, BASE_RUN)
     write_run(other, K2_RUN)
-    build(other, gold_dir, K2_RUN, BASE_RUN)
+    build(other, gold_dir, V1_SPEC, v1_roles(K2_RUN, BASE_RUN))
 
     assert list(first) == [f"i{number:02d}" for number in range(1, 31)]
     assert list(first.values()) != sorted(first.values())
     assert kinds(other) == first
-    assert (paths_for(other).items / "i01.json").read_text() == (
-        paths_for(built).items / "i01.json"
+    assert (paths_for(other, SET).items / "i01.json").read_text() == (
+        paths_for(built, SET).items / "i01.json"
     ).read_text()
 
 
 def test_the_label_sheet_and_the_items_hide_kind_and_source(built: Path):
-    paths = paths_for(built)
+    paths = paths_for(built, SET)
     rows = list(csv.DictReader(paths.labels.open(encoding="utf-8")))
     item_text = (paths.items / "i01.json").read_text()
 
@@ -234,12 +241,12 @@ def test_building_again_refuses_to_overwrite_a_set_that_may_hold_labels(
     built: Path, gold_dir: Path
 ):
     with pytest.raises(ValueError, match="already exists"):
-        build(built, gold_dir, K2_RUN, BASE_RUN)
+        build(built, gold_dir, V1_SPEC, v1_roles(K2_RUN, BASE_RUN))
 
 
 def fill_labels(data_root: Path, label_for: Any) -> None:
     """Write the owner's labels: `label_for(kind)` gives the label word of each item."""
-    paths = paths_for(data_root)
+    paths = paths_for(data_root, SET)
     key = load_key(paths.key)
     rows = [
         {"item_id": i, "label": label_for(k.kind), "uninformative": "", "note": ""}
@@ -253,7 +260,7 @@ def fill_labels(data_root: Path, label_for: Any) -> None:
 
 def test_calibration_refuses_while_any_label_is_empty(built: Path):
     fill_labels(built, lambda kind: "supported")
-    paths = paths_for(built)
+    paths = paths_for(built, SET)
     text = paths.labels.read_text().replace("i05,supported", "i05,")
     paths.labels.write_text(text, encoding="utf-8")
 
@@ -265,7 +272,7 @@ def test_a_label_that_is_not_one_of_the_three_words_is_refused(built: Path):
     fill_labels(built, lambda kind: "maybe")
 
     with pytest.raises(ValueError, match="expected one of"):
-        load_labels(paths_for(built).labels)
+        load_labels(paths_for(built, SET).labels)
 
 
 def key_of(kind: str, number: int) -> ItemKey:
@@ -451,11 +458,11 @@ def test_top_up_adds_leftover_leave_one_out_items_first_then_perturbations(
     built: Path, gold_dir: Path
 ):
     fill_labels(built, lambda kind: "supported")
-    before = load_key(paths_for(built).key)
+    before = load_key(paths_for(built, SET).key)
 
-    added = top_up(built, gold_dir, 12)
+    added = top_up(built, gold_dir, 12, SET)
 
-    key = load_key(paths_for(built).key)
+    key = load_key(paths_for(built, SET).key)
     new = [key[i] for i in added]
     assert added == [f"i{number}" for number in range(31, 43)]
     assert [k.kind for k in new[:3]] == ["leave_one_out"] * 3 or new[0].kind == "leave_one_out"
@@ -466,24 +473,24 @@ def test_top_up_adds_leftover_leave_one_out_items_first_then_perturbations(
     used = [(k.kind, k.source_run, k.paper_key, k.field) for k in key.values()]
     assert len(used) == len(set(used))
     assert set(before) <= set(key)
-    assert len(load_items(paths_for(built).items)) == 42
+    assert len(load_items(paths_for(built, SET).items)) == 42
 
 
 def test_top_up_keeps_the_owners_labels_and_adds_blank_rows(built: Path, gold_dir: Path):
     fill_labels(built, lambda kind: "supported")
 
-    top_up(built, gold_dir, 2)
+    top_up(built, gold_dir, 2, SET)
 
-    rows = list(csv.DictReader(paths_for(built).labels.open(encoding="utf-8")))
+    rows = list(csv.DictReader(paths_for(built, SET).labels.open(encoding="utf-8")))
     assert len(rows) == 32
     assert all(row["label"] == "supported" for row in rows[:30])
     assert all(row["label"] == "" for row in rows[30:])
-    assert "i31" in paths_for(built).review.read_text()
+    assert "i31" in paths_for(built, SET).review.read_text()
 
 
 def test_top_up_refuses_more_items_than_can_be_built(built: Path, gold_dir: Path):
     with pytest.raises(ValueError, match="top-up items can be built"):
-        top_up(built, gold_dir, 500)
+        top_up(built, gold_dir, 500, SET)
 
 
 @pytest.mark.parametrize(
@@ -540,12 +547,12 @@ class ScriptedJudge:
 
 def owner_answers(data_root: Path) -> dict[str, str]:
     """User message of each item -> the owner's verdict (natural items supported, the rest not)."""
-    key = load_key(paths_for(data_root).key)
+    key = load_key(paths_for(data_root, SET).key)
     return {
         render_faithfulness_user(i.field, i.value, i.chunks): (
             "supported" if key[i.item_id].kind == "natural" else "unsupported"
         )
-        for i in load_items(paths_for(data_root).items)
+        for i in load_items(paths_for(data_root, SET).items)
     }
 
 
@@ -555,6 +562,7 @@ def run_calibration(judge: Any, data_root: Path, tmp_path: Path, **kwargs: Any):
             judge,
             JUDGE_ID,
             data_root,
+            set_name=SET,
             calibration_dir=tmp_path / "calibration",
             judge_file=tmp_path / "judge.json",
             **kwargs,
@@ -574,7 +582,7 @@ def test_a_judge_that_agrees_with_the_owner_passes_and_is_written_to_the_judge_f
     assert judge_file["judge_id"] == JUDGE_ID
     assert judge_file["calibration"]["attempts"] == 1
     assert judge_file["identity"] == "digest+modelfile"
-    attempts = list((tmp_path / "calibration" / JUDGE_ID).glob("*.json"))
+    attempts = list((tmp_path / "calibration" / SET / JUDGE_ID).glob("*.json"))
     assert len(attempts) == 1 and read_json(attempts[0])["format_failures"] == 0
 
 
@@ -586,7 +594,7 @@ def test_a_judge_that_fails_is_recorded_but_not_selected(built: Path, tmp_path: 
 
     assert not result.passed
     assert not (tmp_path / "judge.json").exists()
-    assert len(list((tmp_path / "calibration" / JUDGE_ID).glob("*.json"))) == 1
+    assert len(list((tmp_path / "calibration" / SET / JUDGE_ID).glob("*.json"))) == 1
 
 
 def test_calibration_refuses_an_unlabelled_set_and_a_set_that_is_too_small(
@@ -616,3 +624,67 @@ def test_repeat_needs_a_selected_judge_and_records_how_many_items_changed(
     assert result.repeat_diff == 2
     assert read_json(tmp_path / "judge.json")["calibration"]["repeat_diff"] == 2
     assert read_json(tmp_path / "judge.json")["calibration"]["attempts"] == 1
+
+
+K3_RUN = "k3-run"
+
+
+def test_a_second_set_repeats_no_paper_field_value_of_the_first(built: Path, gold_dir: Path):
+    write_run(built, K3_RUN)
+    roles = Roles(K3_RUN, (K3_RUN, BASE_RUN, K2_RUN), K3_RUN, K3_RUN)
+
+    small = replace(V2_SPEC, natural=4, leave_one_out=2, swap=2, total=10)
+    build(built, gold_dir, small, roles)
+
+    first = {
+        (load_key(paths_for(built, SET).key)[i.item_id].paper_key, i.field, i.value)
+        for i in load_items(paths_for(built, SET).items)
+    }
+    second_key = load_key(paths_for(built, V2_SPEC.name).key)
+    second = load_items(paths_for(built, V2_SPEC.name).items)
+    assert len(second) == 10
+    assert not any((second_key[i.item_id].paper_key, i.field, i.value) in first for i in second)
+    counts = [second_key[i.item_id].kind for i in second]
+    assert (counts.count("natural"), counts.count("leave_one_out"), counts.count("swap")) == (
+        4,
+        2,
+        2,
+    )
+    assert read_json(paths_for(built, V2_SPEC.name).meta)["roles"]["natural"] == K3_RUN
+
+
+def test_a_set_name_gives_each_set_its_own_folder(built: Path):
+    assert paths_for(built, "calibration_v1").root.name == "calibration_v1"
+    assert paths_for(built, "calibration_v2").root.name == "calibration_v2"
+    assert paths_for(built, "calibration_v1").root != paths_for(built, "calibration_v2").root
+
+
+def test_the_review_page_states_the_labelling_guideline(built: Path):
+    page = paths_for(built, SET).review.read_text()
+
+    assert "clearly implied" in page and "inference leap" in page
+
+
+def test_rescoring_stored_verdicts_makes_no_call_and_uses_the_fixed_quote_check(
+    built: Path, tmp_path: Path
+):
+    fill_labels(built, lambda kind: "supported" if kind == "natural" else "unsupported")
+    run_calibration(ScriptedJudge(owner_answers(built)), built, tmp_path)
+    paths = paths_for(built, SET)
+    sha = next((paths.judgments / JUDGE_ID).glob("*.json")).stem
+    stored = json.loads((paths.judgments / JUDGE_ID / f"{sha}.json").read_text("utf-8"))
+    for judgment in stored.values():
+        judgment["flags"] = ["quote_not_in_context"]
+    (paths.judgments / JUDGE_ID / f"{sha}.json").write_text(json.dumps(stored), encoding="utf-8")
+
+    result, judgments = rescore(JUDGE_ID, built, SET, sha, calibration_dir=tmp_path / "calibration")
+
+    assert result.passed and result.agree == 30
+    assert all(not j.flags for j in judgments.values())
+
+
+def test_roles_survive_the_meta_file_and_the_old_v1_meta_is_still_read():
+    roles = Roles("n", ("a", "b"), "s", "p")
+
+    assert roles_from_meta(json.loads(json.dumps({"roles": asdict(roles)}))) == roles
+    assert roles_from_meta({"k2_run": "k2", "base_run": "base"}) == v1_roles("k2", "base")

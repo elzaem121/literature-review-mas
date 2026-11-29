@@ -329,5 +329,79 @@
     "extraction_per_paper_s": 5.295627041499945,
     "retrieval_extraction_per_paper_s": 7.411349485833246
   },
-  "latency_budget_s": 145.39832775770748
+  "latency_budget_s": 145.39832775770748,
+  "faithfulness": {
+    "pooled": {
+      "k": 20,
+      "n": 25,
+      "rate": 0.8
+    },
+    "fields": {
+      "method": {
+        "k": 4,
+        "n": 6,
+        "rate": 0.6666666666666666
+      },
+      "dataset": {
+        "k": 4,
+        "n": 4,
+        "rate": 1.0
+      },
+      "task": {
+        "k": 5,
+        "n": 6,
+        "rate": 0.8333333333333334
+      },
+      "main_findings": {
+        "k": 4,
+        "n": 5,
+        "rate": 0.8
+      },
+      "limitations": {
+        "k": 3,
+        "n": 4,
+        "rate": 0.75
+      }
+    },
+    "format_failures": 0,
+    "judge_id": "gpt-oss-20b-ctx16k",
+    "quote_not_in_context": 1
+  },
+  "correctness": {
+    "pooled": {
+      "k": 7,
+      "n": 25,
+      "rate": 0.28
+    },
+    "fields": {
+      "method": {
+        "k": 1,
+        "n": 6,
+        "rate": 0.16666666666666666
+      },
+      "dataset": {
+        "k": 1,
+        "n": 4,
+        "rate": 0.25
+      },
+      "task": {
+        "k": 1,
+        "n": 6,
+        "rate": 0.16666666666666666
+      },
+      "main_findings": {
+        "k": 1,
+        "n": 5,
+        "rate": 0.2
+      },
+      "limitations": {
+        "k": 3,
+        "n": 4,
+        "rate": 0.75
+      }
+    },
+    "format_failures": 0,
+    "judge_id": "gpt-oss-20b-ctx16k",
+    "calibrated": false
+  }
 }

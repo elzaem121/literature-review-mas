@@ -1,6 +1,12 @@
 """Text helpers shared by gold validation and scoring."""
 
+import re
+
 from eval.harness.records import SCORED_FIELDS, RetrievedChunk
+
+# Whitespace and every hyphen-like character: PDF text breaks words as "capabil-\nities" and a judge
+# may copy the break as "capabil- ities" or close the word up.
+IGNORED_IN_QUOTE_MATCH = re.compile(r"[\s\-\u00ad\u2010\u2011]+")
 
 
 def normalize_ws(text: str) -> str:
@@ -17,6 +23,11 @@ def quote_on_page(quote: str, page_text: str) -> bool:
     """Whether the quote is in the text after whitespace normalization; an empty quote never is."""
     normalized = normalize_ws(quote)
     return bool(normalized) and normalized in normalize_ws(page_text)
+
+
+def squash(text: str) -> str:
+    """The text without whitespace and hyphens, for matching a quote across line breaks."""
+    return IGNORED_IN_QUOTE_MATCH.sub("", text)
 
 
 def joined_runs(chunks: list[RetrievedChunk]) -> list[str]:

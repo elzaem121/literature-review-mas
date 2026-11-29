@@ -34,7 +34,8 @@ eval-judge:
 	python -m eval.harness.judge $(RUN) $(if $(REPEAT),--repeat)
 
 eval-calibrate:
-	python -m eval.harness.judge --calibration --judge $(JUDGE) $(if $(REPEAT),--repeat)
+	$(if $(SET),,$(error SET is required, for example SET=calibration_v1))
+	python -m eval.harness.judge --calibration --judge $(JUDGE) $(if $(REPEAT),--repeat) $(if $(SET),--set $(SET))
 
 hooks:
 	ln -sf "$(CURDIR)/scripts/check_status_updated.sh" "$$(git rev-parse --git-path hooks)/commit-msg"

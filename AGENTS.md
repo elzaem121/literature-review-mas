@@ -171,9 +171,10 @@ make ollama-models WHERE=local|cluster    # pull base models, check pinned diges
 make eval-compare CAND=<run_id> TARGET=<metric> [BASE=<run_id>]   # wins, losses, gates, verdict (S1)
 
 # Block A judge commands (phase2b.md S3, A4)
-python -m eval.harness.calibration build|top-up N|status   # the faithfulness calibration set and its label sheet
+python -m eval.harness.calibration build|top-up N|status   # a faithfulness calibration set (--set) and its label sheet
 make eval-judge RUN=<run_id>              # judge a run's saved outputs (faithfulness, correctness); cached; needs eval/judge.json
-make eval-calibrate JUDGE=<judge_id>      # score one candidate judge against the owner's labels
+make eval-calibrate JUDGE=<judge_id> SET=<set>   # score one candidate judge against the owner's labels
+python -m eval.harness.judge --rescore <prompt_sha> --judge <judge_id> --set <set>   # score stored verdicts again, no calls
 ```
 
 ## Coding standards

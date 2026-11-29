@@ -1,28 +1,29 @@
 {
+  "set": "calibration_v1",
   "judge_id": "gpt-oss-20b-ctx16k",
   "model": "gpt-oss:20b-ctx16k",
   "identity": "f38aa0c53da5+6ade43d4df82",
-  "prompt_version": "v1",
+  "prompt_version": "v2",
   "n": 30,
-  "agree": 19,
-  "unfaithful": 12,
-  "caught": 11,
-  "hard": 9,
-  "hard_caught": 8,
+  "agree": 27,
+  "unfaithful": 16,
+  "caught": 14,
+  "hard": 12,
+  "hard_caught": 10,
   "table": {
-    "faithful_faithful": 8,
-    "faithful_unfaithful": 10,
-    "unfaithful_faithful": 1,
-    "unfaithful_unfaithful": 11,
+    "faithful_faithful": 13,
+    "faithful_unfaithful": 1,
+    "unfaithful_faithful": 2,
+    "unfaithful_unfaithful": 14,
     "format_failure": 0
   },
   "recall_by_kind": {
     "leave_one_out": 1.0,
-    "natural": 0.75,
+    "natural": 0.6,
     "perturbation": 1.0,
     "swap": 1.0
   },
   "format_failures": 0,
-  "passed": false,
+  "passed": true,
   "repeat_diff": null
 }

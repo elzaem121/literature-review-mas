@@ -225,11 +225,8 @@ class Phase1Adapter:
         }
 
 
-class Phase1K2Adapter(Phase1Adapter):
-    """Calibration only: Phase 1 keeping the top 2 chunks per field, so the model guesses more."""
-
-    name = "phase1-k2"
-    retrieval_top_k = 2
+class _TopKAdapter(Phase1Adapter):
+    """Calibration only: Phase 1 keeping the top `retrieval_top_k` chunks per field."""
 
     def retrieve(self, paper_key: str, pages: list[str]) -> list[RetrievedChunk]:
         """Retrieve as Phase 1 does, then keep the chunks of rank `retrieval_top_k` or better."""
@@ -238,6 +235,20 @@ class Phase1K2Adapter(Phase1Adapter):
             for chunk in super().retrieve(paper_key, pages)
             if chunk.rank <= self.retrieval_top_k
         ]
+
+
+class Phase1K2Adapter(_TopKAdapter):
+    """The calibration_v1 source: two chunks per field leave the model more to guess."""
+
+    name = "phase1-k2"
+    retrieval_top_k = 2
+
+
+class Phase1K3Adapter(_TopKAdapter):
+    """The calibration_v2 source: three chunks per field."""
+
+    name = "phase1-k3"
+    retrieval_top_k = 3
 
 
 def _screening_records(results: dict[str, list[dict[str, Any]]]) -> dict[str, ScreeningRecord]:

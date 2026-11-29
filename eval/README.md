@@ -57,6 +57,7 @@ python -m eval.harness.truncation_check     # compares Ollama's prompt token cou
 make eval-run                               # ADAPTER=phase1 by default
 make eval-score RUN=<run_id>                # re-score saved outputs; also writes errors.md for the error analysis
 make eval-compare CAND=<run_id> TARGET=<metric> [BASE=<run_id>]   # decision rule S1; BASE defaults to eval/reference.json
+make eval-judge RUN=<run_id>                # judge a run's saved outputs with the selected judge (cluster port-forward needed; cached)
 make eval-sync
 ```
 
@@ -103,19 +104,29 @@ for the same outputs and gold set.
 
 ## Judge calibration (Block A, `docs/designs/phase2b.md` A4)
 
-The faithfulness judge is scored against your labels before its numbers are used. The set is built from the saved
-`phase1-k2` run and the baseline; it lives in `<EVAL_DATA_DIR>/labeling/calibration_v1/`.
+The faithfulness judge is scored against your labels before its numbers are used. A set lives in
+`<EVAL_DATA_DIR>/labeling/<set>/`: `calibration_v1` (30 items, from the `phase1-k2` run and the baseline) and
+`calibration_v2` (20 items from the `phase1-k3` run, none repeating a v1 value; built, unlabelled, unused). Every command takes `--set`
+(`SET=` in the make target) to pick one. `eval/judge.json` names the selected judge (`gpt-oss-20b-ctx16k`, prompt v2).
 
 ```bash
-python -m eval.harness.calibration build --k2-run <k2_run_id> --base-run <baseline_run_id>   # once; refuses to overwrite
-python -m eval.harness.calibration status      # after labelling: counts, and whether a top-up is needed
-python -m eval.harness.calibration top-up N    # N more items, if status asks for them; label the new rows too
-make eval-calibrate JUDGE=gpt-oss-20b-ctx16k   # one candidate judge at a time (needs the cluster port-forward)
-make eval-calibrate JUDGE=<selected> REPEAT=1  # once, for the selected judge: the repeat-run difference
+python -m eval.harness.calibration build --set <set> --natural-run <run> --leave-one-out-run <run> [...] --swap-run <run> --perturbation-run <run>   # once; refuses to overwrite
+python -m eval.harness.calibration status --set <set>   # after labelling: counts, and whether a top-up is needed
+python -m eval.harness.calibration top-up N --set <set>   # N more items, if status asks for them; label the new rows too
+make eval-calibrate JUDGE=gpt-oss-20b-ctx16k SET=<set>   # one candidate judge at a time (needs the cluster port-forward)
+make eval-calibrate JUDGE=<selected> SET=<set> REPEAT=1  # once, for the selected judge: the repeat-run difference
+python -m eval.harness.judge --rescore <prompt_sha> --judge <id> --set <set>   # score stored verdicts again: no model call
 ```
 
 Open `items.html` to read each item and fill `labels.csv`, one row per `item_id`. `label` is `supported`, `partial` or
 `unsupported`, judged from the chunks shown and nothing else (not the paper's title, not what you know of the paper).
+The labelling guideline (also in judge prompt v2):
+
+*   `supported`: the chunks state the value, or its meaning is clearly implied by what they say.
+*   `partial`: reaching the value needs an inference leap, or the value adds a detail (such as a number, name, scope or
+    qualifier) that the chunks do not give.
+*   `unsupported`: the chunks do not address the value, or they contradict it.
+
 Put `yes` in `uninformative` for a generic value such as "empirical study": it counts as faithful. `note` is free text.
 A run is refused while any label is empty. `key.json` (each item's kind) is the answer key: do not open it before you
 finish.

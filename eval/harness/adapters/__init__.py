@@ -2,7 +2,7 @@
 
 from typing import Any, Protocol
 
-from eval.harness.adapters.phase1 import Phase1Adapter, Phase1K2Adapter
+from eval.harness.adapters.phase1 import Phase1Adapter, Phase1K2Adapter, Phase1K3Adapter
 from eval.harness.records import ExtractionOutput, RetrievedChunk, ScreeningRecord, SearchRecord
 from eval.harness.topics import Topic
 
@@ -38,6 +38,7 @@ class Adapter(Protocol):
 ADAPTERS: dict[str, type[Adapter]] = {
     Phase1Adapter.name: Phase1Adapter,
     Phase1K2Adapter.name: Phase1K2Adapter,
+    Phase1K3Adapter.name: Phase1K3Adapter,
 }
 
 

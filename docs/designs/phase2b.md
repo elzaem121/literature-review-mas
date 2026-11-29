@@ -1,7 +1,7 @@
 # Phase 2b — Shared rules and Block A (Setup and judges)
 
 *   **Owner and author:** Mohamed Elsayed ("the owner" below)
-*   **Status:** Reviewed and revised (2026-11-28); ready for implementation
+*   **Status:** Implemented; Block A closed 2026-11-29 (G5 met with caveats, see [the report](../../eval/reports/2b_block_a.md))
 *   **Date:** 2026-11-28
 *   **Predecessor:** [Block A concepts brief](../reviews/2b_block_a_concepts_brief.md); owner decisions in
     [decisions.md](../decisions.md) (2026-11-28 rows)
@@ -123,7 +123,7 @@ written in the sections they belong to, and recorded in [decisions.md](../decisi
 | Q4 | No judge passes | The Claude CLI is the last fallback, for faithfulness only | [S3](#s3-judge-contract) |
 | Q5 | Where the last accepted state is recorded | A committed pointer file, `eval/reference.json` | [S1](#s1-decision-rule) |
 | Q6 | Mix of unfaithful values | At least 5 hard unfaithful values; the judge must catch at least 4 of them | [S3](#s3-judge-contract) |
-| Q7 | **Open.** Groq and Claude CLI call unit | Faithfulness is judged one value per call. If the judge falls back to Groq or the Claude CLI, the owner re-decides this, because per-value calls cost about 5 times more tokens than per-paper calls | [S3](#s3-judge-contract) |
+| Q7 | **Moot (2026-11-29).** Groq and Claude CLI call unit; gpt-oss was selected, so those judges were not built | Faithfulness is judged one value per call. If the judge falls back to Groq or the Claude CLI, the owner re-decides this, because per-value calls cost about 5 times more tokens than per-paper calls | [S3](#s3-judge-contract) |
 
 ## Critical User Journeys (CUJs)
 
@@ -172,7 +172,7 @@ written in the sections they belong to, and recorded in [decisions.md](../decisi
 *   **When**: the owner labels every item in `labels.csv`, then runs `make eval-calibrate JUDGE=gpt-oss-20b-ctx16k`.
 *   **Then**: that one judge is scored against the labels. The attempt is recorded in
     `eval/calibration/gpt-oss-20b-ctx16k/`. On a pass the judge is written to `eval/judge.json` with its prompt SHA and
-    2×2 table. On a fail the owner may make one prompt revision (only for format failures) or move to the next judge
+    2×2 table. On a fail the owner may make one prompt revision (one per judge and set) or move to the next judge
     in the S3 order. A run started before every item is labelled is refused.
 
 ## Technical Plan (Architecture)
@@ -307,10 +307,12 @@ For the 6 extraction-gold papers at the current chunk settings no extraction pro
 prompts the model saw in full. An adapter that changes what the extraction model sees (Block C) also writes the
 context it sent, and the judge reads that instead of rebuilding it.
 
-The judge returns `verdict` (`supported`, `partial` or `unsupported`), `support_quote` (a verbatim span from the
-chunks) and a one-sentence `reason`. `partial` and `unsupported` count as unfaithful. A `supported` verdict whose
-quote is not in the chunks (normalised match, `quote_on_page` in `eval/harness/text.py`) also counts as unfaithful and
-is flagged `quote_not_in_context`. The title and the research question are not given to the judge, so they cannot
+The judge returns `verdict` (`supported`, `partial` or `unsupported`), `support_quote` (spans copied word for word
+from the chunks) and a one-sentence `reason`. `partial` and `unsupported` count as unfaithful. A `supported` verdict whose
+quote is not in the chunks also counts as unfaithful and is flagged `quote_not_in_context`. The quote is split at
+ellipses and at sentence ends; each span must be in one chunk or run from one chunk into another, with whitespace and
+line-break hyphenation ignored (`quote_in_chunks`, `eval/harness/judge.py`; owner decision 2026-11-29). Gold quotes keep
+the stricter `quote_on_page`. The title and the research question are not given to the judge, so they cannot
 count as support. `not_found` values are not judged.
 
 **Correctness** (report only, uncalibrated). One call per (paper, field) that is gold `found` and reported `found`. The
@@ -331,9 +333,9 @@ by the best cluster judge tried and marked so.
 | 4 | `claude-opus-5-5` through the Claude CLI, faithfulness only | Owner's subscription | `run_claude`'s check that the CLI answered with the pinned model |
 
 The base tags are checked against the Ollama library before pulling. Each judge's prompt is frozen (its SHA recorded)
-before it sees the owner labels. A judge may have one prompt revision, and only when its first attempt had format
-failures (output that fails JSON validation, for example `gpt-oss` writing reasoning text). The revision is scored
-again on the same labels, and the report states how many judges and prompts were tried. Block A builds only the
+before it sees the owner labels. A judge may have one prompt revision per set, whatever the first attempt's failures (owner
+decision 2026-11-29; it was: only after format failures), and no third. The revision is scored on the same labels (or on
+a fresh set, if the owner builds one), and the report states how many judges and prompts were tried. Block A builds only the
 cluster judge client. The Groq and Claude CLI clients are built only if the order reaches them, after the owner
 re-decides the call unit (Q7). If all four fail, G5 and G6 are not met, and Block B starts without a calibrated
 faithfulness number (see the [Verification Plan](#verification-plan)).
@@ -462,7 +464,16 @@ Block A does not close until a `decisions.md` row sets the response. Otherwise t
     1 to 2 hours in total. The truth is always the owner's label, whatever the item's kind. If the labelled set has
     fewer than 8 unfaithful or fewer than 5 hard unfaithful values, more items are built and labelled until it does:
     the remaining leave-one-out items first, then number perturbations. Each top-up item costs about 3 minutes.
-5.  **Calibrate one judge at a time** (S3 order and revision rule). Each run refuses until every item is labelled. The
+5.  **Changes after the first calibration (2026-11-29).** Both cluster judges failed on `calibration_v1`; the owner
+    then fixed the quote check, adjudicated three labels, added a labelling guideline and an atomic-claim step to the
+    judge prompt (v2), and asked for `calibration_v2`, a fresh set the prompt was not written against. The decisions,
+    the reasons and the numbers are in [decisions.md](../decisions.md) (2026-11-29 rows) and
+    `eval/reports/2b_block_a.md`. Attempts are recorded per set: `eval/calibration/<set>/<judge_id>/<prompt_sha>.json`.
+    **Outcome:** gpt-oss with prompt v2 passed on `calibration_v1` after the owner's review of the 7 disagreements (i11
+    relabelled, spliced quotes accepted): 27/30 agree, 14/16 caught, 10/12 hard, repeat difference 0. `calibration_v1` is
+    both the development and the test set; `calibration_v2` is built and unused. `eval/judge.json` names the judge.
+    Groq and the Claude CLI were not built; Q7 stays as recorded.
+6.  **Calibrate one judge at a time** (S3 order and revision rule). Each run refuses until every item is labelled. The
     selected judge then runs once more on the calibration set with `--repeat`, for the repeat-run difference.
 
 #### A5. Baseline numbers
@@ -947,23 +958,28 @@ sentence, section 12's Groq row, and the Block A design box.
         `calibration.py` do not import each other.
     *   `judge_run(run_dir, gold_dir, judge, judge_id, *, repeat=False)`: checks the family rule, builds the
         faithfulness and correctness inputs, skips stored keys (unless `repeat`), calls the judge, and applies the
-        quote check (`quote_on_page` in any one chunk, because the judge sees the chunks as separate blocks). It writes
+        quote check (`quote_in_chunks`: spans copied word for word, each in one chunk or running into another; amended
+        2026-11-29). It writes
         `judgments/<judge_id>[/repeat]/faithfulness.json` and `correctness.json`, each a JSON object of key →
         `Judgment`.
     *   The key is the SHA-256 of canonical JSON, `json.dumps(obj, sort_keys=True, separators=(",", ":"),
         ensure_ascii=False)`, of `{judge_id, identity, prompt_sha, input}`.
-    *   `--calibration --judge <judge_id> [--repeat]`: refuses while any label is empty. If
-        `eval/calibration/<judge_id>/` already holds two prompt SHAs, or one without format failures, a new SHA is
-        refused (the revision rule). It writes the verdicts to `<data>/labeling/calibration_v1/judgments/<judge_id>/
-        <prompt_sha>.json` and the counts to `eval/calibration/<judge_id>/<prompt_sha>.json`, and on a pass writes
-        `eval/judge.json`. `--repeat` adds `repeat_diff` to `eval/judge.json`.
-42. **`eval/harness/calibration.py`** (Create). `SEED = 20261128`. The `<data>/labeling/calibration_v1/` layout is
+    *   `--calibration --judge <judge_id> --set <set> [--repeat]` (amended 2026-11-29: `--set` is required): refuses while
+        any label is empty. If `eval/calibration/<set>/<judge_id>/` already holds two prompt SHAs, a new SHA is refused
+        (the revision rule: one revised prompt per judge and set). It writes the verdicts to
+        `<data>/labeling/<set>/judgments/<judge_id>/<prompt_sha>.json` and the counts to
+        `eval/calibration/<set>/<judge_id>/<prompt_sha>.json`, and on a pass writes `eval/judge.json`. `--repeat` adds
+        `repeat_diff` to `eval/judge.json`. `--rescore <prompt_sha>` scores stored verdicts again with no model call.
+42. **`eval/harness/calibration.py`** (Create). Amended 2026-11-29: a set is a `SetSpec` (name, seed, mix; v1 seed
+    20261128, v2 seed 20261129) and the roles of the source runs are a `Roles` record; `build(data_root, gold_dir, spec,
+    roles)` takes `--natural-run`, `--leave-one-out-run`, `--swap-run` and `--perturbation-run`, and every command takes
+    `--set`. The `<data>/labeling/<set>/` layout is
     `items/<item_id>.json` (a `CalibrationItem`), `labels.csv` (header `item_id,label,uninformative,note`) and
     `key.json` (`{item_id: {kind, source_run, paper_key, field}}`, not shown to the owner), `meta.json` (seed, the two
     run IDs, the prompt SHA at build time) and `items.html` (the page the owner reads while labelling; written by
-    `build` and `top_up`). `python -m eval.harness.calibration build|top-up N|status` runs them. CSV and seeds reuse
+    `build` and `top_up`). `python -m eval.harness.calibration build|top-up N|status --set <set>` runs them. CSV and seeds reuse
     `eval/gold_build/files.py` and the pattern of `blind_sample.py`.
-    *   `build(data_root, gold_dir, k2_run, base_run)`: the A4 mix. Leave-one-out removes the chunks that hold the start or the end
+    *   `build(data_root, gold_dir, spec, roles)`: the A4 mix. Leave-one-out removes the chunks that hold the start or the end
         of the gold quote, in rank order, until `quote_on_page(quote, joined_runs(rest))` is false. A swap pairs each paper with the next in seeded order.
         A perturbation changes the first number in the value: an integer n becomes n + 1, and a decimal gains 1 in
         its first decimal place.
@@ -974,7 +990,7 @@ sentence, section 12's Groq row, and the Block A design box.
         formulas.
 43. **`eval/harness/scoring.py`** (Modify). Add `score(..., judge_file: Path = JUDGE_FILE)`. If the file exists and the
     run has judgments for that judge, add `"faithfulness": {"judge_id", "pooled": ratio, "fields": {name: ratio},
-    "quote_not_in_context": int}` and `"correctness": {"judge_id", "pooled", "fields", "calibrated": false}`.
+    "quote_not_in_context": int, "format_failures": int}` and `"correctness": {"judge_id", "pooled", "fields", "format_failures", "calibrated": false}`.
 44. **`eval/judge.json`** (Create, written by `--calibration`). Keys: `judge_id`, `model`, `identity`,
     `ollama_version`, `prompt_version`, `prompt_sha`, `calibration` (a `CalibrationResult` plus `attempts`, the number
     of judge and prompt attempts tried).
@@ -991,7 +1007,7 @@ sentence, section 12's Groq row, and the Block A design box.
         *   stored keys are skipped and `--repeat` ignores them;
         *   a family clash is refused;
         *   `not_found` values are not judged;
-        *   the revision rule refuses a third prompt, or a second without format failures.
+        *   the revision rule allows one revised prompt per judge and set and refuses a third.
     *   `tests/unit/eval/test_calibration.py`:
         *   the item mix and counts;
         *   seeded shuffling and opaque IDs;
