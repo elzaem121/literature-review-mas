@@ -11,11 +11,13 @@ from instructor.core.exceptions import InstructorError
 
 from eval.harness.records import (
     SCORED_FIELDS,
+    ContextBlock,
+    ContextMode,
     ExtractionOutput,
     FieldRecord,
     FieldStatus,
+    Retrieval,
     RetrievedChunk,
-    ScoredField,
     ScreeningRecord,
     SearchRecord,
 )
@@ -31,8 +33,9 @@ from src.llm.prompts import search as search_prompt
 from src.llm.settings import get_settings
 from src.pipeline.extraction.node import extract_from_retrieved_chunks
 from src.pipeline.extraction.schemas import ExtractedPaperInfo
-from src.pipeline.ingestion.chunking import CHUNKER_VERSION, PageChunk, chunk_pages
-from src.pipeline.ingestion.retrieval import RETRIEVAL_TOP_K, embed_texts, retrieve_field_chunks
+from src.pipeline.ingestion.chunking import CHUNKER_VERSION, chunk_pages
+from src.pipeline.retrieval.context import RETRIEVAL_TOP_K, build_context, context_settings
+from src.pipeline.retrieval.embedding import embed_texts
 from src.pipeline.search.new_main import main as run_search
 
 SEARCH_TARGET_OUTPUT_COUNT = 25
@@ -40,13 +43,6 @@ SEARCH_TARGET_OUTPUT_COUNT = 25
 SEARCH_MIN_CITATIONS = 0
 # `screening_node` builds its agent with this limit; the provenance reports it.
 SCREENING_CONCURRENCY = 3
-RETRIEVAL_FIELDS: dict[str, ScoredField] = {
-    "method_chunks": "method",
-    "dataset_chunks": "dataset",
-    "task_chunks": "task",
-    "findings_chunks": "main_findings",
-    "limitations_chunks": "limitations",
-}
 NOT_FOUND_PREFIXES = ("not specified", "not explicitly specified", "not mentioned", "not stated")
 NOT_FOUND_VALUES = ("no empirical dataset",)
 SCREENING_BUCKETS = {
@@ -65,23 +61,6 @@ def v1_status(value: str) -> FieldStatus:
     return "found"
 
 
-def extraction_messages(
-    paper: dict[str, Any], chunks: list[RetrievedChunk], research_question: str
-) -> list[dict[str, str]]:
-    """The messages `extract_from_retrieved_chunks` sends for a paper and its retrieved chunks."""
-    return [
-        {"role": "system", "content": extraction_prompt.SYSTEM_PROMPT},
-        {
-            "role": "user",
-            "content": extraction_prompt.render_user_prompt(
-                research_question=research_question,
-                title=paper.get("title"),
-                retrieved_chunks_by_field=_chunk_texts_by_key(chunks),
-            ),
-        },
-    ]
-
-
 async def reported_prompt_tokens(messages: list[dict[str, str]]) -> int:
     """The prompt token count Ollama reports for one extraction call (for the truncation check)."""
     _, completion = await get_llm(
@@ -95,16 +74,13 @@ async def reported_prompt_tokens(messages: list[dict[str, str]]) -> int:
     return completion.usage.prompt_tokens
 
 
-def _chunk_texts_by_key(chunks: list[RetrievedChunk]) -> dict[str, list[str]]:
-    """The retrieval node's `retrieved_chunks_by_field`, rebuilt from chunk records."""
-    return {
-        key: [c.text for c in sorted(chunks, key=lambda c: c.rank) if c.field == name]
-        for key, name in RETRIEVAL_FIELDS.items()
-    }
+def _block_dicts(blocks: list[ContextBlock]) -> list[extraction_prompt.ContextBlock]:
+    """Convert harness `ContextBlock` models to the plain dicts `src` expects."""
+    return [block.model_dump() for block in blocks]  # type: ignore[misc]
 
 
 class Phase1Adapter:
-    """The Phase 1 system behind the four harness calls."""
+    """The Phase 1 system behind the harness calls."""
 
     name = "phase1"
     retrieval_top_k = RETRIEVAL_TOP_K
@@ -141,8 +117,8 @@ class Phase1Adapter:
             )
         return [by_key[key] for key in keys]
 
-    def retrieve(self, paper_key: str, pages: list[str]) -> list[RetrievedChunk]:
-        """Retrieve one paper in memory; map each retrieved text back to its page and ordinal."""
+    def retrieve(self, paper_key: str, pages: list[str]) -> Retrieval:
+        """Build the extraction context and per-field ranking for one paper in memory."""
         chunks = chunk_pages(pages)
         if not chunks:
             raise ValueError(f"paper {paper_key} has no extractable text")
@@ -166,32 +142,58 @@ class Phase1Adapter:
             get_settings().embedding_model,
             CHUNKER_VERSION,
         )
-        first_with_text: dict[str, PageChunk] = {}
-        for chunk in chunks:
-            first_with_text.setdefault(chunk.text, chunk)
-        retrieved = retrieve_field_chunks(repository, paper_id)
-        return [
+        built = build_context(repository, paper_id)
+        blocks = [ContextBlock.model_validate(block) for block in built.blocks]
+        ranking = [
             RetrievedChunk(
                 paper_key=paper_key,
-                field=RETRIEVAL_FIELDS[key],
+                field=field_name,  # type: ignore[arg-type]
                 rank=rank,
-                page=first_with_text[text].page,
-                ordinal=first_with_text[text].ordinal,
-                text=text,
+                page=chunk.page,
+                ordinal=chunk.ordinal,
+                text=chunk.text,
             )
-            for key, texts in retrieved.items()
-            for rank, text in enumerate(texts, start=1)
+            for field_name, ranked in built.ranking.items()
+            for rank, chunk in enumerate(ranked, start=1)
         ]
+        return Retrieval(
+            blocks=blocks,
+            ranking=ranking,
+            mode=built.mode,
+            prompt_version=built.prompt_version,
+        )
+
+    def messages(
+        self,
+        paper: dict[str, Any],
+        blocks: list[ContextBlock],
+        topic: Topic,
+        *,
+        mode: ContextMode = "fields",
+    ) -> list[dict[str, str]]:
+        """The exact messages `extract` sends for one paper and its context blocks."""
+        return extraction_prompt.build_messages(
+            research_question=topic.research_question,
+            title=paper.get("title"),
+            blocks=_block_dicts(blocks),
+            mode=mode,
+        )
 
     async def extract(
-        self, paper: dict[str, Any], chunks: list[RetrievedChunk], topic: Topic
+        self,
+        paper: dict[str, Any],
+        blocks: list[ContextBlock],
+        topic: Topic,
+        *,
+        mode: ContextMode = "fields",
     ) -> ExtractionOutput:
         """Extract with the graph's extraction function; a failed call is kept as an error."""
         paper_key = paper["openalex_id"]
         try:
             result = await extract_from_retrieved_chunks(
-                paper={"paper": paper, "retrieved_chunks_by_field": _chunk_texts_by_key(chunks)},
+                paper={"paper": paper, "context_blocks": _block_dicts(blocks)},
                 research_question=topic.research_question,
+                mode=mode,
             )
         except EXTRACTION_ERRORS as exc:
             return ExtractionOutput(error=f"{type(exc).__name__}: {exc}")
@@ -222,19 +224,32 @@ class Phase1Adapter:
             "chunker_version": CHUNKER_VERSION,
             "retrieval_top_k": self.retrieval_top_k,
             "concurrency": SCREENING_CONCURRENCY,
+            "context_settings": context_settings(),
         }
 
 
 class _TopKAdapter(Phase1Adapter):
-    """Calibration only: Phase 1 keeping the top `retrieval_top_k` chunks per field."""
+    """Calibration only: Phase 1 keeping the top `retrieval_top_k` blocks per field."""
 
-    def retrieve(self, paper_key: str, pages: list[str]) -> list[RetrievedChunk]:
-        """Retrieve as Phase 1 does, then keep the chunks of rank `retrieval_top_k` or better."""
-        return [
-            chunk
-            for chunk in super().retrieve(paper_key, pages)
-            if chunk.rank <= self.retrieval_top_k
+    def retrieve(self, paper_key: str, pages: list[str]) -> Retrieval:
+        """Retrieve as Phase 1 does, then keep blocks and rankings of rank <= top_k."""
+        full = super().retrieve(paper_key, pages)
+        kept_blocks = [
+            block
+            for block in full.blocks
+            if block.rank is None or block.rank <= self.retrieval_top_k
         ]
+        blocks = [
+            block.model_copy(update={"block_id": f"B{number}"})
+            for number, block in enumerate(kept_blocks, start=1)
+        ]
+        ranking = [chunk for chunk in full.ranking if chunk.rank <= self.retrieval_top_k]
+        return Retrieval(
+            blocks=blocks,
+            ranking=ranking,
+            mode=full.mode,
+            prompt_version=full.prompt_version,
+        )
 
 
 class Phase1K2Adapter(_TopKAdapter):

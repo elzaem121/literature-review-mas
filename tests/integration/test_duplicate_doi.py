@@ -41,4 +41,4 @@ def test_the_fixture_pair_with_one_doi_merges_into_one_paper_with_one_chunk_set(
     ]
     assert len(chunk_keys) == len(set(chunk_keys))
     assert {paper_id for paper_id, _ in chunk_keys} == {papers[0].id}
-    assert included[0]["retrieved_chunks_by_field"] == included[1]["retrieved_chunks_by_field"]
+    assert included[0]["context_blocks"] == included[1]["context_blocks"]

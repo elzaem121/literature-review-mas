@@ -25,8 +25,13 @@ def test_screening_user_prompt_uses_v1_fallbacks_for_missing_fields():
     assert "Abstract: No abstract available." in prompt
 
 
-def test_extraction_user_prompt_keeps_the_json_template_braces():
-    prompt = extraction.render_user_prompt("RQ", "Title", {"method_chunks": ["m1", "m2"]})
+def test_extraction_messages_keep_the_json_template_braces_and_section_separators():
+    blocks = [
+        {"block_id": "B1", "section": "method", "rank": 1, "page": 1, "ordinal": 0, "text": "m1"},
+        {"block_id": "B2", "section": "method", "rank": 2, "page": 1, "ordinal": 1, "text": "m2"},
+    ]
+    messages = extraction.build_messages("RQ", "Title", blocks)
 
-    assert '"paper_type": "...",' in prompt
-    assert "m1\n\n--- METHOD CHUNK ---\n\nm2" in prompt
+    assert messages[0] == {"role": "system", "content": extraction.SYSTEM_PROMPT}
+    assert '"paper_type": "...",' in messages[1]["content"]
+    assert "m1\n\n--- METHOD CHUNK ---\n\nm2" in messages[1]["content"]

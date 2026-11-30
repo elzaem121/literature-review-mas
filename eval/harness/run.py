@@ -1,7 +1,8 @@
-"""The eval run: `python -m eval.harness.run --adapter phase1`.
+"""The eval run: `python -m eval.harness.run --adapter phase1 [--retrieval-only]`.
 
 Checks the models, screens the screening set twice, retrieves and extracts the extraction-gold
-papers, saves every record to the data folder, and scores a complete run.
+papers, saves every record to the data folder, and scores a complete run. With `--retrieval-only`,
+runs only the context builder on the extraction-gold papers with no Ollama calls.
 """
 
 import argparse
@@ -33,6 +34,8 @@ from eval.harness.ollama_check import is_infrastructure_error, precheck_models
 from eval.harness.ollama_models import identity
 from eval.harness.records import (
     ExtractionOutput,
+    PaperContext,
+    Retrieval,
     RetrievedChunk,
     RunProvenance,
     RunStatus,
@@ -41,6 +44,7 @@ from eval.harness.records import (
 )
 from eval.harness.score import score_run
 from eval.harness.scoring import RESULTS_DIR
+from eval.harness.tokens import DEFAULT_TOKENIZER, tokenizer_prompt_tokens
 from eval.harness.topics import TOPICS_DIR, Topic, load_topic
 from src.llm.ollama import (
     OllamaCheckError,
@@ -129,12 +133,70 @@ def verified_pages(data_root: Path, paper: ExtractionGold) -> list[str]:
 
 @dataclass
 class ExtractionRun:
-    """The retrieval and extraction records of the extraction-gold papers, with their timings."""
+    """The retrieval, context and extraction records of the extraction-gold papers, with timings."""
 
     retrieval: dict[str, list[RetrievedChunk]] = field(default_factory=dict)
+    retrieved: dict[str, Retrieval] = field(default_factory=dict)
+    context: dict[str, PaperContext] = field(default_factory=dict)
     extraction: dict[str, ExtractionOutput] = field(default_factory=dict)
     retrieval_s: dict[str, float] = field(default_factory=dict)
     extraction_s: dict[str, float] = field(default_factory=dict)
+
+
+def _paper_context(
+    adapter: Adapter,
+    info: dict[str, Any],
+    retrieved: Retrieval,
+    topic: Topic,
+    tokenizer_id: str = DEFAULT_TOKENIZER,
+) -> PaperContext:
+    """Build the saved `PaperContext` for one paper from its rendered prompt messages."""
+    messages = adapter.messages(info, retrieved.blocks, topic, mode=retrieved.mode)
+    return PaperContext(
+        mode=retrieved.mode,
+        prompt_version=retrieved.prompt_version,
+        blocks=retrieved.blocks,
+        prompt_chars=sum(len(message["content"]) for message in messages),
+        prompt_tokens=tokenizer_prompt_tokens(messages, tokenizer_id),
+    )
+
+
+def _build_contexts(
+    adapter: Adapter,
+    papers: list[ExtractionGold],
+    pools: dict[str, list[PoolPaper]],
+    topics: dict[str, Topic],
+    retrieved_by_paper: dict[str, Retrieval],
+) -> dict[str, PaperContext]:
+    """Build `PaperContext` for every extracted paper after the timed calls finish."""
+    contexts: dict[str, PaperContext] = {}
+    for paper in papers:
+        key = paper.paper_key
+        pool_paper = next(p for p in pools[paper.topic_id] if p.paper_key == key)
+        contexts[key] = _paper_context(
+            adapter, paper_info(pool_paper), retrieved_by_paper[key], topics[paper.topic_id]
+        )
+    return contexts
+
+
+def _retrieve_gold_papers(
+    adapter: Adapter,
+    data_root: Path,
+    papers: list[ExtractionGold],
+    pools: dict[str, list[PoolPaper]],
+    topics: dict[str, Topic],
+) -> ExtractionRun:
+    """Retrieve and build `context.json` for every extraction-gold paper with no LLM call."""
+    run = ExtractionRun()
+    for number, paper in enumerate(papers, start=1):
+        key = paper.paper_key
+        _progress(f"retrieval paper {number}/{len(papers)}: {key}")
+        pages = verified_pages(data_root, paper)
+        retrieved = adapter.retrieve(key, pages)
+        run.retrieved[key] = retrieved
+        run.retrieval[key] = retrieved.ranking
+    run.context = _build_contexts(adapter, papers, pools, topics, run.retrieved)
+    return run
 
 
 async def _extract_gold_papers(
@@ -152,18 +214,21 @@ async def _extract_gold_papers(
         pool_paper = next(p for p in pools[paper.topic_id] if p.paper_key == key)
         pages = verified_pages(data_root, paper)
         started = time.perf_counter()
-        run.retrieval[key] = adapter.retrieve(key, pages)
+        retrieved = adapter.retrieve(key, pages)
+        run.retrieved[key] = retrieved
+        run.retrieval[key] = retrieved.ranking
         run.retrieval_s[key] = time.perf_counter() - started
         started = time.perf_counter()
-        info = {**pool_paper.model_dump(exclude=POOL_ONLY_FIELDS), "openalex_id": key}
+        info = paper_info(pool_paper)
         run.extraction[key] = await adapter.extract(
-            info, run.retrieval[key], topics[paper.topic_id]
+            info, retrieved.blocks, topics[paper.topic_id], mode=retrieved.mode
         )
         run.extraction_s[key] = time.perf_counter() - started
         _progress(
             f"extraction paper {number}/{len(papers)} done: "
             f"retrieval {run.retrieval_s[key]:.0f} s, extraction {run.extraction_s[key]:.0f} s"
         )
+    run.context = _build_contexts(adapter, papers, pools, topics, run.retrieved)
     return run
 
 
@@ -203,8 +268,18 @@ def _save_outputs(
     for number, records in enumerate(screening_runs, start=1):
         _save(run_dir, f"screening_{number}.json", records, list[ScreeningRecord])
     _save(run_dir, "retrieval.json", extraction_run.retrieval, dict[str, list[RetrievedChunk]])
+    _save(run_dir, "context.json", extraction_run.context, dict[str, PaperContext])
     _save(run_dir, "extraction.json", extraction_run.extraction, dict[str, ExtractionOutput])
     _save(run_dir, "timings.json", timings, Timings)
+
+
+def _save_retrieval_only(
+    run_dir: Path, provenance: RunProvenance, extraction_run: ExtractionRun
+) -> None:
+    run_dir.mkdir(parents=True)
+    _save(run_dir, "provenance.json", provenance, RunProvenance)
+    _save(run_dir, "retrieval.json", extraction_run.retrieval, dict[str, list[RetrievedChunk]])
+    _save(run_dir, "context.json", extraction_run.context, dict[str, PaperContext])
 
 
 async def run_eval(
@@ -215,8 +290,9 @@ async def run_eval(
     topics_dir: Path = TOPICS_DIR,
     results_dir: Path = RESULTS_DIR,
     search_size: int = SEARCH_SET_SIZE,
+    retrieval_only: bool = False,
 ) -> RunSummary:
-    """Run the whole eval for one adapter and the configured models; score it if it is complete."""
+    """Run the eval for one adapter and the configured models; score it if it is complete."""
     settings = get_settings()
     if settings.repository_backend != "memory":
         raise RuntimeError(
@@ -224,6 +300,37 @@ async def run_eval(
         )
     adapter = get_adapter(adapter_name)
     system = adapter.provenance()
+    started_at = datetime.now(UTC)
+    git_commit = _git_commit()
+
+    gold = load_screening_gold(gold_dir)
+    topic_ids = sorted({record.topic_id for record in gold})
+    topics = {topic_id: load_topic(topic_id, topics_dir) for topic_id in topic_ids}
+    pools = {topic_id: load_pool(gold_dir, topic_id) for topic_id in topic_ids}
+    snapshots = {
+        topic_id: load_search_snapshot(gold_dir, topic_id).retrieved_at for topic_id in topic_ids
+    }
+    extraction_gold = load_extraction_gold(gold_dir)
+    run_id = f"{started_at:%Y%m%dT%H%M%S}-{adapter.name}-{git_commit}"
+    run_dir = outputs_dir(data_root, run_id)
+
+    if retrieval_only:
+        extraction_run = _retrieve_gold_papers(adapter, data_root, extraction_gold, pools, topics)
+        provenance = RunProvenance(
+            status="retrieval_only",
+            incomplete_reason=None,
+            adapter=adapter.name,
+            git_commit=git_commit,
+            started_at=f"{started_at:%Y-%m-%dT%H:%M:%SZ}",
+            ollama_digests={},
+            context_length=None,
+            gold_version=gold_dir.name,
+            snapshot_retrieved_at=snapshots,
+            **system,
+        )
+        _save_retrieval_only(run_dir, provenance, extraction_run)
+        return RunSummary(run_id=run_id, status="retrieval_only")
+
     models = sorted(set(system["models"].values()))
     _progress(f"checking models: {', '.join(models)}")
     context_lengths = check_context_lengths(
@@ -232,23 +339,14 @@ async def run_eval(
     digests = precheck_models(models, settings.ollama_base_url)
     context_length = context_lengths[system["models"]["extraction"]]
     _progress(f"models ready, context length {context_length}")
-    started_at = datetime.now(UTC)
-    git_commit = _git_commit()
 
-    gold = load_screening_gold(gold_dir)
-    topic_ids = sorted({record.topic_id for record in gold})
-    topics = {topic_id: load_topic(topic_id, topics_dir) for topic_id in topic_ids}
-    pools = {topic_id: load_pool(gold_dir, topic_id) for topic_id in topic_ids}
     inputs = _screening_inputs(gold, pools)
-
     passes = [
         await _screen_everything(adapter, inputs, topics, number)
         for number in range(1, SCREENING_PASSES + 1)
     ]
     screening_runs = [records for records, _ in passes]
-    extraction_run = await _extract_gold_papers(
-        adapter, data_root, load_extraction_gold(gold_dir), pools, topics
-    )
+    extraction_run = await _extract_gold_papers(adapter, data_root, extraction_gold, pools, topics)
     timings = Timings(
         screening_pass_s=[seconds for _, seconds in passes],
         screening_papers=sum(len(papers) for papers in inputs.values()),
@@ -271,14 +369,9 @@ async def run_eval(
         model_identities={tag: identity(tag, digests) for tag in models},
         ollama_version=ollama_version(settings.ollama_base_url),
         gold_version=gold_dir.name,
-        snapshot_retrieved_at={
-            topic_id: load_search_snapshot(gold_dir, topic_id).retrieved_at
-            for topic_id in topic_ids
-        },
+        snapshot_retrieved_at=snapshots,
         **system,
     )
-    run_id = f"{started_at:%Y%m%dT%H%M%S}-{adapter.name}-{git_commit}"
-    run_dir = outputs_dir(data_root, run_id)
     _save_outputs(run_dir, provenance, screening_runs, extraction_run, timings)
     results_path = None
     if status == "complete":
@@ -293,9 +386,12 @@ def main(argv: list[str] | None = None) -> int:
     """Command line entry point."""
     parser = argparse.ArgumentParser(description="Run the eval for one pipeline adapter.")
     parser.add_argument("--adapter", default="phase1")
+    parser.add_argument("--retrieval-only", action="store_true")
     args = parser.parse_args(argv)
     try:
-        summary = asyncio.run(run_eval(args.adapter, data_dir()))
+        summary = asyncio.run(
+            run_eval(args.adapter, data_dir(), retrieval_only=args.retrieval_only)
+        )
     except (ValueError, RuntimeError, OSError) as exc:
         raise SystemExit(f"error: {exc}") from exc
     print(f"run {summary.run_id}: {summary.status}")

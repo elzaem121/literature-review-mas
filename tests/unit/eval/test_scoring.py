@@ -350,6 +350,41 @@ def test_judgments_that_do_not_cover_the_found_values_are_refused(run_dir: Path,
         scored_with(run_dir, judge_file)
 
 
+def test_context_section_reports_prompt_recall_and_prompt_tokens(run_dir: Path):
+    context = scored(run_dir)["context"]
+
+    # WA1 dataset quote is in method's chunk, so prompt_recall is 5/7 while recall@5 is 4/7.
+    assert {field: kn(value) for field, value in context["prompt_recall"]["fields"].items()} == {
+        "method": (1, 1),
+        "dataset": (1, 1),
+        "task": (1, 1),
+        "main_findings": (1, 2),
+        "limitations": (1, 2),
+    }
+    assert kn(context["prompt_recall"]["pooled"]) == (5, 7)
+    assert set(context["prompt_tokens"]) == {"WA1", "WB1"}
+    assert all(tokens > 0 for tokens in context["prompt_tokens"].values())
+
+
+def test_a_run_without_context_json_is_scored_without_the_context_section(run_dir: Path):
+    (run_dir / "context.json").unlink()
+
+    results = scored(run_dir)
+
+    assert "context" not in results
+    assert kn(results["retrieval"]["recall_at_5"]["pooled"]) == (4, 7)
+
+
+def test_a_retrieval_only_run_is_refused(run_dir: Path):
+    edit(
+        run_dir / "provenance.json",
+        lambda p: p.update(status="retrieval_only", incomplete_reason=None),
+    )
+
+    with pytest.raises(ValueError, match="is retrieval_only; not scored"):
+        scored(run_dir)
+
+
 def test_scoring_with_judgments_twice_gives_the_same_results(run_dir: Path, judge_file: Path):
     write_judgments(run_dir, "faithfulness.json", [(p, f, supported()) for p, f in FOUND])
     write_judgments(run_dir, "correctness.json", [(p, f, None) for p, f in FOUND])

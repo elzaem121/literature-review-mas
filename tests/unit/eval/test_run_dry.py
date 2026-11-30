@@ -91,11 +91,16 @@ def ollama(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
 
 
 @pytest.fixture(autouse=True)
-def scripted_screener() -> None:
+def scripted_screener(monkeypatch: pytest.MonkeyPatch) -> None:
     set_fake_answers({**get_fake_answers(), PaperScreeningResult: script_screening(SCRIPT)})
+    monkeypatch.setattr(
+        run_module,
+        "tokenizer_prompt_tokens",
+        lambda messages, tokenizer_id="": sum(len(m["content"]) for m in messages) // 4,
+    )
 
 
-def run(workspace: Path) -> RunSummary:
+def run(workspace: Path, *, retrieval_only: bool = False) -> RunSummary:
     return asyncio.run(
         run_eval(
             "phase1",
@@ -104,6 +109,7 @@ def run(workspace: Path) -> RunSummary:
             topics_dir=workspace / "topics",
             results_dir=workspace / "results",
             search_size=SEARCH_SIZE,
+            retrieval_only=retrieval_only,
         )
     )
 
@@ -121,6 +127,7 @@ def test_a_complete_run_saves_its_outputs_and_the_scored_results(
     assert re.fullmatch(r"\d{8}T\d{6}-phase1-[0-9a-f]{7,}", summary.run_id)
     run_dir = workspace / "data" / "outputs" / summary.run_id
     assert sorted(path.name for path in run_dir.iterdir()) == [
+        "context.json",
         "errors.md",
         "extraction.json",
         "provenance.json",
@@ -131,6 +138,38 @@ def test_a_complete_run_saves_its_outputs_and_the_scored_results(
     ]
     assert summary.results_path == workspace / "results" / f"{summary.run_id}.json"
     assert read(summary.results_path)["run_id"] == summary.run_id
+
+
+def test_a_retrieval_only_run_skips_ollama_and_writes_provenance_retrieval_and_context(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+):
+    def fail(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("Ollama must not be called in a retrieval-only run")
+
+    monkeypatch.setattr(run_module, "check_context_lengths", fail)
+    monkeypatch.setattr(run_module, "precheck_models", fail)
+    monkeypatch.setattr(run_module, "check_models", fail)
+
+    summary = run(workspace, retrieval_only=True)
+
+    assert summary.status == "retrieval_only"
+    assert summary.results_path is None
+    assert not (workspace / "results").exists()
+    run_dir = workspace / "data" / "outputs" / summary.run_id
+    assert sorted(path.name for path in run_dir.iterdir()) == [
+        "context.json",
+        "provenance.json",
+        "retrieval.json",
+    ]
+    provenance = read(run_dir / "provenance.json")
+    assert provenance["status"] == "retrieval_only"
+    assert provenance["ollama_digests"] == {}
+    assert provenance["context_length"] is None
+    assert provenance["context_settings"] == {}
+    context = read(run_dir / "context.json")
+    assert sorted(context) == ["WA1", "WB1"]
+    assert context["WA1"]["mode"] == "fields"
+    assert context["WA1"]["prompt_tokens"] > 0
 
 
 def test_the_provenance_records_the_system_and_the_frozen_inputs(

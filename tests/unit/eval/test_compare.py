@@ -107,24 +107,29 @@ def run_compare(
     base: Path,
     cand: Path,
     reference_file: Path,
-    target: str = "extraction_found",
+    target: str | None = "extraction_found",
     *,
+    fix: bool = False,
     judge_id: str | None = None,
+    judge_file: Path | None = None,
     budget_s: float | None = None,
+    keep_threshold: int | None = None,
 ) -> Comparison:
-    if budget_s is not None:
-        reference_file.write_text(
-            json.dumps({"reference_run": "base", "latency_budget_s": budget_s}), encoding="utf-8"
-        )
-    return compare(
-        base,
-        cand,
-        GOLD_DIR,
-        target,
-        judge_id,
-        reference_file=reference_file,
-        search_size=SEARCH_SIZE,
-    )
+    if budget_s is not None or keep_threshold is not None:
+        payload: dict[str, Any] = {"reference_run": "base"}
+        if budget_s is not None:
+            payload["latency_budget_s"] = budget_s
+        if keep_threshold is not None:
+            payload["keep_threshold"] = keep_threshold
+        reference_file.write_text(json.dumps(payload), encoding="utf-8")
+    kwargs: dict[str, Any] = {
+        "fix": fix,
+        "reference_file": reference_file,
+        "search_size": SEARCH_SIZE,
+    }
+    if judge_file is not None:
+        kwargs["judge_file"] = judge_file
+    return compare(base, cand, GOLD_DIR, target, judge_id, **kwargs)
 
 
 def net(result: Comparison, metric: str) -> tuple[int, int]:
@@ -271,7 +276,7 @@ def test_retrieval_recall_counts_the_gold_quote_in_the_top_five(
 
     edit(cand / "retrieval.json", change)
 
-    result = run_compare(base, cand, reference_file, "retrieval_recall")
+    result = run_compare(base, cand, reference_file, "extraction_found")
 
     assert net(result, "retrieval_recall") == (1, 1)
 
@@ -389,7 +394,7 @@ def test_a_faithfulness_loss_worse_by_two_rejects_when_it_is_a_guard(
     assert result.verdict == "reject"
 
 
-def test_a_correctness_loss_of_two_alone_does_not_reject(
+def test_a_correctness_loss_of_two_rejects_as_a_guard_and_lists_flipped_fields(
     base: Path, cand: Path, reference_file: Path
 ):
     judge(base, "correctness", all_found("yes"))
@@ -403,7 +408,9 @@ def test_a_correctness_loss_of_two_alone_does_not_reject(
 
     assert net(result, "correctness") == (0, 2)
     assert result.metrics["correctness"].worse
-    assert result.verdict == "no change"
+    assert result.verdict == "reject"
+    assert result.metrics["correctness"].loss_fields == (("WA1", "dataset"), ("WA1", "method"))
+    assert "Correctness flipped fields (owner review)" in render(result)
 
 
 def test_metrics_without_judgments_are_not_measured_and_skipped_as_guards(
@@ -424,7 +431,7 @@ def test_a_target_that_is_not_measured_is_refused(base: Path, cand: Path, refere
         run_compare(base, cand, reference_file, "faithfulness")
 
 
-@pytest.mark.parametrize("target", ["search_precision", "correctness", "latency", ""])
+@pytest.mark.parametrize("target", ["search_precision", "retrieval_recall", "latency", ""])
 def test_only_a_guard_capable_metric_can_be_the_target(
     base: Path, cand: Path, reference_file: Path, target: str
 ):
@@ -493,9 +500,10 @@ def test_the_rendered_block_names_the_target_gates_and_verdict(
     assert "candidate `cand` against reference `base`" in text
     assert "| `screening_include` (target) | 2 | 0 | +2 | no |" in text
     assert "| `search_precision` | not measured | | | not measured until Block B |" in text
-    assert "| `correctness` (report only) | not measured" in text
+    assert "| `retrieval_recall` (report only) | 0 | 0 | +0 | no |" in text
     assert "| include gate | pass |" in text
     assert "Verdict: **keep** (target `screening_include`)" in text
+    assert "Target win papers: WA2, WA6" in text
 
 
 def test_the_reference_file_holds_the_run_and_later_the_budget(tmp_path: Path):
@@ -573,3 +581,210 @@ def test_the_selected_judge_comes_from_the_judge_file(tmp_path: Path):
     path.write_text(json.dumps({"judge_id": "gpt-oss-20b-ctx16k"}), encoding="utf-8")
 
     assert compare_module._selected_judge_id(path) == "gpt-oss-20b-ctx16k"
+
+
+def test_amendment_a_prompt_recall_is_target_or_guard_and_retrieval_recall_is_report_only(
+    base: Path, cand: Path, reference_file: Path
+):
+    # Push two retrieval_recall fields out of top 5: report-only, so it does not reject.
+    def drop_top5(retrieval: dict) -> None:
+        for chunk in retrieval["WA1"]:
+            chunk["rank"] = 6
+
+    edit(cand / "retrieval.json", drop_top5)
+    report_only = run_compare(base, cand, reference_file)
+    assert report_only.metrics["retrieval_recall"].worse
+    assert report_only.verdict == "no change"
+
+    # Drop two prompt_recall hits in context.json: guard, so it rejects.
+    def drop_context(context: dict) -> None:
+        context["WA1"]["blocks"] = []
+
+    edit(cand / "context.json", drop_context)
+    guarded = run_compare(base, cand, reference_file)
+    assert guarded.metrics["prompt_recall"].worse
+    assert guarded.verdict == "reject"
+
+
+def test_amendment_b_dropping_an_unfaithful_reference_value_is_not_an_extraction_found_loss(
+    base: Path, cand: Path, reference_file: Path
+):
+    # Drop WA1 method (unfaithful in base) and WA1 dataset (faithful in base).
+    set_status(cand, "WA1", "method", "not_found")
+    set_status(cand, "WA1", "dataset", "not_found")
+    judge(base, "faithfulness", {**all_found("supported"), ("WA1", "method"): "unsupported"})
+    cand_verdicts = {
+        pair: "supported" for pair in FOUND if pair not in {("WA1", "method"), ("WA1", "dataset")}
+    }
+    judge(cand, "faithfulness", cand_verdicts)
+
+    result = run_compare(base, cand, reference_file, judge_id=JUDGE)
+
+    # Only dataset (faithful) counts as a loss; method (unfaithful) does not.
+    assert net(result, "extraction_found") == (0, 1)
+
+
+def test_amendment_c_faithfulness_target_requires_net_at_least_two_plus_repeat_diff(
+    base: Path, cand: Path, reference_file: Path, tmp_path: Path
+):
+    judge_file = tmp_path / "judge.json"
+    judge_file.write_text(
+        json.dumps({"judge_id": JUDGE, "calibration": {"repeat_diff": 1}}), encoding="utf-8"
+    )
+    judge(
+        base,
+        "faithfulness",
+        {
+            **all_found("supported"),
+            ("WA1", "method"): "unsupported",
+            ("WB1", "task"): "unsupported",
+        },
+    )
+    judge(cand, "faithfulness", all_found("supported"))
+
+    two = run_compare(
+        base, cand, reference_file, "faithfulness", judge_id=JUDGE, judge_file=judge_file
+    )
+    assert net(two, "faithfulness") == (2, 0)
+    assert two.verdict == "no change"
+
+    judge(
+        base,
+        "faithfulness",
+        {
+            **all_found("supported"),
+            ("WA1", "method"): "unsupported",
+            ("WA1", "dataset"): "unsupported",
+            ("WB1", "task"): "unsupported",
+        },
+    )
+    three = run_compare(
+        base, cand, reference_file, "faithfulness", judge_id=JUDGE, judge_file=judge_file
+    )
+    assert net(three, "faithfulness") == (3, 0)
+    assert three.verdict == "keep"
+
+
+def test_amendment_d_keep_requires_wins_from_at_least_two_papers_and_prints_them(
+    base: Path, cand: Path, reference_file: Path
+):
+    # Two wins on WB1 only (main_findings and limitations): net +2, 1 paper -> no change.
+    def add_two_wb1(context: dict) -> None:
+        context["WB1"]["blocks"].append(
+            {
+                "block_id": "B3",
+                "section": "main_findings",
+                "rank": 2,
+                "page": 2,
+                "ordinal": 1,
+                "text": (
+                    "The framework implies that moderation practices shape wellbeing outcomes. "
+                    "The framework is untested and needs empirical validation in future work."
+                ),
+            }
+        )
+
+    edit(cand / "context.json", add_two_wb1)
+    one_paper = run_compare(base, cand, reference_file, "prompt_recall")
+    assert net(one_paper, "prompt_recall") == (2, 0)
+    assert one_paper.metrics["prompt_recall"].win_papers == ("WB1",)
+    assert one_paper.verdict == "no change"
+    assert "Target win papers: WB1" in render(one_paper)
+
+    # Also win on WA1 (from two papers -> keep).
+    edit(base / "context.json", lambda ctx: ctx["WA1"]["blocks"].clear())
+    two_papers = run_compare(base, cand, reference_file, "prompt_recall")
+    assert two_papers.metrics["prompt_recall"].win_papers == ("WA1", "WB1")
+    assert two_papers.verdict == "keep"
+    assert "Target win papers: WA1, WB1" in render(two_papers)
+
+
+def test_amendment_e_latency_gate_reuses_ref_screening_time_when_screening_is_unchanged(
+    base: Path, cand: Path, reference_file: Path
+):
+    # Inflate candidate screening time: ignored while screening model & prompt match.
+    edit(cand / "timings.json", lambda t: t.update(screening_pass_s=[200.0, 200.0]))
+    unchanged = run_compare(base, cand, reference_file, budget_s=ESTIMATE_S)
+    assert unchanged.gates["latency gate"].passed
+    assert "ref screening time" in unchanged.gates["latency gate"].detail
+
+    # Change screening prompt version: now candidate's own screening time is used and fails.
+    edit(cand / "provenance.json", lambda p: p["prompt_versions"].update(screening="v2"))
+    changed = run_compare(base, cand, reference_file, budget_s=ESTIMATE_S)
+    assert not changed.gates["latency gate"].passed
+    assert changed.verdict == "reject"
+
+
+def test_amendment_f_fix_mode_accepts_when_no_guard_or_gate_fails_and_rejects_otherwise(
+    base: Path, cand: Path, reference_file: Path
+):
+    accepted = run_compare(base, cand, reference_file, target=None, fix=True)
+    assert accepted.verdict == "accept fix"
+    assert "Verdict: **accept fix** (fix)" in render(accepted)
+
+    decide(cand, {"WA4": "include", "WB3": "include"})
+    rejected = run_compare(base, cand, reference_file, target=None, fix=True)
+    assert rejected.verdict == "reject"
+
+    with pytest.raises(ValueError, match="--fix takes no --target"):
+        run_compare(base, cand, reference_file, target="extraction_found", fix=True)
+    with pytest.raises(ValueError, match="required unless --fix"):
+        run_compare(base, cand, reference_file, target=None, fix=False)
+
+
+def test_fix_flag_runs_from_the_command_line(cli: Callable[..., int], capsys):
+    assert cli(["--cand", "cand", "--fix"]) == 0
+    assert "Verdict: **accept fix** (fix)" in capsys.readouterr().out
+
+
+def test_amendments_h_and_i_keep_threshold_applies_to_correctness_target_only(
+    base: Path, cand: Path, reference_file: Path
+):
+    judge(
+        base,
+        "correctness",
+        {**all_found("yes"), ("WA1", "method"): "no", ("WB1", "task"): "no"},
+    )
+    judge(cand, "correctness", all_found("yes"))
+
+    # Default keep_threshold=2 keeps correctness at net +2 across 2 papers.
+    at_two = run_compare(base, cand, reference_file, "correctness", judge_id=JUDGE)
+    assert at_two.verdict == "keep"
+
+    # Raised keep_threshold=3 blocks correctness at net +2...
+    blocked = run_compare(
+        base, cand, reference_file, "correctness", judge_id=JUDGE, keep_threshold=3
+    )
+    assert blocked.verdict == "no change"
+
+    # ...and keeps at net +3.
+    judge(
+        base,
+        "correctness",
+        {
+            **all_found("yes"),
+            ("WA1", "method"): "no",
+            ("WA1", "dataset"): "no",
+            ("WB1", "task"): "no",
+        },
+    )
+    kept = run_compare(base, cand, reference_file, "correctness", judge_id=JUDGE, keep_threshold=3)
+    assert kept.verdict == "keep"
+
+    # prompt_recall still keeps at 2 even when keep_threshold=3.
+    edit(
+        base / "context.json",
+        lambda ctx: (ctx["WA1"]["blocks"].clear(), ctx["WB1"]["blocks"].clear()),
+    )
+    prompt_kept = run_compare(base, cand, reference_file, "prompt_recall", keep_threshold=3)
+    assert prompt_kept.verdict == "keep"
+
+
+def test_a_retrieval_only_run_is_refused_by_compare(base: Path, cand: Path, reference_file: Path):
+    edit(
+        cand / "provenance.json",
+        lambda p: p.update(status="retrieval_only", incomplete_reason=None),
+    )
+
+    with pytest.raises(ValueError, match="is retrieval_only"):
+        run_compare(base, cand, reference_file)

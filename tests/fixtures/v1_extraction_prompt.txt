@@ -1,0 +1,100 @@
+
+Research question:
+RQ
+
+Paper title:
+T
+
+Field-specific retrieved chunks:
+
+Method-related chunks:
+Methodology. We used a qualitative study design based on semi-structured interviews. Participants were twenty
+adolescents aged fourteen to seventeen recruited through two secondary schools. Data source: interview
+recordings, transcribed and analysed with thematic coding. The sample was purposive and the field data were
+collected over one term. Each interview lasted about forty minutes and followed a topic guide on platform use,
+friendships, and moments of exclusion. Methodology. We used a qualitative study design based on
+semi-structured interviews. Participants were twenty adolescents aged fourteen to seventeen recruited through
+two secondary schools. Data source: interview recordings, transcribed and analysed with thematic coding. The
+sample was purposive and the field data were collected over one term. Each interview lasted about forty
+minutes and followed a topic guide on platform use, friendships, and moments of exclusion.
+
+
+Dataset-related chunks:
+Results. The main findings show that adolescents use social media mostly to maintain existing friendships and
+to experiment with self-presentation. Key outcomes include a strong sense of belonging and occasional
+pressure to respond quickly. Limitations. The study is limited to two schools and relies on 
+
+Task-related chunks:
+
+
+Findings-related chunks:
+Results. The main findings show that adolescents use social media mostly to maintain existing friendships and
+to experiment with self-presentation. Key outcomes include a strong sense of belonging and occasional
+pressure to respond quickly. Limitations. The study is limited to two schools and relies on 
+
+--- FINDINGS CHUNK ---
+
+Social Media Use and Everyday Identity Work Among Teenagers. Abstract. This paper examines how
+teenagers use social media to negotiate identity, peer relations and a sense of belonging. The research
+objective is to describe adolescent experiences of wellbeing online. The contribution is an interpretive account
+grounded in interview data. Introduction. Public debate about adolescents and screens often assumes harm, yet
+the empirical evidence is mixed. The research question asks how young people themselves describe everyday
+platform use, and what role it plays in friendships and self-presentation. Social Media Use and Everyday Identity
+Work Among Teenagers. Abstract. This paper examines how teenagers use social media to negotiate identity,
+peer relations and a sense of belonging. The research objective is to describe adolescent experiences of
+wellbeing online. The contribution is an interpretive account grounded in interview data. Introduction. Public
+debate about adolescents and screens often assumes harm, yet the empirical evidence is mixed. The research
+question asks how young people themselves describe everyday platform use, and what role it plays in
+friendships and self-presenta
+
+Limitations-related chunks:
+Results. The main findings show that adolescents use social media mostly to maintain existing friendships and
+to experiment with self-presentation. Key outcomes include a strong sense of belonging and occasional
+pressure to respond quickly. Limitations. The study is limited to two schools and relies on 
+
+--- LIMITATIONS CHUNK ---
+
+self-reported
+accounts, so conclusions about other settings are tentative. Future work should combine interviews with
+observation. Results. The main findings show that adolescents use social media mostly to maintain existing
+friendships and to experiment with self-presentation. Key outcomes include a strong sense of belonging and
+occasional pressure to respond quickly. Limitations. The study is limited to two schools and relies on
+self-reported accounts, so conclusions about other settings are tentative. Future work should combine
+interviews with observation.
+
+
+Return JSON with EXACTLY these fields:
+
+{
+  "paper_type": "...",
+  "method": "...",
+  "dataset": "...",
+  "task": "...",
+  "main_findings": "...",
+  "limitations": "...",
+  "relevance_to_research_question": "...",
+  "confidence": "medium"
+}
+
+Rules:
+- Use "method", not "research_method_or_study_type".
+- Use "dataset", not "dataset_or_data_source".
+- Use "task", not "main_task_or_analytical_focus".
+- Use "relevance_to_research_question", not "relevance_to_the_research_question".
+- "main_findings" must be one string, not a list.
+- "limitations" must be one string, not a list.
+- All fields must be strings.
+- Use only the provided retrieved chunks.
+- If information is missing, write "not specified".
+- If the paper has no empirical dataset, write "no empirical dataset".
+- If limitations are not explicitly stated, write "not explicitly specified".
+- Confidence must be high, medium, or low.
+- Use "paper_type" to classify the paper before extracting method and dataset.
+- If paper_type is conceptual paper, theoretical discussion, or literature review, do not invent an empirical dataset.
+- Before returning the JSON, check whether paper_type, method, and dataset are logically consistent.
+- Correct contradictions before producing the final answer.
+- Do not classify a paper as conceptual if the chunks mention participants, interviews, observation, survey, experiment, field data, research population, or empirical data collection.
+- Do not write "no empirical dataset" if the chunks mention participants, interviews, surveys, observations, documents, corpus, or field data.
+- For limitations, use only the limitations-related chunks.
+- Do not infer typical study limitations such as small sample size, self-report bias, single-location focus, cultural bias, or limited generalizability unless they are explicitly stated as limitations in the chunks.
+- If no explicit limitation is stated in the limitations-related chunks, write "not explicitly specified".

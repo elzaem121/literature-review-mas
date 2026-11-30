@@ -5,7 +5,7 @@ import uuid
 import pytest
 
 from src.db.memory_repository import InMemoryRepository
-from src.db.records import NewChunk
+from src.db.records import NewChunk, StoredChunk
 
 DIMENSIONS = 384
 
@@ -97,7 +97,7 @@ def test_replace_chunks_replaces_the_set_and_marks_the_paper_chunked():
     repository.replace_chunks(paper_id, new, "model-b", "v1")
 
     assert repository.get_paper(paper_id).ingestion_status == "chunked"
-    assert repository.search_chunks(paper_id, _unit_vector(2), 10) == ["page one"]
+    assert repository.list_chunks(paper_id) == [StoredChunk(1, 0, "page one")]
 
 
 def test_is_chunked_needs_the_status_the_embedding_model_and_the_chunker_version():
@@ -126,22 +126,35 @@ def test_set_paper_status_stores_the_error_and_rejects_unknown_statuses():
         repository.set_paper_status(paper_id, "broken")
 
 
-def test_search_chunks_returns_the_closest_chunks_of_that_paper_only():
+def test_list_chunks_and_rank_chunks_return_only_that_papers_chunks_in_order():
     repository = InMemoryRepository()
     paper_id = _paper(repository)
     other_id = _paper(repository, openalex_id="W2", doi=None)
     repository.replace_chunks(
         paper_id,
         [
+            NewChunk(2, 2, "middle", [0.5 if i in (5, 0) else 0.0 for i in range(DIMENSIONS)]),
             NewChunk(1, 0, "far", _unit_vector(0)),
             NewChunk(1, 1, "near", _unit_vector(5)),
-            NewChunk(2, 2, "middle", [0.5 if i in (5, 0) else 0.0 for i in range(DIMENSIONS)]),
         ],
         "m",
         "v1",
     )
     repository.replace_chunks(other_id, [NewChunk(1, 0, "other", _unit_vector(5))], "m", "v1")
 
-    assert repository.search_chunks(paper_id, _unit_vector(5), 2) == ["near", "middle"]
-    assert repository.search_chunks(paper_id, _unit_vector(5), 10) == ["near", "middle", "far"]
-    assert repository.search_chunks(999, _unit_vector(5), 5) == []
+    assert repository.list_chunks(paper_id) == [
+        StoredChunk(1, 0, "far"),
+        StoredChunk(1, 1, "near"),
+        StoredChunk(2, 2, "middle"),
+    ]
+    assert repository.list_chunks(999) == []
+    assert repository.rank_chunks(paper_id, _unit_vector(5), 2) == [
+        StoredChunk(1, 1, "near"),
+        StoredChunk(2, 2, "middle"),
+    ]
+    assert repository.rank_chunks(paper_id, _unit_vector(5), 10) == [
+        StoredChunk(1, 1, "near"),
+        StoredChunk(2, 2, "middle"),
+        StoredChunk(1, 0, "far"),
+    ]
+    assert repository.rank_chunks(999, _unit_vector(5), 5) == []

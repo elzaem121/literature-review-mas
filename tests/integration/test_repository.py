@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from src.db.models import Chunk, Paper
+from src.db.records import StoredChunk
 from src.db.repository import NewChunk, PostgresRepository
 
 pytestmark = pytest.mark.integration
@@ -122,7 +123,7 @@ def test_failed_chunk_replacement_keeps_the_previous_chunks(
     assert texts == ["kept"]
 
 
-def test_search_chunks_returns_the_closest_chunks_of_that_paper_only(
+def test_list_chunks_and_rank_chunks_return_only_that_papers_chunks_in_order(
     repository: PostgresRepository,
 ):
     paper_id = _paper(repository)
@@ -130,17 +131,29 @@ def test_search_chunks_returns_the_closest_chunks_of_that_paper_only(
     repository.replace_chunks(
         paper_id,
         [
+            NewChunk(2, 2, "middle", [0.5 if i in (5, 0) else 0.0 for i in range(DIMENSIONS)]),
             NewChunk(1, 0, "far", _unit_vector(0)),
             NewChunk(1, 1, "near", _unit_vector(5)),
-            NewChunk(2, 2, "middle", [0.5 if i in (5, 0) else 0.0 for i in range(DIMENSIONS)]),
         ],
         "m",
         "v1",
     )
     repository.replace_chunks(other_id, [NewChunk(1, 0, "other", _unit_vector(5))], "m", "v1")
 
-    assert repository.search_chunks(paper_id, _unit_vector(5), 2) == ["near", "middle"]
-    assert repository.search_chunks(paper_id, _unit_vector(5), 10) == ["near", "middle", "far"]
+    assert repository.list_chunks(paper_id) == [
+        StoredChunk(1, 0, "far"),
+        StoredChunk(1, 1, "near"),
+        StoredChunk(2, 2, "middle"),
+    ]
+    assert repository.rank_chunks(paper_id, _unit_vector(5), 2) == [
+        StoredChunk(1, 1, "near"),
+        StoredChunk(2, 2, "middle"),
+    ]
+    assert repository.rank_chunks(paper_id, _unit_vector(5), 10) == [
+        StoredChunk(1, 1, "near"),
+        StoredChunk(2, 2, "middle"),
+        StoredChunk(1, 0, "far"),
+    ]
 
 
 def test_get_paper_returns_none_for_an_unknown_id(repository: PostgresRepository):

@@ -403,5 +403,49 @@
     "format_failures": 0,
     "judge_id": "gpt-oss-20b-ctx16k",
     "calibrated": false
+  },
+  "context": {
+    "prompt_recall": {
+      "fields": {
+        "method": {
+          "k": 3,
+          "n": 6,
+          "rate": 0.5
+        },
+        "dataset": {
+          "k": 3,
+          "n": 6,
+          "rate": 0.5
+        },
+        "task": {
+          "k": 1,
+          "n": 6,
+          "rate": 0.16666666666666666
+        },
+        "main_findings": {
+          "k": 1,
+          "n": 6,
+          "rate": 0.16666666666666666
+        },
+        "limitations": {
+          "k": 2,
+          "n": 5,
+          "rate": 0.4
+        }
+      },
+      "pooled": {
+        "k": 10,
+        "n": 29,
+        "rate": 0.3448275862068966
+      }
+    },
+    "prompt_tokens": {
+      "W4393202030": 5729,
+      "W4405090304": 8339,
+      "W4414975314": 7265,
+      "W4416729275": 7395,
+      "W7127576860": 9131,
+      "W7162423762": 8743
+    }
   }
 }

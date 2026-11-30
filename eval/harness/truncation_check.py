@@ -9,43 +9,34 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from eval.harness.adapters.phase1 import Phase1Adapter, extraction_messages, reported_prompt_tokens
+from eval.harness.adapters.phase1 import Phase1Adapter, reported_prompt_tokens
 from eval.harness.data_dir import data_dir
 from eval.harness.gold import DEFAULT_GOLD_DIR, load_extraction_gold, load_pool
 from eval.harness.ollama_check import check_models
-from eval.harness.records import RetrievedChunk
+from eval.harness.records import ContextBlock
 from eval.harness.run import paper_info, verified_pages
+from eval.harness.tokens import DEFAULT_TOKENIZER, tokenizer_prompt_tokens
 from eval.harness.topics import TOPICS_DIR, load_topic
 from src.llm.settings import get_settings
 
-DEFAULT_TOKENIZER = "Qwen/Qwen2.5-Coder-7B-Instruct"
 TRUNCATION_TOLERANCE = 0.05
 
 
-def retrieved_characters(chunks: list[RetrievedChunk]) -> int:
+def retrieved_characters(blocks: list[ContextBlock]) -> int:
     """The number of characters of retrieved text that go into one extraction prompt."""
-    return sum(len(chunk.text) for chunk in chunks)
+    return sum(len(block.text) for block in blocks)
 
 
-def largest_paper(retrieval: dict[str, list[RetrievedChunk]]) -> str:
+def largest_paper(blocks_by_paper: dict[str, list[ContextBlock]]) -> str:
     """The paper key with the most retrieved characters."""
-    if not retrieval:
+    if not blocks_by_paper:
         raise ValueError("no extraction-gold paper to check")
-    return max(retrieval, key=lambda key: retrieved_characters(retrieval[key]))
+    return max(blocks_by_paper, key=lambda key: retrieved_characters(blocks_by_paper[key]))
 
 
 def is_truncated(reported_tokens: int, tokenizer_tokens: int) -> bool:
     """Truncation: Ollama reports fewer prompt tokens than the tokenizer, beyond the tolerance."""
     return reported_tokens < tokenizer_tokens * (1 - TRUNCATION_TOLERANCE)
-
-
-def tokenizer_prompt_tokens(messages: list[dict[str, str]], tokenizer_id: str) -> int:
-    """Count the chat-templated prompt tokens with the model family's Hugging Face tokenizer."""
-    from transformers import AutoTokenizer  # slow to import, so only the real check pays for it
-
-    tokenizer = AutoTokenizer.from_pretrained(tokenizer_id)
-    encoded = tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True)
-    return len(encoded["input_ids"])
 
 
 async def check_truncation(
@@ -60,20 +51,23 @@ async def check_truncation(
     check_models([settings.extraction_model], settings.ollama_base_url)
     adapter = Phase1Adapter()
     papers = {paper.paper_key: paper for paper in load_extraction_gold(gold_dir)}
-    retrieval = {
+    retrievals = {
         key: adapter.retrieve(key, verified_pages(data_root, paper))
         for key, paper in papers.items()
     }
-    key = largest_paper(retrieval)
+    blocks_by_paper = {key: retrieval.blocks for key, retrieval in retrievals.items()}
+    key = largest_paper(blocks_by_paper)
     gold = papers[key]
     pool_paper = next(p for p in load_pool(gold_dir, gold.topic_id) if p.paper_key == key)
     topic = load_topic(gold.topic_id, topics_dir)
-    messages = extraction_messages(paper_info(pool_paper), retrieval[key], topic.research_question)
+    messages = adapter.messages(
+        paper_info(pool_paper), blocks_by_paper[key], topic, mode=retrievals[key].mode
+    )
     reported = await reported_prompt_tokens(messages)
     expected = tokenizer_prompt_tokens(messages, tokenizer_id)
     return {
         "paper_key": key,
-        "retrieved_characters": retrieved_characters(retrieval[key]),
+        "retrieved_characters": retrieved_characters(blocks_by_paper[key]),
         "ollama_prompt_tokens": reported,
         "tokenizer": tokenizer_id,
         "tokenizer_prompt_tokens": expected,

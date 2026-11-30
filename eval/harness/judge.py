@@ -30,6 +30,7 @@ from eval.harness.calibration import (
     paths_for,
     shortfall,
 )
+from eval.harness.context import require_context
 from eval.harness.data_dir import data_dir, outputs_dir
 from eval.harness.families import check_judge_family
 from eval.harness.gold import DEFAULT_GOLD_DIR, load_extraction_gold
@@ -49,10 +50,9 @@ from eval.harness.records import (
     ExtractionOutput,
     Judgment,
     JudgmentFlag,
-    RetrievedChunk,
     RunProvenance,
 )
-from eval.harness.text import rebuild_context, squash
+from eval.harness.text import squash
 from src.llm.settings import get_settings
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -238,15 +238,13 @@ async def judge_run(
         (run_dir / "provenance.json").read_text(encoding="utf-8")
     )
     check_judge_family(judge.tag, provenance.models.values())
-    retrieval = TypeAdapter(dict[str, list[RetrievedChunk]]).validate_json(
-        (run_dir / "retrieval.json").read_text(encoding="utf-8")
-    )
+    context = require_context(run_dir)
     extraction = TypeAdapter(dict[str, ExtractionOutput]).validate_json(
         (run_dir / "extraction.json").read_text(encoding="utf-8")
     )
     faithfulness: list[Call] = []
     for paper_key, output in extraction.items():
-        chunks = rebuild_context(retrieval[paper_key])
+        chunks = [block.text for block in context[paper_key].blocks]
         faithfulness += [
             faithfulness_call(
                 judge_id, judge.identity, paper_key, record.field, record.value, chunks

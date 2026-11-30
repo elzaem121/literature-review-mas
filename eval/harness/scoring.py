@@ -9,6 +9,7 @@ from typing import Any, get_args
 
 from pydantic import TypeAdapter
 
+from eval.harness.context import load_context, prompt_hit
 from eval.harness.gold import (
     DEFAULT_GOLD_DIR,
     SEARCH_SET_SIZE,
@@ -30,6 +31,7 @@ from eval.harness.records import (
     GoldDecision,
     Judgment,
     ModelDecision,
+    PaperContext,
     RetrievedChunk,
     RunProvenance,
     ScreeningRecord,
@@ -57,9 +59,8 @@ def score(
     """Score one run's saved outputs against the gold set; refuses a run marked incomplete."""
     provenance = RunProvenance.model_validate_json(_read(outputs_dir / "provenance.json"))
     if provenance.status != "complete":
-        raise ValueError(
-            f"run {outputs_dir.name} is incomplete ({provenance.incomplete_reason}); not scored"
-        )
+        reason = f" ({provenance.incomplete_reason})" if provenance.incomplete_reason else ""
+        raise ValueError(f"run {outputs_dir.name} is {provenance.status}{reason}; not scored")
     all_gold = load_screening_gold(gold_dir)
     screening_gold = [r for r in all_gold if r.in_screening_set]
     extraction_gold = load_extraction_gold(gold_dir)
@@ -94,6 +95,9 @@ def score(
         "latency_budget_s": _latency_budget(timings, extraction_gold, snapshots),
     }
     results.update(_judgment_sections(outputs_dir, judge_file, extraction_gold, extraction))
+    context = load_context(outputs_dir)
+    if context is not None:
+        results["context"] = _context_section(extraction_gold, context)
     return results
 
 
@@ -236,6 +240,21 @@ def _retrieval_section(
         return retrieval_hit(_for_paper(retrieval, paper.paper_key, "retrieval.json"), field)
 
     return {"recall_at_5": _field_ratios(gold, hit)}
+
+
+def _context_section(
+    gold: list[ExtractionGold], context: dict[str, PaperContext]
+) -> dict[str, Any]:
+    def hit(paper: ExtractionGold, field: ExtractionFieldGold) -> bool:
+        return prompt_hit(_for_paper(context, paper.paper_key, "context.json").blocks, field.quote)
+
+    return {
+        "prompt_recall": _field_ratios(gold, hit),
+        "prompt_tokens": {
+            paper.paper_key: _for_paper(context, paper.paper_key, "context.json").prompt_tokens
+            for paper in gold
+        },
+    }
 
 
 def _extraction_section(

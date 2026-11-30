@@ -55,8 +55,12 @@ Sheets that a human fills are never overwritten: move a sheet away to write it a
 ```bash
 python -m eval.harness.truncation_check     # compares Ollama's prompt token count with the model family's tokenizer
 make eval-run                               # ADAPTER=phase1 by default
+make eval-run RETRIEVAL_ONLY=1              # context builder only on the 6 gold papers, no Ollama calls
 make eval-score RUN=<run_id>                # re-score saved outputs; also writes errors.md for the error analysis
 make eval-compare CAND=<run_id> TARGET=<metric> [BASE=<run_id>]   # decision rule S1; BASE defaults to eval/reference.json
+make eval-compare CAND=<run_id> FIX=1 [BASE=<run_id>]             # guarded fix verdict (accept fix / reject)
+python -m eval.harness.context_tools backfill <run_id> [...]      # write context.json from retrieval.json for older v1 runs
+python -m eval.harness.context_tools compare <run_id> [--base <run_id>]   # offline prompt_recall, block equality and tokens
 make eval-judge RUN=<run_id>                # judge a run's saved outputs with the selected judge (cluster port-forward needed; cached)
 make eval-sync
 ```

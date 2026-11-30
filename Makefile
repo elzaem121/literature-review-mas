@@ -16,7 +16,7 @@ integration:
 	pytest -m integration
 
 eval-run:
-	REPOSITORY_BACKEND=memory python -m eval.harness.run --adapter $(ADAPTER)
+	REPOSITORY_BACKEND=memory python -m eval.harness.run --adapter $(ADAPTER) $(if $(RETRIEVAL_ONLY),--retrieval-only)
 
 eval-score:
 	python -m eval.harness.score $(RUN)
@@ -28,7 +28,7 @@ ollama-models:
 	python -m eval.harness.ollama_models --where $(WHERE)
 
 eval-compare:
-	python -m eval.harness.compare --cand $(CAND) --target $(TARGET) $(if $(BASE),--base $(BASE))
+	python -m eval.harness.compare --cand $(CAND) $(if $(TARGET),--target $(TARGET)) $(if $(FIX),--fix) $(if $(BASE),--base $(BASE))
 
 eval-judge:
 	python -m eval.harness.judge $(RUN) $(if $(REPEAT),--repeat)

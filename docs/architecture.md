@@ -12,7 +12,8 @@ src/
   pipeline/
     search/     OpenAlex query expansion + retrieval
     screening/  per-paper include/exclude/uncertain classification
-    ingestion/  PDF download (pdf.py), chunking, retrieval, and the graph node (node.py)
+    ingestion/  PDF download (pdf.py), chunking (chunking.py), and the graph node (node.py)
+    retrieval/  context builder (context.py), field queries (queries.py), embeddings (embedding.py)
     extraction/ RAG-based structured extraction (node.py, schemas.py)
   db/         SQLAlchemy models, session, repository (all SQL), Alembic migrations
   llm/        settings.py, client.py (get_llm / get_embedder), tracing.py, fake.py, prompts/;
@@ -25,6 +26,7 @@ eval/
   results/      one results file per eval run (committed)
   reports/      one written report per eval phase (2a_baseline.md: baseline numbers and error analysis)
   harness/      records, scoring, gold validation, run/score/sync/compare commands; adapters/ wraps a pipeline version;
+                context loading (`context.py`), backfill/compare tools (`context_tools.py`), token counting (`tokens.py`);
                 judge step (judge.py, judge_clients.py, judge_prompts.py, calibration.py, families.py; eval-only)
   gold_build/   the gold-set build commands (`python -m eval.gold_build <step>`)
   snapshots/v1/ frozen v1 search results, kept for history; not used by gold set v0
@@ -87,13 +89,14 @@ on process start the lifespan marks unfinished runs `interrupted`. `src/ui/app.p
    `%PDF` header, else the stored search-time `pdf_url`, else the OpenAlex DOI lookup), extracts text per page
    with PyMuPDF, chunks it page-aware without overlap (`chunking.py`), embeds the chunks with `get_embedder()`
    and stores them in `chunks`. A paper already `chunked` with the current `embedding_model` and
-   `CHUNKER_VERSION` is not downloaded or chunked again. Then pgvector cosine search per field query
-   (`FIELD_QUERIES`: method/dataset/task/findings/limitations, in `retrieval.py`) builds
-   `retrieved_chunks_by_field`. Papers without a retrievable PDF are flagged via `pdf_status` rather than
+   `CHUNKER_VERSION` is not downloaded or chunked again. Then the context builder
+   (`src/pipeline/retrieval/context.py::build_context`) ranks chunks per field via `rank_chunks`
+   (`FIELD_QUERIES` in `src/pipeline/retrieval/queries.py`) and builds ordered `context_blocks`
+   (`B1`, `B2`, …). Papers without a retrievable PDF are flagged via `pdf_status` rather than
    dropped, so downstream counts stay consistent.
 
-4. **Extraction** (`src/pipeline/extraction/`) — for each included paper with retrieved chunks, calls
-   `get_llm("extraction")` once per paper with the field-specific chunk context and a heavily
+4. **Extraction** (`src/pipeline/extraction/`) — for each included paper with `context_blocks`, calls
+   `get_llm("extraction")` once per paper using `build_messages` (`src/llm/prompts/extraction.py`) and a heavily
    anti-hallucination-constrained prompt (must classify `paper_type` first, must write "not specified"
    rather than invent method/dataset/limitations, self-verification step) to produce `ExtractedPaperInfo`
    (`schemas.py`). Final state field: `extracted_papers`, a list of `{"paper": {...}, "rag_extraction": {...}}`.

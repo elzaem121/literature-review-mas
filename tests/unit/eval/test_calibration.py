@@ -39,10 +39,11 @@ from eval.harness.judge_prompts import (
 )
 from eval.harness.records import (
     SCORED_FIELDS,
+    ContextBlock,
     ExtractionOutput,
     FieldRecord,
     Judgment,
-    RetrievedChunk,
+    PaperContext,
 )
 from eval.harness.text import normalize_ws
 
@@ -57,31 +58,40 @@ def quote_of(paper: str, field: str) -> str:
     return f"QUOTE-{paper}-{field} says {paper[1:]} users took part."
 
 
-def chunks_of(paper: str) -> list[RetrievedChunk]:
-    """Two chunks per field; the rank 1 chunk holds the gold quote. Ordinals never neighbour."""
-    chunks = []
+def chunks_of(paper: str) -> list[ContextBlock]:
+    """Two blocks per field; the rank 1 block holds the gold quote. Ordinals never neighbour."""
+    blocks = []
     for index, field in enumerate(SCORED_FIELDS):
         for rank in (1, 2):
             text = f"{field} {rank} of {paper}. " + (
                 quote_of(paper, field) if rank == 1 else "Filler."
             )
-            chunks.append(
-                RetrievedChunk(
-                    paper_key=paper,
-                    field=field,
+            blocks.append(
+                ContextBlock(
+                    block_id=f"B{len(blocks) + 1}",
+                    section=field,  # type: ignore[arg-type]
                     rank=rank,
                     page=1,
                     ordinal=index * 4 + rank * 2,
                     text=text,
                 )
             )
-    return chunks
+    return blocks
 
 
 def write_run(data_root: Path, run_id: str) -> None:
     run_dir = outputs_dir(data_root, run_id)
     run_dir.mkdir(parents=True)
-    retrieval = {paper: chunks_of(paper) for paper in PAPERS}
+    context = {
+        paper: PaperContext(
+            mode="fields",
+            prompt_version="v1",
+            blocks=chunks_of(paper),
+            prompt_chars=100,
+            prompt_tokens=25,
+        )
+        for paper in PAPERS
+    }
     extraction = {
         paper: ExtractionOutput(
             fields=[
@@ -96,9 +106,7 @@ def write_run(data_root: Path, run_id: str) -> None:
         )
         for paper in PAPERS
     }
-    (run_dir / "retrieval.json").write_bytes(
-        TypeAdapter(dict[str, list[RetrievedChunk]]).dump_json(retrieval)
-    )
+    (run_dir / "context.json").write_bytes(TypeAdapter(dict[str, PaperContext]).dump_json(context))
     (run_dir / "extraction.json").write_bytes(
         TypeAdapter(dict[str, ExtractionOutput]).dump_json(extraction)
     )
@@ -513,15 +521,15 @@ def test_a_decimal_keeps_its_places():
     assert perturb_first_number("0.05") == "0.15"
 
 
-def test_removing_quote_holders_keeps_the_other_chunks_and_fails_without_the_quote():
-    chunks = chunks_of("P1")
+def test_removing_quote_holders_keeps_the_other_chunks_and_orders_by_block_id():
+    blocks = chunks_of("P1")
     quote = quote_of("P1", "method")
 
-    kept = remove_quote_holders(chunks, quote)
+    kept = remove_quote_holders(list(reversed(blocks)), quote)
 
-    assert kept is not None and len(kept) == 9
+    assert kept == [b.text for b in blocks[1:]]
     assert not any(quote in text for text in kept)
-    assert remove_quote_holders(chunks, "a quote that is not there") is None
+    assert remove_quote_holders(blocks, "a quote that is not there") is None
 
 
 class ScriptedJudge:

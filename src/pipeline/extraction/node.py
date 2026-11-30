@@ -1,30 +1,26 @@
 from src.llm.client import get_llm
-from src.llm.prompts.extraction import SYSTEM_PROMPT, render_user_prompt
+from src.llm.prompts.extraction import ContextMode, build_messages
 from src.llm.settings import get_settings
 from src.llm.tracing import traceable_stage
 from src.pipeline.extraction.schemas import ExtractedPaperInfo
 
 
-async def extract_from_retrieved_chunks(paper, research_question: str):
+async def extract_from_retrieved_chunks(
+    paper: dict, research_question: str, mode: ContextMode = "fields"
+) -> dict:
+    """Extract structured paper info from the context blocks stored on `paper`."""
     paper_info = paper.get("paper", paper)
-    retrieved_chunks_by_field = (
-        paper.get("retrieved_chunks_by_field") or paper_info.get("retrieved_chunks_by_field") or {}
-    )
+    context_blocks = paper.get("context_blocks") or paper_info.get("context_blocks") or []
 
     result = await get_llm("extraction").chat.completions.create(
         model=get_settings().extraction_model,
         response_model=ExtractedPaperInfo,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {
-                "role": "user",
-                "content": render_user_prompt(
-                    research_question=research_question,
-                    title=paper_info.get("title"),
-                    retrieved_chunks_by_field=retrieved_chunks_by_field,
-                ),
-            },
-        ],
+        messages=build_messages(
+            research_question=research_question,
+            title=paper_info.get("title"),
+            blocks=context_blocks,
+            mode=mode,
+        ),
         temperature=0,
     )
 
@@ -64,11 +60,9 @@ async def extraction_node(state: dict) -> dict:
             print(f"[SKIPPED] No PDF available for extraction: {paper_info.get('title')}")
             continue
 
-        retrieved_chunks_by_field = paper.get("retrieved_chunks_by_field") or paper_info.get(
-            "retrieved_chunks_by_field"
-        )
+        context_blocks = paper.get("context_blocks") or paper_info.get("context_blocks")
 
-        if not retrieved_chunks_by_field:
+        if not context_blocks:
             print(f"[SKIPPED] No retrieved chunks: {paper_info.get('title')}")
             continue
 

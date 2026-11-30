@@ -14,7 +14,8 @@ from src.pipeline.ingestion.pdf import (
     is_cached_pdf,
     pdf_path_for,
 )
-from src.pipeline.ingestion.retrieval import embed_texts, retrieve_field_chunks
+from src.pipeline.retrieval.context import build_context
+from src.pipeline.retrieval.embedding import embed_texts
 
 # The `pdf_status` values of the v1 state contract.
 DOWNLOADED = "Downloaded"
@@ -140,17 +141,17 @@ async def document_processing_node(state: Dict[str, Any]) -> Dict[str, Any]:
             paper["pdf_status"] = pdf_status  # Flag for the extraction node to skip
             continue
 
-        # Step B: Retrieve the chunks per field
-        retrieved_fields = await asyncio.to_thread(retrieve_field_chunks, repository, paper_id)
+        # Step B: Build the extraction context blocks
+        built = await asyncio.to_thread(build_context, repository, paper_id)
 
         # Step C: Store results safely in the paper dictionary
         # Adding to both levels guarantees compatibility with your extraction_node logic
         pdf_path = str(pdf_path_for(paper_id))
-        paper_info["retrieved_chunks_by_field"] = retrieved_fields
+        paper_info["context_blocks"] = built.blocks
         paper_info["pdf_path"] = pdf_path
         paper_info["pdf_status"] = DOWNLOADED
 
-        paper["retrieved_chunks_by_field"] = retrieved_fields
+        paper["context_blocks"] = built.blocks
         paper["pdf_path"] = pdf_path
 
         processed_count += 1

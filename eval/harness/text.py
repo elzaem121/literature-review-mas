@@ -1,12 +1,18 @@
 """Text helpers shared by gold validation and scoring."""
 
 import re
-
-from eval.harness.records import SCORED_FIELDS, RetrievedChunk
+from collections.abc import Sequence
+from typing import Protocol
 
 # Whitespace and every hyphen-like character: PDF text breaks words as "capabil-\nities" and a judge
 # may copy the break as "capabil- ities" or close the word up.
 IGNORED_IN_QUOTE_MATCH = re.compile(r"[\s\-\u00ad\u2010\u2011]+")
+
+
+class _LocatedChunk(Protocol):
+    page: int
+    ordinal: int
+    text: str
 
 
 def normalize_ws(text: str) -> str:
@@ -30,14 +36,14 @@ def squash(text: str) -> str:
     return IGNORED_IN_QUOTE_MATCH.sub("", text)
 
 
-def joined_runs(chunks: list[RetrievedChunk]) -> list[str]:
+def joined_runs(chunks: Sequence[_LocatedChunk]) -> list[str]:
     """Join chunks of one page with consecutive ordinals into one text per run, in reading order.
 
     The chunker cuts at fixed offsets without overlap, so neighbouring chunks are joined with no
     separator; a run never crosses a page.
     """
     unique = {(chunk.page, chunk.ordinal): chunk for chunk in chunks}
-    runs: list[list[RetrievedChunk]] = []
+    runs: list[list[_LocatedChunk]] = []
     for key in sorted(unique):
         chunk = unique[key]
         previous = runs[-1][-1] if runs else None
@@ -46,13 +52,3 @@ def joined_runs(chunks: list[RetrievedChunk]) -> list[str]:
         else:
             runs.append([chunk])
     return ["".join(chunk.text for chunk in run) for run in runs]
-
-
-def rebuild_context(retrieval: list[RetrievedChunk]) -> list[str]:
-    """The chunk texts of one paper in the extraction prompt's order: by field, then rank.
-
-    A chunk retrieved for two fields appears twice, as it does in the prompt.
-    """
-    field_order = {name: position for position, name in enumerate(SCORED_FIELDS)}
-    ordered = sorted(retrieval, key=lambda chunk: (field_order[chunk.field], chunk.rank))
-    return [chunk.text for chunk in ordered]

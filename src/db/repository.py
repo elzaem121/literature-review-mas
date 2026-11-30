@@ -17,6 +17,7 @@ from src.db.records import (
     RUN_INITIAL_STEP,
     UNFINISHED_STATUSES,
     NewChunk,
+    StoredChunk,
     normalize_doi,
 )
 from src.db.session import create_session_factory
@@ -200,17 +201,28 @@ class PostgresRepository:
                 .values(ingestion_status="chunked", last_error=None)
             )
 
-    def search_chunks(self, paper_id: int, query_embedding: list[float], limit: int) -> list[str]:
-        """Return the texts of a paper's `limit` chunks closest to the query by cosine distance."""
+    def list_chunks(self, paper_id: int) -> list[StoredChunk]:
+        """Return every chunk of a paper in reading order."""
         with self._sessions() as session:
-            return list(
-                session.scalars(
-                    select(Chunk.text)
-                    .where(Chunk.paper_id == paper_id)
-                    .order_by(Chunk.embedding.cosine_distance(query_embedding), Chunk.ordinal)
-                    .limit(limit)
-                )
+            rows = session.execute(
+                select(Chunk.page, Chunk.ordinal, Chunk.text)
+                .where(Chunk.paper_id == paper_id)
+                .order_by(Chunk.ordinal)
             )
+            return [StoredChunk(page, ordinal, text) for page, ordinal, text in rows]
+
+    def rank_chunks(
+        self, paper_id: int, query_embedding: list[float], limit: int
+    ) -> list[StoredChunk]:
+        """Return a paper's `limit` chunks closest to the query by cosine distance."""
+        with self._sessions() as session:
+            rows = session.execute(
+                select(Chunk.page, Chunk.ordinal, Chunk.text)
+                .where(Chunk.paper_id == paper_id)
+                .order_by(Chunk.embedding.cosine_distance(query_embedding), Chunk.ordinal)
+                .limit(limit)
+            )
+            return [StoredChunk(page, ordinal, text) for page, ordinal, text in rows]
 
 
 Repository = PostgresRepository | InMemoryRepository

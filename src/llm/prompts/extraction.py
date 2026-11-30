@@ -1,6 +1,26 @@
 """Versioned prompts for the extraction role."""
 
+from collections.abc import Sequence
+from typing import Literal, TypedDict
+
 PROMPT_VERSION = "v1"
+
+ContextSection = Literal[
+    "method", "dataset", "task", "main_findings", "limitations", "front", "full"
+]
+ContextMode = Literal["fields", "full"]
+
+
+class ContextBlock(TypedDict):
+    """One chunk as it appears in the extraction prompt."""
+
+    block_id: str
+    section: ContextSection
+    rank: int | None
+    page: int
+    ordinal: int
+    text: str
+
 
 SYSTEM_PROMPT = """
 You are an academic RAG-based extraction agent.
@@ -131,31 +151,43 @@ Rules:
 - If no explicit limitation is stated in the limitations-related chunks, write "not explicitly specified".
 """
 
-CHUNK_SEPARATORS = {
-    "method_chunks": "\n\n--- METHOD CHUNK ---\n\n",
-    "dataset_chunks": "\n\n--- DATASET CHUNK ---\n\n",
-    "task_chunks": "\n\n--- TASK CHUNK ---\n\n",
-    "findings_chunks": "\n\n--- FINDINGS CHUNK ---\n\n",
-    "limitations_chunks": "\n\n--- LIMITATIONS CHUNK ---\n\n",
+CHUNK_SEPARATORS: dict[str, str] = {
+    "method": "\n\n--- METHOD CHUNK ---\n\n",
+    "dataset": "\n\n--- DATASET CHUNK ---\n\n",
+    "task": "\n\n--- TASK CHUNK ---\n\n",
+    "main_findings": "\n\n--- FINDINGS CHUNK ---\n\n",
+    "limitations": "\n\n--- LIMITATIONS CHUNK ---\n\n",
 }
 
 
-def render_user_prompt(
+def build_messages(
     research_question: str,
     title: str | None,
-    retrieved_chunks_by_field: dict[str, list[str]],
-) -> str:
-    """Return the extraction user prompt for one paper from its retrieved chunks."""
+    blocks: Sequence[ContextBlock],
+    mode: ContextMode = "fields",
+) -> list[dict[str, str]]:
+    """Return the system and user messages for one paper's extraction call."""
+    if mode != "fields":
+        raise ValueError(f"Unsupported extraction context mode '{mode}'; expected 'fields'")
+    by_section: dict[str, list[str]] = {section: [] for section in CHUNK_SEPARATORS}
+    for block in blocks:
+        section = block["section"]
+        if section in by_section:
+            by_section[section].append(block["text"])
     context = {
-        field: separator.join(retrieved_chunks_by_field.get(field, []))
-        for field, separator in CHUNK_SEPARATORS.items()
+        section: separator.join(by_section[section])
+        for section, separator in CHUNK_SEPARATORS.items()
     }
-    return USER_PROMPT_TEMPLATE.format(
+    user_prompt = USER_PROMPT_TEMPLATE.format(
         research_question=research_question,
         title=title,
-        method_context=context["method_chunks"],
-        dataset_context=context["dataset_chunks"],
-        task_context=context["task_chunks"],
-        findings_context=context["findings_chunks"],
-        limitations_context=context["limitations_chunks"],
+        method_context=context["method"],
+        dataset_context=context["dataset"],
+        task_context=context["task"],
+        findings_context=context["main_findings"],
+        limitations_context=context["limitations"],
     )
+    return [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": user_prompt},
+    ]

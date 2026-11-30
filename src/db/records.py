@@ -20,6 +20,15 @@ class NewChunk:
     embedding: list[float]
 
 
+@dataclass(frozen=True)
+class StoredChunk:
+    """One chunk read from the library: its page, reading-order ordinal and text."""
+
+    page: int
+    ordinal: int
+    text: str
+
+
 def normalize_doi(doi: str | None) -> str | None:
     """Lowercase a DOI and strip its resolver URL prefix; empty values become None."""
     if not doi:

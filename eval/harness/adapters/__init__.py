@@ -3,12 +3,19 @@
 from typing import Any, Protocol
 
 from eval.harness.adapters.phase1 import Phase1Adapter, Phase1K2Adapter, Phase1K3Adapter
-from eval.harness.records import ExtractionOutput, RetrievedChunk, ScreeningRecord, SearchRecord
+from eval.harness.records import (
+    ContextBlock,
+    ContextMode,
+    ExtractionOutput,
+    Retrieval,
+    ScreeningRecord,
+    SearchRecord,
+)
 from eval.harness.topics import Topic
 
 
 class Adapter(Protocol):
-    """The four calls of the harness contract, plus what a run records about the system."""
+    """The harness contract, plus what a run records about the system."""
 
     name: str
 
@@ -20,14 +27,30 @@ class Adapter(Protocol):
         """Screen papers; one record per paper, in input order."""
         ...
 
-    def retrieve(self, paper_key: str, pages: list[str]) -> list[RetrievedChunk]:
-        """Retrieve the chunks per scored field from the page text of one paper."""
+    def retrieve(self, paper_key: str, pages: list[str]) -> Retrieval:
+        """Build the extraction context blocks and per-field ranking from one paper's pages."""
+        ...
+
+    def messages(
+        self,
+        paper: dict[str, Any],
+        blocks: list[ContextBlock],
+        topic: Topic,
+        *,
+        mode: ContextMode = "fields",
+    ) -> list[dict[str, str]]:
+        """The exact messages `extract` sends for one paper and its context blocks."""
         ...
 
     async def extract(
-        self, paper: dict[str, Any], chunks: list[RetrievedChunk], topic: Topic
+        self,
+        paper: dict[str, Any],
+        blocks: list[ContextBlock],
+        topic: Topic,
+        *,
+        mode: ContextMode = "fields",
     ) -> ExtractionOutput:
-        """Extract the scored fields of one paper from its retrieved chunks."""
+        """Extract the scored fields of one paper from its context blocks."""
         ...
 
     def provenance(self) -> dict[str, Any]:

@@ -14,7 +14,7 @@ from src.pipeline.ingestion.chunking import CHUNKER_VERSION
 from src.pipeline.ingestion.pdf import pdf_path_for
 
 FIXTURE_PDF = Path(__file__).resolve().parents[1] / "fixtures" / "paper_small_1.pdf"
-FIELDS = {"method_chunks", "dataset_chunks", "task_chunks", "findings_chunks", "limitations_chunks"}
+FIELDS = {"method", "dataset", "task", "main_findings", "limitations"}
 
 
 class PdfSource:
@@ -78,8 +78,8 @@ def test_distinct_papers_are_stored_downloaded_and_chunked_once_each(source: Pdf
     assert [repository.get_paper(i).ingestion_status for i in (1, 2)] == ["chunked", "chunked"]
     for paper in result["screening_results"]["included_papers"]:
         assert paper["paper"]["pdf_status"] == "Downloaded"
-        assert set(paper["retrieved_chunks_by_field"]) == FIELDS
-        assert all(paper["retrieved_chunks_by_field"].values())
+        assert {block["section"] for block in paper["context_blocks"]} == FIELDS
+        assert paper["paper"]["context_blocks"] == paper["context_blocks"]
     assert "2 out of 2" in result["status_message"]
 
 
@@ -109,7 +109,7 @@ def test_two_openalex_records_with_one_doi_become_one_paper_with_one_download(so
 
     first, second = result["screening_results"]["included_papers"]
     assert len(source.downloads) == 1
-    assert first["retrieved_chunks_by_field"] == second["retrieved_chunks_by_field"]
+    assert first["context_blocks"] == second["context_blocks"]
     assert get_repository().get_paper(2) is None
 
 

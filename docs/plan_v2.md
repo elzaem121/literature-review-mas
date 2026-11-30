@@ -276,7 +276,7 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 **Goal:** `prompt_recall` (gold quote anywhere in the extraction prompt) above 10/29 and more than 7 of the 29 gold fields correct (uncalibrated judge, flipped fields reviewed by the owner); faithfulness above the baseline; every `found` field with evidence; one cluster run within the latency budget (section 11).
 - [x] Brainstorm (agent review) and design section (draft, `docs/designs/phase2b.md` Part 3)
 - [x] Design review (`/egm:egm-review`, all stages; owner decisions 2026-11-30 applied)
-- [ ] Scaffolding: context builder in `src` (replaces `retrieve_field_chunks`), `context.json` per paper, `prompt_recall`, retrieval-only runs, the S1 amendments in `eval-compare`; reproduces 10/29 and the reference's blocks
+- [x] Scaffolding: context builder in `src` (replaces `retrieve_field_chunks`), `context.json` per paper, `prompt_recall`, retrieval-only runs, the S1 amendments in `eval-compare`; reproduces 10/29 and the reference's blocks
 - [ ] Evidence fix: field status, evidence block and quote per field, evidence share reported (accepted as `accept fix`)
 - [ ] Diagnostics: oracle run; full paper where it fits in 32k (32k judge calibrated after a GPU-memory check)
 - [ ] Placebo run; keep threshold and guard tripwire set from it

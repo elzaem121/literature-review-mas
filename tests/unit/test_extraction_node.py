@@ -4,7 +4,16 @@ from src.pipeline.extraction.node import extraction_node
 from src.pipeline.extraction.schemas import ExtractedPaperInfo
 from tests.fakes import default_registry
 
-CHUNKS = {"method_chunks": ["We interviewed twenty adolescents."]}
+BLOCKS = [
+    {
+        "block_id": "B1",
+        "section": "method",
+        "rank": 1,
+        "page": 1,
+        "ordinal": 0,
+        "text": "We interviewed twenty adolescents.",
+    }
+]
 
 
 def _included(title: str, **extra) -> dict:
@@ -19,9 +28,7 @@ def test_canned_extraction_round_trips_into_the_state_shape():
     state = {
         "research_question": "RQ",
         "screening_results": {
-            "included_papers": [
-                _included("With PDF", pdf_path="a.pdf", retrieved_chunks_by_field=CHUNKS)
-            ]
+            "included_papers": [_included("With PDF", pdf_path="a.pdf", context_blocks=BLOCKS)]
         },
     }
 

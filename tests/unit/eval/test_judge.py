@@ -5,10 +5,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from pydantic import BaseModel, TypeAdapter
+from pydantic import BaseModel
 
 from eval.gold_build.files import write_json
-from eval.harness.adapters.phase1 import extraction_messages
+from eval.harness.context import require_context
 from eval.harness.judge import (
     check_revision_rule,
     correctness_call,
@@ -22,8 +22,7 @@ from eval.harness.judge import (
     main as judge_main,
 )
 from eval.harness.judge_prompts import CorrectnessVerdict, FaithfulnessVerdict, prompt_sha
-from eval.harness.records import RetrievedChunk
-from eval.harness.text import rebuild_context
+from eval.harness.records import ContextBlock
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "eval"
 GOLD_DIR = FIXTURES / "gold"
@@ -57,22 +56,15 @@ def run[T](coroutine: Any) -> T:
     return asyncio.run(coroutine)
 
 
-def retrieved(run_dir: Path, paper_key: str) -> list[RetrievedChunk]:
-    data = TypeAdapter(dict[str, list[RetrievedChunk]]).validate_json(
-        (run_dir / "retrieval.json").read_text("utf-8")
-    )
-    return data[paper_key]
+def blocks(run_dir: Path, paper_key: str) -> list[ContextBlock]:
+    return require_context(run_dir)[paper_key].blocks
 
 
-def test_rebuild_context_is_the_chunks_of_the_extraction_prompt_in_order(run_dir: Path):
-    chunks = retrieved(run_dir, "WA1")
-    prompt = extraction_messages({"title": "T"}, chunks, "RQ")[1]["content"]
+def test_judge_reads_chunks_from_context_json_and_refuses_when_missing(run_dir: Path):
+    (run_dir / "context.json").unlink()
 
-    position = 0
-    for text in rebuild_context(chunks):
-        position = prompt.index(text, position) + len(text)
-
-    assert len(rebuild_context(chunks)) == len(chunks)
+    with pytest.raises(ValueError, match="has no context.json"):
+        run(judge_run(run_dir, GOLD_DIR, FakeJudge(), JUDGE_ID))
 
 
 def test_the_faithfulness_input_has_no_gold_quote_and_the_correctness_input_no_chunks(
@@ -85,7 +77,7 @@ def test_the_faithfulness_input_has_no_gold_quote_and_the_correctness_input_no_c
         for field in paper["fields"]:
             field["quote"] = f"GOLDMARK-{paper['paper_key']}-{field['field']}"
     (gold_dir / "extraction.json").write_text(json.dumps(gold), encoding="utf-8")
-    chunk_texts = [c.text for key in ("WA1", "WB1") for c in retrieved(run_dir, key)]
+    chunk_texts = [b.text for key in ("WA1", "WB1") for b in blocks(run_dir, key)]
     judge = FakeJudge()
 
     run(judge_run(run_dir, gold_dir, judge, JUDGE_ID))

@@ -1,4 +1,4 @@
-"""Compares two eval runs under the Phase 2b decision rule (`docs/designs/phase2b.md` S1).
+"""Compares two eval runs under the Phase 2b decision rule (`docs/designs/phase2b.md` S1, C2).
 
 Unlike `eval/gold_build/compare.py`, which compares the model labeler with the human labels, this
 compares a candidate eval run with a reference run. It reads saved outputs only and never calls a
@@ -14,6 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from eval.harness.context import load_context, prompt_hit
 from eval.harness.data_dir import data_dir, outputs_dir
 from eval.harness.gold import (
     DEFAULT_GOLD_DIR,
@@ -24,6 +25,7 @@ from eval.harness.gold import (
 from eval.harness.ollama_models import identity
 from eval.harness.records import ExtractionOutput, RetrievedChunk, RunProvenance
 from eval.harness.scoring import (
+    BUDGET_SCREENING_PAPERS,
     field_found,
     load_screening_run,
     model_decision,
@@ -35,28 +37,31 @@ EVAL_DIR = Path(__file__).resolve().parents[1]
 REFERENCE_FILE = EVAL_DIR / "reference.json"
 JUDGE_FILE = EVAL_DIR / "judge.json"
 NET_THRESHOLD = 2
+MIN_WIN_PAPERS = 2
 GUARD_METRICS = (
     "screening_include",
     "screening_exclude",
     "search_precision",
-    "retrieval_recall",
+    "prompt_recall",
     "extraction_found",
     "faithfulness",
+    "correctness",
 )
-REPORT_ONLY_METRICS = ("correctness",)
+REPORT_ONLY_METRICS = ("retrieval_recall",)
 NOT_MEASURED_TILL_BLOCK_B = "not measured until Block B"
 SKIPPED_FORMAT_FAILURE = "judge format failure"
 
-Verdict = Literal["keep", "reject", "no change"]
+Verdict = Literal["keep", "reject", "no change", "accept fix"]
 
 
 class Reference(BaseModel):
-    """The committed `eval/reference.json`: the last accepted run and the latency budget."""
+    """The committed `eval/reference.json`: the last accepted run, latency budget and keep bar."""
 
     model_config = ConfigDict(extra="forbid")
 
     reference_run: str
     latency_budget_s: float | None = None
+    keep_threshold: int = NET_THRESHOLD
     latency_runs: list[str] = Field(default_factory=list)
 
 
@@ -77,6 +82,9 @@ class MetricResult:
     losses: int = 0
     measured: bool = True
     note: str = ""
+    win_papers: tuple[str, ...] = ()
+    win_fields: tuple[tuple[str, str], ...] = ()
+    loss_fields: tuple[tuple[str, str], ...] = ()
 
     @property
     def net(self) -> int:
@@ -103,11 +111,12 @@ class Comparison:
 
     base_run: str
     cand_run: str
-    target: str
+    target: str | None
     metrics: dict[str, MetricResult]
     gates: dict[str, GateResult]
     verdict: Verdict
     warnings: list[str] = field(default_factory=list)
+    fix: bool = False
 
 
 def load_reference(path: Path = REFERENCE_FILE) -> Reference:
@@ -121,31 +130,51 @@ def compare(
     base_dir: Path,
     cand_dir: Path,
     gold_dir: Path,
-    target: str,
+    target: str | None,
     judge_id: str | None,
     *,
+    fix: bool = False,
     reference_file: Path = REFERENCE_FILE,
+    judge_file: Path = JUDGE_FILE,
     search_size: int = SEARCH_SET_SIZE,
 ) -> Comparison:
-    """Apply S1 to a candidate run (`cand_dir`) against the reference run (`base_dir`)."""
-    _check_target(target)
+    """Apply S1 (with Block C amendments a–i) to a candidate run against the reference run."""
+    _check_mode(target, fix)
     base_provenance, cand_provenance = _read_provenance(base_dir), _read_provenance(cand_dir)
     _check_comparable(base_dir, base_provenance, cand_dir, cand_provenance)
-    base_scores = score(base_dir, gold_dir, search_size=search_size)
-    cand_scores = score(cand_dir, gold_dir, search_size=search_size)
+    base_scores = score(base_dir, gold_dir, search_size=search_size, judge_file=judge_file)
+    cand_scores = score(cand_dir, gold_dir, search_size=search_size, judge_file=judge_file)
     metrics = _metrics(base_dir, cand_dir, gold_dir, judge_id)
-    if not metrics[target].measured:
+    if target is not None and not metrics[target].measured:
         raise ValueError(f"target {target} is not measured: {metrics[target].note}")
-    gates = _gates(metrics, base_scores, cand_scores, load_reference(reference_file))
+    reference = load_reference(reference_file)
+    gates = _gates(
+        metrics,
+        base_provenance,
+        cand_provenance,
+        base_scores,
+        cand_scores,
+        reference,
+    )
     warnings = _warnings(base_provenance, cand_provenance, metrics)
+    repeat_diff = _judge_repeat_diff(judge_file, judge_id)
+    verdict = _verdict(
+        metrics,
+        gates,
+        target,
+        fix=fix,
+        keep_threshold=reference.keep_threshold,
+        repeat_diff=repeat_diff,
+    )
     return Comparison(
         base_run=base_dir.name,
         cand_run=cand_dir.name,
         target=target,
         metrics=metrics,
         gates=gates,
-        verdict=_verdict(metrics, gates, target),
+        verdict=verdict,
         warnings=warnings,
+        fix=fix,
     )
 
 
@@ -166,7 +195,22 @@ def render(comparison: Comparison) -> str:
         f"| {name} | {'pass' if gate.passed else 'FAIL'} | {gate.detail} |"
         for name, gate in comparison.gates.items()
     ]
-    lines += ["", f"Verdict: **{comparison.verdict}** (target `{comparison.target}`)"]
+    scope = "fix" if comparison.fix else f"target `{comparison.target}`"
+    lines += ["", f"Verdict: **{comparison.verdict}** ({scope})"]
+    if comparison.target is not None:
+        win_papers = comparison.metrics[comparison.target].win_papers
+        papers = ", ".join(win_papers) if win_papers else "none"
+        lines.append(f"Target win papers: {papers}")
+    correctness = comparison.metrics.get("correctness")
+    if (
+        correctness
+        and correctness.measured
+        and (comparison.target == "correctness" or correctness.worse)
+        and (correctness.win_fields or correctness.loss_fields)
+    ):
+        wins = ", ".join(f"{p}:{f}" for p, f in correctness.win_fields) or "none"
+        losses = ", ".join(f"{p}:{f}" for p, f in correctness.loss_fields) or "none"
+        lines.append(f"Correctness flipped fields (owner review): wins={wins}; losses={losses}")
     lines += [f"\nWarning: {warning}" for warning in comparison.warnings]
     return "\n".join(lines) + "\n"
 
@@ -175,7 +219,10 @@ def main(argv: list[str] | None = None) -> int:
     """Command line entry point; prints the Markdown block."""
     parser = argparse.ArgumentParser(description="Compare a candidate eval run with the reference.")
     parser.add_argument("--cand", required=True, help="run ID of the candidate")
-    parser.add_argument("--target", required=True, choices=GUARD_METRICS, help="the target metric")
+    parser.add_argument("--target", choices=GUARD_METRICS, help="the target metric")
+    parser.add_argument(
+        "--fix", action="store_true", help="guarded fix mode (no target; accept fix or reject)"
+    )
     parser.add_argument("--base", help="run ID of the reference (default: eval/reference.json)")
     args = parser.parse_args(argv)
     try:
@@ -187,6 +234,7 @@ def main(argv: list[str] | None = None) -> int:
             DEFAULT_GOLD_DIR,
             args.target,
             _selected_judge_id(),
+            fix=args.fix,
         )
     except (ValueError, RuntimeError, OSError) as exc:
         raise SystemExit(f"error: {exc}") from exc
@@ -200,7 +248,23 @@ def _selected_judge_id(path: Path = JUDGE_FILE) -> str | None:
     return json.loads(path.read_text(encoding="utf-8"))["judge_id"]
 
 
-def _check_target(target: str) -> None:
+def _judge_repeat_diff(path: Path, judge_id: str | None) -> int:
+    """The selected judge's recorded repeat-run difference, or 0 when absent or another judge."""
+    if judge_id is None or not path.is_file():
+        return 0
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("judge_id") != judge_id:
+        return 0
+    return int((data.get("calibration") or {}).get("repeat_diff") or 0)
+
+
+def _check_mode(target: str | None, fix: bool) -> None:
+    if fix:
+        if target is not None:
+            raise ValueError("--fix takes no --target")
+        return
+    if target is None:
+        raise ValueError("a target metric is required unless --fix is set")
     if target not in GUARD_METRICS:
         raise ValueError(f"target must be one of {', '.join(GUARD_METRICS)}; got {target}")
     if target == "search_precision":
@@ -219,8 +283,9 @@ def _check_comparable(
 ) -> None:
     for run_dir, provenance in ((base_dir, base), (cand_dir, cand)):
         if provenance.status != "complete":
+            reason = f" ({provenance.incomplete_reason})" if provenance.incomplete_reason else ""
             raise ValueError(
-                f"run {run_dir.name} is incomplete ({provenance.incomplete_reason}); "
+                f"run {run_dir.name} is {provenance.status}{reason}; "
                 "re-run it instead of comparing it"
             )
     if base.gold_version != cand.gold_version:
@@ -230,13 +295,29 @@ def _check_comparable(
         )
 
 
-def _tally(pairs: Iterable[tuple[bool, bool]]) -> MetricResult:
-    """Count wins and losses over (reference good, candidate good) pairs."""
+def _tally(items: Iterable[tuple[str, str | None, bool, bool]]) -> MetricResult:
+    """Count wins, losses, winning papers and flipped fields over (paper, field, ref, cand)."""
     wins = losses = 0
-    for ref_good, cand_good in pairs:
-        wins += cand_good and not ref_good
-        losses += ref_good and not cand_good
-    return MetricResult(wins=wins, losses=losses)
+    win_papers: set[str] = set()
+    win_fields: list[tuple[str, str]] = []
+    loss_fields: list[tuple[str, str]] = []
+    for paper_key, field_name, ref_good, cand_good in items:
+        if cand_good and not ref_good:
+            wins += 1
+            win_papers.add(paper_key)
+            if field_name is not None:
+                win_fields.append((paper_key, field_name))
+        elif ref_good and not cand_good:
+            losses += 1
+            if field_name is not None:
+                loss_fields.append((paper_key, field_name))
+    return MetricResult(
+        wins=wins,
+        losses=losses,
+        win_papers=tuple(sorted(win_papers)),
+        win_fields=tuple(win_fields),
+        loss_fields=tuple(loss_fields),
+    )
 
 
 def _metrics(
@@ -247,7 +328,8 @@ def _metrics(
         "screening_exclude": _screening_metric(base_dir, cand_dir, gold_dir, "exclude"),
         "search_precision": MetricResult(measured=False, note=NOT_MEASURED_TILL_BLOCK_B),
         "retrieval_recall": _retrieval_metric(base_dir, cand_dir, gold_dir),
-        "extraction_found": _extraction_metric(base_dir, cand_dir, gold_dir),
+        "prompt_recall": _prompt_recall_metric(base_dir, cand_dir, gold_dir),
+        "extraction_found": _extraction_metric(base_dir, cand_dir, gold_dir, judge_id),
     }
     results["faithfulness"] = _judged_metric(
         base_dir, cand_dir, gold_dir, judge_id, "faithfulness", gold_only=False
@@ -270,6 +352,8 @@ def _screening_metric(
     ]
     return _tally(
         (
+            key,
+            None,
             model_decision(base, key, "screening_1.json") == decision,
             model_decision(cand, key, "screening_1.json") == decision,
         )
@@ -282,19 +366,62 @@ def _retrieval_metric(base_dir: Path, cand_dir: Path, gold_dir: Path) -> MetricR
     base = adapter.validate_json((base_dir / "retrieval.json").read_text(encoding="utf-8"))
     cand = adapter.validate_json((cand_dir / "retrieval.json").read_text(encoding="utf-8"))
     return _tally(
-        (retrieval_hit(base[paper.paper_key], gold), retrieval_hit(cand[paper.paper_key], gold))
+        (
+            paper.paper_key,
+            gold.field,
+            retrieval_hit(base[paper.paper_key], gold),
+            retrieval_hit(cand[paper.paper_key], gold),
+        )
         for paper in load_extraction_gold(gold_dir)
         for gold in paper.fields
     )
 
 
-def _extraction_metric(base_dir: Path, cand_dir: Path, gold_dir: Path) -> MetricResult:
-    base, cand = _load_extraction(base_dir), _load_extraction(cand_dir)
+def _prompt_recall_metric(base_dir: Path, cand_dir: Path, gold_dir: Path) -> MetricResult:
+    base, cand = load_context(base_dir), load_context(cand_dir)
+    if base is None or cand is None:
+        return MetricResult(measured=False, note="no context.json")
     return _tally(
-        (field_found(base[paper.paper_key], gold), field_found(cand[paper.paper_key], gold))
+        (
+            paper.paper_key,
+            gold.field,
+            prompt_hit(base[paper.paper_key].blocks, gold.quote),
+            prompt_hit(cand[paper.paper_key].blocks, gold.quote),
+        )
         for paper in load_extraction_gold(gold_dir)
         for gold in paper.fields
     )
+
+
+def _extraction_metric(
+    base_dir: Path, cand_dir: Path, gold_dir: Path, judge_id: str | None
+) -> MetricResult:
+    base, cand = _load_extraction(base_dir), _load_extraction(cand_dir)
+    base_faith = _load_judgments(base_dir, judge_id, "faithfulness") if judge_id else None
+    items: list[tuple[str, str | None, bool, bool]] = []
+    for paper in load_extraction_gold(gold_dir):
+        for gold in paper.fields:
+            ref_found = field_found(base[paper.paper_key], gold)
+            cand_found = field_found(cand[paper.paper_key], gold)
+            # Amendment b: dropping a reference value judged unfaithful is not a loss.
+            if (
+                ref_found
+                and not cand_found
+                and _is_unfaithful(base_faith, paper.paper_key, gold.field)
+            ):
+                ref_found = False
+            items.append((paper.paper_key, gold.field, ref_found, cand_found))
+    return _tally(items)
+
+
+def _is_unfaithful(
+    judgments: dict[tuple[str, str], JudgedValue] | None, paper_key: str, field_name: str
+) -> bool:
+    """Whether the stored faithfulness judgment rates (paper, field) as unfaithful."""
+    if judgments is None or (paper_key, field_name) not in judgments:
+        return False
+    judged = judgments[(paper_key, field_name)]
+    return judged.verdict is not None and not _is_good(judged, "faithfulness")
 
 
 def _load_extraction(run_dir: Path) -> dict[str, ExtractionOutput]:
@@ -323,7 +450,7 @@ def _judged_metric(
         paper.paper_key: {gold.field for gold in paper.fields}
         for paper in load_extraction_gold(gold_dir)
     }
-    pairs: list[tuple[bool, bool]] = []
+    items: list[tuple[str, str | None, bool, bool]] = []
     skipped = 0
     for paper_key in sorted(gold_fields):
         both_found = _found_fields(base[paper_key]) & _found_fields(cand[paper_key])
@@ -333,9 +460,9 @@ def _judged_metric(
             if ref.verdict is None or new.verdict is None:
                 skipped += 1
                 continue
-            pairs.append((_is_good(ref, name), _is_good(new, name)))
+            items.append((paper_key, field_name, _is_good(ref, name), _is_good(new, name)))
     note = f"{skipped} values skipped ({SKIPPED_FORMAT_FAILURE})" if skipped else ""
-    return replace(_tally(pairs), note=note)
+    return replace(_tally(items), note=note)
 
 
 def _found_fields(output: ExtractionOutput) -> set[str]:
@@ -379,6 +506,8 @@ def _is_good(judged: JudgedValue, name: str) -> bool:
 
 def _gates(
     metrics: dict[str, MetricResult],
+    base_provenance: RunProvenance,
+    cand_provenance: RunProvenance,
     base_scores: dict,
     cand_scores: dict,
     reference: Reference,
@@ -391,7 +520,13 @@ def _gates(
         "failed-calls gate": GateResult(
             cand_failed <= base_failed, f"candidate {cand_failed}, reference {base_failed}"
         ),
-        "latency gate": _latency_gate(cand_scores["latency_budget_s"], reference.latency_budget_s),
+        "latency gate": _latency_gate(
+            base_provenance,
+            cand_provenance,
+            base_scores,
+            cand_scores,
+            reference.latency_budget_s,
+        ),
     }
 
 
@@ -399,21 +534,65 @@ def _failed_calls(scores: dict) -> int:
     return scores["failures"]["screening_1"] + scores["failures"]["extraction"]
 
 
-def _latency_gate(estimate_s: float, budget_s: float | None) -> GateResult:
+def _latency_gate(
+    base_provenance: RunProvenance,
+    cand_provenance: RunProvenance,
+    base_scores: dict,
+    cand_scores: dict,
+    budget_s: float | None,
+) -> GateResult:
+    # Amendment e: when screening is unchanged, reuse the reference's screening time.
+    screening_unchanged = base_provenance.models.get("screening") == cand_provenance.models.get(
+        "screening"
+    ) and base_provenance.prompt_versions.get("screening") == cand_provenance.prompt_versions.get(
+        "screening"
+    )
+    if screening_unchanged:
+        estimate_s = (
+            cand_scores["latency_budget_s"]
+            - BUDGET_SCREENING_PAPERS * cand_scores["timings"]["screening_per_paper_s"]
+            + BUDGET_SCREENING_PAPERS * base_scores["timings"]["screening_per_paper_s"]
+        )
+        suffix = " (ref screening time)"
+    else:
+        estimate_s = cand_scores["latency_budget_s"]
+        suffix = ""
     if budget_s is None:
-        return GateResult(True, f"no budget; candidate estimate {estimate_s:.0f} s")
+        return GateResult(True, f"no budget; candidate estimate {estimate_s:.0f} s{suffix}")
     return GateResult(
-        estimate_s <= budget_s, f"candidate {estimate_s:.0f} s, budget {budget_s:.0f} s"
+        estimate_s <= budget_s, f"candidate {estimate_s:.0f} s, budget {budget_s:.0f} s{suffix}"
     )
 
 
+def _keep_bar(target: str, keep_threshold: int, repeat_diff: int) -> int:
+    """The required net wins on `target` for a keep verdict (amendments c and h)."""
+    if target == "correctness":
+        return keep_threshold
+    if target == "faithfulness":
+        return NET_THRESHOLD + repeat_diff
+    return NET_THRESHOLD
+
+
 def _verdict(
-    metrics: dict[str, MetricResult], gates: dict[str, GateResult], target: str
+    metrics: dict[str, MetricResult],
+    gates: dict[str, GateResult],
+    target: str | None,
+    *,
+    fix: bool,
+    keep_threshold: int,
+    repeat_diff: int,
 ) -> Verdict:
-    guards = [name for name in GUARD_METRICS if name != target]
+    guards = list(GUARD_METRICS) if fix else [name for name in GUARD_METRICS if name != target]
     if not all(gate.passed for gate in gates.values()) or any(metrics[g].worse for g in guards):
         return "reject"
-    if metrics[target].net >= NET_THRESHOLD:
+    if fix:
+        return "accept fix"
+    assert target is not None
+    result = metrics[target]
+    if (
+        result.net >= _keep_bar(target, keep_threshold, repeat_diff)
+        and len(result.win_papers) >= MIN_WIN_PAPERS
+    ):
         return "keep"
     return "no change"
 
@@ -468,7 +647,7 @@ def _describe(role_identity: tuple[str, bool]) -> str:
     return f"{value} (assumed)" if assumed else value
 
 
-def _metric_row(name: str, result: MetricResult, target: str) -> str:
+def _metric_row(name: str, result: MetricResult, target: str | None) -> str:
     label = f"`{name}`" + (" (target)" if name == target else "")
     if name in REPORT_ONLY_METRICS:
         label += " (report only)"

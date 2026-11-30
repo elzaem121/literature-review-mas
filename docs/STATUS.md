@@ -1,35 +1,38 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-11-30 · state as of commit `8440325` (a commit cannot name its own hash)
+> Last updated: 2026-11-30 · state as of commit `9c1f754` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Design reviewed and revised; implementation next. Block A is closed.
+- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding done (CG1 passed); Step 3 (evidence fix CF) next. Block A is closed.
 - **Reference run:** cluster baseline `eval/results/20261127T160606-phase1-e7f7169.json`.
 
 ## Last finished step
 
-- Block C design review (`/egm:egm-review`, all five stages, consolidated): reports in `docs/reviews/2b_block_c_*`
-  (zoom-out, comprehension, critic, intermediate zoom-out, implementation readiness, consolidated). Main findings:
-  CX7 could never be kept on its target (S1 faithfulness drops the values enforcement removes), the 16k judge could
-  not judge full-paper contexts, and the block had grown past its purpose (about 13–15 cluster runs).
-- The owner answered yes to all ten review decisions; applied in `docs/designs/phase2b.md` Part 3, S1 notes,
-  `docs/plan_v2.md` (section 7.1; Blocks B, C, D), 11 `docs/decisions.md` rows, backlog #49 and #56–#58:
-  `extractions` table and store node → Block B; parallel extraction → Block D; CX7 offline; full paper as a builder
-  setting; order scaffolding, CF, oracle, full paper, placebo, candidates, CX7; correctness a guard in Block C with
-  owner review of flipped fields; `keep_threshold` only for LLM-judged targets plus a guard tripwire; 32k judge
-  selected if CX6 is queued; query cache and adapter rename cut. Owner-written parts: the CF evidence prompt and the
-  CX3 questions.
-- Stage 9 re-run on the rewritten plan: no Blockers; its Majors and nits applied without a further re-audit
-  (`docs/reviews/2b_block_c_implementation_readiness_rerun_report.md`). Part 3 grew to about 660 lines (from 596).
+- Block C Steps 2a and 2b (scaffolding, C1 and C2, row `CS` in `docs/experiments_2b.md`):
+  - `src`: `StoredChunk`, `list_chunks`, `rank_chunks` (`search_chunks` deleted); context builder in
+    `src/pipeline/retrieval/` (`context.py`, `queries.py`, `embedding.py`; `src/pipeline/ingestion/retrieval.py`
+    deleted); `ContextBlock` TypedDict and `build_messages` in `src/llm/prompts/extraction.py`; `context_blocks` in
+    ingestion and extraction nodes; captured `v1_extraction_prompt.txt` and `v1_context.json` fixtures; regenerated
+    `golden_run.json` (only the retrieval key changed).
+  - `eval`: `ContextBlock`, `PaperContext`, `Retrieval` records; `eval/harness/tokens.py`, `context.py`,
+    `context_tools.py` (`backfill`, `compare`); `run.py` writes `context.json` and supports `--retrieval-only`;
+    `scoring.py` adds the `context` section (`prompt_recall`, `prompt_tokens`); `judge.py` and `calibration.py` read
+    `context.json` (`rebuild_context` deleted); `compare.py` implements S1 amendments a–i; `keep_threshold: 2` in
+    `eval/reference.json`; `FIX` and `RETRIEVAL_ONLY` in `Makefile`.
+  - CG1 exit checks passed: backfilled `20261127T160606-phase1-e7f7169`, `20261128T215416-phase1-k2-8b88c65` and
+    `20261129T135205-phase1-k3-d0d2abd`; re-scored reference gives `prompt_recall` = 10/29 with no other number
+    changed; 0 new judge calls on the reference; retrieval-only run `20261130T214540-phase1-9c1f754` reproduces 6/6
+    papers' blocks and prompt tokens identically.
 
 ## Next step
 
-- Block C implementation Steps 2a and 2b (scaffolding, one commit): context builder in `src`, `context.json`,
-  `prompt_recall`, retrieval-only runs, the S1 amendments in `eval-compare`; exit on CG1's four checks.
-- The owner runs `make eval-sync` (new calibration folders, judgments, the data-folder labels).
+- Block C Step 3 (evidence fix `CF`): agent writes the per-field extraction schema first (`src/pipeline/extraction/schemas.py`),
+  then the owner writes `SYSTEM_PROMPT` and the `v2` field template in `src/llm/prompts/extraction.py`, followed by
+  `has_evidence`, node/adapter/scoring/UI updates, cluster run, judge and `eval-compare FIX=1`.
+- The owner runs `make eval-sync` (backfilled `context.json` files, retrieval-only run, calibration folders and judgments).
 
 ## Open decisions
 

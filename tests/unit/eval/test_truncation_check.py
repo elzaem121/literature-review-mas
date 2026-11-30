@@ -5,35 +5,35 @@ from types import SimpleNamespace
 
 import pytest
 
-from eval.harness import truncation_check
+from eval.harness import tokens, truncation_check
 from eval.harness.adapters import phase1
 from eval.harness.adapters.phase1 import reported_prompt_tokens
-from eval.harness.records import RetrievedChunk
+from eval.harness.records import ContextBlock
+from eval.harness.tokens import tokenizer_prompt_tokens
 from eval.harness.truncation_check import (
     check_truncation,
     is_truncated,
     largest_paper,
     retrieved_characters,
-    tokenizer_prompt_tokens,
 )
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "eval"
 MESSAGES = [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]
 
 
-def chunk(text: str) -> RetrievedChunk:
-    return RetrievedChunk(paper_key="W", field="method", rank=1, page=1, ordinal=0, text=text)
+def block(text: str) -> ContextBlock:
+    return ContextBlock(block_id="B1", section="method", rank=1, page=1, ordinal=0, text=text)
 
 
 def test_the_largest_paper_is_the_one_with_the_most_retrieved_characters():
-    retrieval = {
-        "small": [chunk("ab")],
-        "large": [chunk("abc"), chunk("de")],
-        "mid": [chunk("abcd")],
+    blocks = {
+        "small": [block("ab")],
+        "large": [block("abc"), block("de")],
+        "mid": [block("abcd")],
     }
 
-    assert retrieved_characters(retrieval["large"]) == 5
-    assert largest_paper(retrieval) == "large"
+    assert retrieved_characters(blocks["large"]) == 5
+    assert largest_paper(blocks) == "large"
 
 
 def test_there_must_be_a_paper_to_check():
@@ -57,14 +57,15 @@ def test_truncation_means_ollama_reports_over_five_percent_fewer_tokens(
     assert is_truncated(reported, expected) is truncated
 
 
-def test_the_tokenizer_count_is_the_length_of_the_templated_input_ids(
+def test_the_tokenizer_count_is_the_length_of_the_templated_input_ids_and_cached(
     monkeypatch: pytest.MonkeyPatch,
 ):
-    seen: dict = {}
+    seen: dict = {"loads": 0}
 
     class FakeTokenizer:
         @classmethod
         def from_pretrained(cls, tokenizer_id: str) -> "FakeTokenizer":
+            seen["loads"] += 1
             seen["id"] = tokenizer_id
             return cls()
 
@@ -72,10 +73,16 @@ def test_the_tokenizer_count_is_the_length_of_the_templated_input_ids(
             seen.update(messages=messages, tokenize=tokenize, generation=add_generation_prompt)
             return {"input_ids": list(range(7)), "attention_mask": [1] * 7}
 
+    tokens._load_tokenizer.cache_clear()
     monkeypatch.setitem(sys.modules, "transformers", SimpleNamespace(AutoTokenizer=FakeTokenizer))
+    try:
+        assert tokenizer_prompt_tokens(MESSAGES, "Qwen/Qwen2.5-Coder-7B-Instruct") == 7
+        assert tokenizer_prompt_tokens(MESSAGES, "Qwen/Qwen2.5-Coder-7B-Instruct") == 7
+    finally:
+        tokens._load_tokenizer.cache_clear()
 
-    assert tokenizer_prompt_tokens(MESSAGES, "Qwen/Qwen2.5-Coder-7B-Instruct") == 7
     assert seen == {
+        "loads": 1,
         "id": "Qwen/Qwen2.5-Coder-7B-Instruct",
         "messages": MESSAGES,
         "tokenize": True,

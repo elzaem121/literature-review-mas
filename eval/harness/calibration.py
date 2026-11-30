@@ -21,6 +21,7 @@ from typing import Literal
 from pydantic import BaseModel, TypeAdapter
 
 from eval.gold_build.files import labeling_dir, read_csv, read_json, write_csv, write_json
+from eval.harness.context import require_context
 from eval.harness.data_dir import data_dir, outputs_dir
 from eval.harness.gold import DEFAULT_GOLD_DIR, load_extraction_gold
 from eval.harness.judge_prompts import (
@@ -30,14 +31,14 @@ from eval.harness.judge_prompts import (
     prompt_sha,
 )
 from eval.harness.records import (
-    SCORED_FIELDS,
     CalibrationItem,
     CalibrationResult,
+    ContextBlock,
     ExtractionOutput,
     Judgment,
-    RetrievedChunk,
+    PaperContext,
 )
-from eval.harness.text import joined_runs, normalize_ws, quote_on_page, rebuild_context
+from eval.harness.text import joined_runs, normalize_ws, quote_on_page
 
 MIN_UNFAITHFUL = 8
 MIN_HARD = 5
@@ -143,10 +144,10 @@ class OwnerCounts:
 
 @dataclass(frozen=True)
 class RunData:
-    """The saved retrieval and extraction of one run, restricted to papers that were extracted."""
+    """The saved context and extraction of one run, restricted to papers that were extracted."""
 
     run_id: str
-    retrieval: dict[str, list[RetrievedChunk]]
+    contexts: dict[str, PaperContext]
     extraction: dict[str, ExtractionOutput]
 
     def found(self) -> Iterator[tuple[str, str, str]]:
@@ -156,9 +157,13 @@ class RunData:
                 if record.status == "found":
                     yield paper_key, record.field, record.value
 
+    def blocks(self, paper_key: str) -> list[ContextBlock]:
+        """The context blocks the extraction model saw for the paper, ordered by block id."""
+        return sorted(self.contexts[paper_key].blocks, key=_block_order)
+
     def context(self, paper_key: str) -> list[str]:
-        """The chunk texts the extraction model saw for the paper."""
-        return rebuild_context(self.retrieval[paper_key])
+        """The chunk texts the extraction model saw for the paper, ordered by block id."""
+        return [block.text for block in self.blocks(paper_key)]
 
 
 def paths_for(data_root: Path, name: str) -> CalibrationPaths:
@@ -192,40 +197,41 @@ def _holds_quote(quote: str, text: str) -> bool:
     return any(end in normalize_ws(text) for end in ends)
 
 
-def _quote_present(quote: str, chunks: list[RetrievedChunk]) -> bool:
-    return any(quote_on_page(quote, text) for text in joined_runs(chunks))
+def _block_order(block: ContextBlock) -> tuple[int, str]:
+    """Numeric order of a block id (`B1`, `B2`, ..., `B10`), with a lexicographic fallback."""
+    if block.block_id.startswith("B") and block.block_id[1:].isdigit():
+        return int(block.block_id[1:]), block.block_id
+    return 0, block.block_id
 
 
-def remove_quote_holders(chunks: list[RetrievedChunk], quote: str) -> list[str] | None:
-    """The paper's chunk texts without the chunks that hold the quote, removed in rank order.
+def _quote_present(quote: str, blocks: list[ContextBlock]) -> bool:
+    return any(quote_on_page(quote, text) for text in joined_runs(blocks))
 
-    None when the quote is not in the chunks to begin with, or no removal of holders takes it out.
+
+def remove_quote_holders(blocks: list[ContextBlock], quote: str) -> list[str] | None:
+    """The paper's block texts without the blocks that hold the quote, ordered by block id.
+
+    None when the quote is not in the blocks to begin with, or no removal of holders takes it out.
     """
-    if not _quote_present(quote, chunks):
+    if not _quote_present(quote, blocks):
         return None
-    field_order = {name: position for position, name in enumerate(SCORED_FIELDS)}
-    holders = [
-        chunk
-        for chunk in sorted(chunks, key=lambda c: (c.rank, field_order[c.field]))
-        if _holds_quote(quote, chunk.text)
-    ]
-    kept = list(chunks)
+    ordered = sorted(blocks, key=_block_order)
+    holders = [block for block in ordered if _holds_quote(quote, block.text)]
+    kept = list(ordered)
     for holder in holders:
-        kept = [c for c in kept if (c.page, c.ordinal) != (holder.page, holder.ordinal)]
+        kept = [b for b in kept if (b.page, b.ordinal) != (holder.page, holder.ordinal)]
         if not _quote_present(quote, kept):
-            return rebuild_context(kept)
+            return [block.text for block in kept]
     return None
 
 
 def _load_run(data_root: Path, run_id: str) -> RunData:
     run_dir = outputs_dir(data_root, run_id)
-    retrieval = TypeAdapter(dict[str, list[RetrievedChunk]]).validate_json(
-        (run_dir / "retrieval.json").read_text(encoding="utf-8")
-    )
+    contexts = require_context(run_dir)
     extraction = TypeAdapter(dict[str, ExtractionOutput]).validate_json(
         (run_dir / "extraction.json").read_text(encoding="utf-8")
     )
-    return RunData(run_id, retrieval, extraction)
+    return RunData(run_id, contexts, extraction)
 
 
 def _gold_quotes(gold_dir: Path) -> dict[tuple[str, str], str]:
@@ -263,7 +269,7 @@ def _leave_one_out(
     candidates: list[Candidate] = []
     for run, paper, field, value in pool:
         quote = quotes.get((paper, field))
-        chunks = remove_quote_holders(run.retrieval[paper], quote) if quote else None
+        chunks = remove_quote_holders(run.blocks(paper), quote) if quote else None
         if chunks is not None:
             candidates.append(_candidate("leave_one_out", run.run_id, paper, field, value, chunks))
     return candidates

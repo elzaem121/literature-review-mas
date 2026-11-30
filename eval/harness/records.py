@@ -8,13 +8,17 @@ from eval.harness.judge_prompts import CorrectnessVerdict, FaithfulnessVerdict
 
 ScoredField = Literal["method", "dataset", "task", "main_findings", "limitations"]
 SCORED_FIELDS: tuple[str, ...] = get_args(ScoredField)
+ContextSection = Literal[
+    "method", "dataset", "task", "main_findings", "limitations", "front", "full"
+]
+ContextMode = Literal["fields", "full"]
 
 CheckAnswer = Literal["yes", "no", "not_stated"]
 LabelSource = Literal["model", "model_verified", "human"]
 GoldDecision = Literal["include", "exclude", "uncertain"]
 ModelDecision = Literal["include", "exclude", "uncertain", "failed"]
 FieldStatus = Literal["found", "not_found"]
-RunStatus = Literal["complete", "incomplete"]
+RunStatus = Literal["complete", "incomplete", "retrieval_only"]
 
 
 class SearchRecord(BaseModel):
@@ -45,6 +49,36 @@ class RetrievedChunk(BaseModel):
     page: int = Field(ge=1)
     ordinal: int = Field(ge=0)
     text: str
+
+
+class ContextBlock(BaseModel):
+    """One chunk as it appears in the extraction prompt."""
+
+    block_id: str
+    section: ContextSection
+    rank: int | None = None
+    page: int = Field(ge=1)
+    ordinal: int = Field(ge=0)
+    text: str
+
+
+class PaperContext(BaseModel):
+    """The extraction context saved per paper in `context.json`."""
+
+    mode: ContextMode
+    prompt_version: str
+    blocks: list[ContextBlock]
+    prompt_chars: int = Field(ge=0)
+    prompt_tokens: int = Field(ge=0)
+
+
+class Retrieval(BaseModel):
+    """What an adapter's `retrieve` call returns: prompt blocks, per-field ranking and mode."""
+
+    blocks: list[ContextBlock]
+    ranking: list[RetrievedChunk]
+    mode: ContextMode = "fields"
+    prompt_version: str = "v1"
 
 
 class FieldRecord(BaseModel):
@@ -84,7 +118,7 @@ class RunProvenance(BaseModel):
     models: dict[str, str]
     ollama_digests: dict[str, str]
     prompt_versions: dict[str, str]
-    context_length: int | Literal["ollama_default"]
+    context_length: int | Literal["ollama_default"] | None = None
     embedding_model: str
     chunker_version: str
     retrieval_top_k: int
@@ -94,6 +128,7 @@ class RunProvenance(BaseModel):
     context_lengths: dict[str, int | str] | None = None
     model_identities: dict[str, str] | None = None
     ollama_version: str | None = None
+    context_settings: dict[str, Any] | None = None
 
 
 JudgmentFlag = Literal["quote_not_in_context", "format_failure"]

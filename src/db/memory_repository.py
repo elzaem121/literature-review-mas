@@ -18,6 +18,7 @@ from src.db.records import (
     RUN_INITIAL_STEP,
     UNFINISHED_STATUSES,
     NewChunk,
+    StoredChunk,
     normalize_doi,
 )
 
@@ -168,8 +169,15 @@ class InMemoryRepository:
         ]
         self.set_paper_status(paper_id, "chunked")
 
-    def search_chunks(self, paper_id: int, query_embedding: list[float], limit: int) -> list[str]:
-        """Return the texts of a paper's `limit` chunks closest to the query by cosine distance."""
+    def list_chunks(self, paper_id: int) -> list[StoredChunk]:
+        """Return every chunk of a paper in reading order."""
+        ordered = sorted(self._chunks.get(paper_id, []), key=lambda c: c.ordinal)
+        return [StoredChunk(c.page, c.ordinal, c.text) for c in ordered]
+
+    def rank_chunks(
+        self, paper_id: int, query_embedding: list[float], limit: int
+    ) -> list[StoredChunk]:
+        """Return a paper's `limit` chunks closest to the query by cosine distance."""
         query = np.asarray(query_embedding, dtype=float)
 
         def distance(chunk: Chunk) -> float:
@@ -177,4 +185,4 @@ class InMemoryRepository:
             return 1.0 - float(vector @ query / (np.linalg.norm(vector) * np.linalg.norm(query)))
 
         ranked = sorted(self._chunks.get(paper_id, []), key=lambda c: (distance(c), c.ordinal))
-        return [chunk.text for chunk in ranked[:limit]]
+        return [StoredChunk(c.page, c.ordinal, c.text) for c in ranked[:limit]]

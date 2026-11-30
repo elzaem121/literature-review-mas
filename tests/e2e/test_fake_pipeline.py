@@ -42,10 +42,10 @@ def test_full_fake_run_completes_with_the_v1_state_shape(final_state):
     assert len(final_state["extracted_papers"]) == 2
     for paper in buckets["included_papers"]:
         assert paper["paper"]["pdf_status"] == "Downloaded"
-        assert set(paper["retrieved_chunks_by_field"]) == {
-            "method_chunks",
-            "dataset_chunks",
-            "task_chunks",
-            "findings_chunks",
-            "limitations_chunks",
+        assert {block["section"] for block in paper["context_blocks"]} == {
+            "method",
+            "dataset",
+            "task",
+            "main_findings",
+            "limitations",
         }

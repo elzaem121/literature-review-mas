@@ -9,22 +9,21 @@ import pytest
 
 from eval.harness.adapters import ADAPTERS, get_adapter, phase1
 from eval.harness.adapters.phase1 import (
-    RETRIEVAL_FIELDS,
     Phase1Adapter,
     Phase1K2Adapter,
     Phase1K3Adapter,
-    extraction_messages,
     v1_status,
 )
 from eval.harness.gold import load_page_text
 from eval.harness.ollama_check import is_infrastructure_error
-from eval.harness.records import SCORED_FIELDS, RetrievedChunk
+from eval.harness.records import SCORED_FIELDS, ContextBlock
 from eval.harness.topics import Topic, load_topic
 from src.llm.fake import get_fake_answers, set_fake_answers
 from src.llm.ollama import PromptTruncatedError
 from src.pipeline.extraction.schemas import ExtractedPaperInfo
 from src.pipeline.ingestion.chunking import chunk_pages
-from src.pipeline.ingestion.retrieval import FIELD_QUERIES, RETRIEVAL_TOP_K
+from src.pipeline.retrieval.context import RETRIEVAL_TOP_K
+from src.pipeline.retrieval.queries import FIELD_ORDER, FIELD_QUERIES
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
 EVAL_FIXTURES = FIXTURES / "eval"
@@ -95,8 +94,8 @@ def test_any_other_v1_value_is_found(value: str):
 
 
 def test_the_retrieval_field_keys_are_exactly_the_pipelines_and_cover_the_scored_fields():
-    assert set(RETRIEVAL_FIELDS) == set(FIELD_QUERIES)
-    assert sorted(RETRIEVAL_FIELDS.values()) == sorted(SCORED_FIELDS)
+    assert tuple(FIELD_QUERIES) == FIELD_ORDER
+    assert sorted(FIELD_QUERIES) == sorted(SCORED_FIELDS)
 
 
 def test_the_registry_returns_a_fresh_adapter_and_rejects_other_names():
@@ -114,15 +113,23 @@ def test_phase1_k2_keeps_only_the_top_two_chunks_of_each_field(pages: list[str])
     full = Phase1Adapter().retrieve("WA1", pages)
     kept = Phase1K2Adapter().retrieve("WA1", pages)
 
-    assert kept == [chunk for chunk in full if chunk.rank <= 2]
-    assert {chunk.rank for chunk in full} - {1, 2}
-    assert {chunk.rank for chunk in kept} == {1, 2}
+    assert kept.ranking == [chunk for chunk in full.ranking if chunk.rank <= 2]
+    assert {chunk.rank for chunk in full.ranking} - {1, 2}
+    assert {chunk.rank for chunk in kept.ranking} == {1, 2}
+    assert [b.text for b in kept.blocks] == [
+        b.text for b in full.blocks if b.rank is None or b.rank <= 2
+    ]
+    assert [b.block_id for b in kept.blocks] == [f"B{i}" for i in range(1, len(kept.blocks) + 1)]
 
 
 def test_phase1_k3_keeps_only_the_top_three_chunks_of_each_field(pages: list[str]):
     full = Phase1Adapter().retrieve("WA1", pages)
+    kept = Phase1K3Adapter().retrieve("WA1", pages)
 
-    assert Phase1K3Adapter().retrieve("WA1", pages) == [c for c in full if c.rank <= 3]
+    assert kept.ranking == [c for c in full.ranking if c.rank <= 3]
+    assert [b.text for b in kept.blocks] == [
+        b.text for b in full.blocks if b.rank is None or b.rank <= 3
+    ]
     assert Phase1K3Adapter().provenance()["retrieval_top_k"] == 3
     assert Phase1K3Adapter.name == "phase1-k3"
 
@@ -151,6 +158,7 @@ def test_the_provenance_names_the_models_prompts_and_retrieval_settings(
         "chunker_version": "v1",
         "retrieval_top_k": 5,
         "concurrency": 3,
+        "context_settings": {},
     }
 
 
@@ -216,10 +224,13 @@ def test_screen_passes_the_rendered_criteria_to_the_node(
 
 
 def test_retrieve_gives_every_chunk_its_page_ordinal_and_rank(pages: list[str]):
-    chunks = Phase1Adapter().retrieve("WA1", pages)
+    retrieved = Phase1Adapter().retrieve("WA1", pages)
+    chunks = retrieved.ranking
 
     by_ordinal = {chunk.ordinal: chunk for chunk in chunk_pages(pages)}
     assert {chunk.field for chunk in chunks} == set(SCORED_FIELDS)
+    assert retrieved.mode == "fields"
+    assert retrieved.prompt_version == "v1"
     for chunk in chunks:
         source = by_ordinal[chunk.ordinal]
         assert (chunk.paper_key, chunk.page, chunk.text) == ("WA1", source.page, source.text)
@@ -227,12 +238,17 @@ def test_retrieve_gives_every_chunk_its_page_ordinal_and_rank(pages: list[str]):
         ranks = [chunk.rank for chunk in chunks if chunk.field == field]
         assert ranks == list(range(1, len(ranks) + 1))
         assert len(ranks) <= RETRIEVAL_TOP_K
+    assert len(retrieved.blocks) == len(chunks)
+    assert [b.block_id for b in retrieved.blocks] == [
+        f"B{i}" for i in range(1, len(retrieved.blocks) + 1)
+    ]
 
 
 def test_a_retrieved_text_that_appears_on_two_pages_maps_to_the_first(pages: list[str]):
-    chunks = Phase1Adapter().retrieve("WX", ["same text", "same text"])
+    retrieved = Phase1Adapter().retrieve("WX", ["same text", "same text"])
 
-    assert {(chunk.page, chunk.ordinal) for chunk in chunks} == {(1, 0)}
+    assert {(chunk.page, chunk.ordinal) for chunk in retrieved.ranking} == {(1, 0)}
+    assert {(block.page, block.ordinal) for block in retrieved.blocks} == {(1, 0)}
 
 
 def test_retrieve_rejects_a_paper_without_text():
@@ -243,7 +259,7 @@ def test_retrieve_rejects_a_paper_without_text():
 def test_extract_maps_the_scored_fields_and_keeps_the_raw_answer(topic: Topic, pages: list[str]):
     adapter = Phase1Adapter()
 
-    output = run(adapter.extract(PAPER, adapter.retrieve("WA1", pages), topic))
+    output = run(adapter.extract(PAPER, adapter.retrieve("WA1", pages).blocks, topic))
 
     assert output.error is None
     assert [(f.field, f.status) for f in output.fields] == [
@@ -270,7 +286,7 @@ def test_a_tripped_prompt_guard_becomes_an_extraction_error_not_an_infrastructur
     monkeypatch.setattr(phase1, "extract_from_retrieved_chunks", truncated)
     adapter = Phase1Adapter()
 
-    output = run(adapter.extract(PAPER, adapter.retrieve("WA1", pages), topic))
+    output = run(adapter.extract(PAPER, adapter.retrieve("WA1", pages).blocks, topic))
 
     assert output.fields == []
     assert output.error.startswith("PromptTruncatedError: extraction call to 'm' used 20000")
@@ -290,21 +306,21 @@ def test_extract_sends_the_pipelines_messages_for_the_retrieved_chunks(
 
     set_fake_answers({**answers, ExtractedPaperInfo: capture})
     adapter = Phase1Adapter()
-    chunks = adapter.retrieve("WA1", pages)
+    blocks = adapter.retrieve("WA1", pages).blocks
 
-    run(adapter.extract(PAPER, chunks, topic))
+    run(adapter.extract(PAPER, blocks, topic))
 
-    assert sent == [extraction_messages(PAPER, chunks, topic.research_question)]
+    assert sent == [adapter.messages(PAPER, blocks, topic)]
 
 
-def test_extraction_messages_put_each_fields_chunks_in_rank_order(topic: Topic):
-    chunks = [
-        RetrievedChunk(paper_key="WA1", field="method", rank=2, page=1, ordinal=1, text="SECOND"),
-        RetrievedChunk(paper_key="WA1", field="method", rank=1, page=1, ordinal=0, text="FIRST"),
-        RetrievedChunk(paper_key="WA1", field="task", rank=1, page=2, ordinal=2, text="TASKTEXT"),
+def test_messages_render_each_fields_blocks_in_block_order(topic: Topic):
+    blocks = [
+        ContextBlock(block_id="B1", section="method", rank=1, page=1, ordinal=0, text="FIRST"),
+        ContextBlock(block_id="B2", section="method", rank=2, page=1, ordinal=1, text="SECOND"),
+        ContextBlock(block_id="B3", section="task", rank=1, page=2, ordinal=2, text="TASKTEXT"),
     ]
 
-    user_prompt = extraction_messages(PAPER, chunks, topic.research_question)[1]["content"]
+    user_prompt = Phase1Adapter().messages(PAPER, blocks, topic)[1]["content"]
 
     assert user_prompt.index("FIRST") < user_prompt.index("SECOND")
     assert "TASKTEXT" in user_prompt
@@ -318,7 +334,7 @@ def test_a_failed_extraction_call_is_kept_as_an_error_not_raised(topic: Topic, p
     set_fake_answers({**get_fake_answers(), ExtractedPaperInfo: refuse})
     adapter = Phase1Adapter()
 
-    output = run(adapter.extract(PAPER, adapter.retrieve("WA1", pages), topic))
+    output = run(adapter.extract(PAPER, adapter.retrieve("WA1", pages).blocks, topic))
 
     assert output.fields == []
     assert output.raw is None
@@ -334,4 +350,4 @@ def test_an_error_that_is_not_an_llm_failure_is_not_swallowed(topic: Topic, page
     adapter = Phase1Adapter()
 
     with pytest.raises(KeyError):
-        run(adapter.extract(PAPER, adapter.retrieve("WA1", pages), topic))
+        run(adapter.extract(PAPER, adapter.retrieve("WA1", pages).blocks, topic))
