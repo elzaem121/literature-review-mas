@@ -2,7 +2,7 @@
 
 *   **Owner and author:** Mohamed Elsayed ("the owner" below)
 *   **Status:** Block A implemented and closed 2026-11-29 (G5 met with caveats, see [the report](../../eval/reports/2b_block_a.md));
-    Block C (Part 3) drafted 2026-11-30, awaiting review
+    Block C (Part 3) reviewed 2026-11-30 and revised with the owner's review decisions
 *   **Date:** 2026-11-28
 *   **Predecessor:** [Block A concepts brief](../reviews/2b_block_a_concepts_brief.md); owner decisions in
     [decisions.md](../decisions.md) (2026-11-28 rows)
@@ -36,7 +36,8 @@ Each block runs experiments on the university cluster's Ollama and keeps a chang
 5.  **The baseline's faithfulness and correctness numbers**, so Block C has something to beat.
 
 The Technical Plan has two parts: [Part 1, Shared rules](#part-1--shared-rules-all-blocks) (S1 to S3), which Blocks B
-to D link to rather than copy, and [Part 2, Block A](#part-2--block-a) (A1 to A5).
+to D link to rather than copy, and [Part 2, Block A](#part-2--block-a) (A1 to A5). Block C's design is
+[Part 3](#part-3--block-c-paper-reading), at the end of this file.
 
 ## The Problem
 
@@ -211,7 +212,8 @@ comparison against the frozen baseline, for information, so losses that add up o
 visible. The phase end (Block D) is reported against the frozen baseline.
 
 Before an experiment runs, its `experiments_2b.md` row names its **target metric**. The **guards** are every row of
-the table below whose kind is "Target or guard", except the target. `correctness` and the gates are not guards.
+the table below whose kind is "Target or guard", except the target. The gates are not guards; `correctness` is a guard
+only in Block C (amendment g).
 
 | Metric | Unit and population | Win | Loss | Kind |
 | --- | --- | --- | --- | --- |
@@ -222,7 +224,7 @@ the table below whose kind is "Target or guard", except the target. `correctness
 | `prompt_recall` (from Block C) | Gold `found` field (29) | Gold quote anywhere in cand's prompt (`context.json`), not in ref's | The reverse | Target or guard |
 | `extraction_found` | Gold `found` field (29) | Cand `found`, ref `not_found` | The reverse | Target or guard |
 | `faithfulness` | (Paper, field) that **both** runs report `found` | Cand faithful, ref unfaithful | The reverse | Target or guard |
-| `correctness` | (Paper, field) gold `found` and reported `found` by both | Cand correct, ref not | The reverse | Report only (uncalibrated) |
+| `correctness` | (Paper, field) gold `found` and reported `found` by both | Cand correct, ref not | The reverse | Guard in Block C, target only for CX6 (amendments g, i); report only before (uncalibrated) |
 | Include gate | Gold includes | — | Any gold include that ref includes and cand does not | Gate: 0 allowed |
 | Failed-calls gate | `screening_1` `failed` records plus extraction errors | — | Cand count > ref count | Gate |
 | Latency gate | The candidate run's latency estimate (the harness formula, stored as `latency_budget_s` in its results file) | — | Above the budget in S2 | Gate |
@@ -262,10 +264,12 @@ Notes on the table:
     reference value judged unfaithful that the candidate drops to `not_found` is not an `extraction_found` loss; (c)
     with target `faithfulness`, a keep needs net ≥ 2 + the judge's repeat difference; (d) a keep needs target wins
     from at least 2 papers; (e) the latency gate uses the reference's screening time when screening is unchanged; (f)
-    a new verdict `accept fix` (no gate fails, no guard worse, no target needed); (g) correctness as a guard for one
-    comparison (evidence enforcement); (h) `keep_threshold` in `eval/reference.json` replaces the fixed 2 for the
-    target, guards stay at 2; (i) correctness as the target for one comparison (full paper when it fits). Recall
-    depth stays 5 whatever top-k a setting uses.
+    a new verdict `accept fix` (no gate fails, no guard worse, no target needed); (g) correctness is a guard in every
+    Block C comparison where it is not the target, and the owner reviews the flipped fields when it decides a verdict;
+    (h) `keep_threshold` in `eval/reference.json` (default 2) is the keep bar for a target an LLM judges (correctness,
+    CX6), `prompt_recall` keeps 2, guards stay at 2; (i) correctness as the target for one comparison (full paper when
+    it fits). Recall depth stays 5 whatever top-k a setting uses. Amendments g and h were revised after the design
+    review (2026-11-30).
 
 The rule replaces `docs/designs/eval.md`, "Model-selection rule for Phase 2b (G10)", which is marked superseded. The
 macOS memory gate is dropped, because all Phase 2b runs are on the cluster.
@@ -1074,59 +1078,53 @@ sentence, section 12's Groq row, and the Block A design box.
 
 ## Part 3 — Block C (Paper reading)
 
-*   **Status:** Draft, awaiting the design review (`/egm:egm-review`, all stages)
+*   **Status:** Reviewed 2026-11-30 ([consolidated review report](../reviews/2b_block_c_consolidated_review_report.md));
+    the owner's ten review decisions and the agent's fixes are applied; Stage 9 re-run
+    ([report](../reviews/2b_block_c_implementation_readiness_rerun_report.md))
 *   **Date:** 2026-11-30
 *   **Predecessor:** [Block C concepts brief](../reviews/2b_block_c_concepts_brief.md); owner decisions of 2026-11-29
     and 2026-11-30 in [decisions.md](../decisions.md)
 *   **Draft:** [design draft](../reviews/2b_block_c_design_draft.md)
 
-Block C changes the shared rules only through the dated S1 amendments a to i ([C2](#c2-prompt_recall-and-the-s1-amendments-scaffolding));
-S2 and S3 apply as written, except that the judge reads `context.json` (C1).
+A "decision N" below is item N of the brief's
+[Key Decisions list](../reviews/2b_block_c_concepts_brief.md#key-decisions--staging-for-next-steps); each item also
+has a dated row in `decisions.md`. Block C changes the shared rules only through the S1 amendments a to i
+([C2](#c2-prompt_recall-and-the-s1-amendments-scaffolding)).
 
 ### Overview
 
 Block C works on paper reading: how a paper's text is cut into chunks, which chunks reach the extraction prompt, and
-what the extraction model returns for each field ([plan, Block C](../plan_v2.md#block-c--paper-reading)).
+what the extraction model returns for each field ([plan, Block C](../plan_v2.md#block-c--paper-reading)). The Phase 2a
+and Block A measurements show that the answer is usually not in the prompt: the gold quote is in the extraction prompt
+for 10 of 29 gold fields. When it is there, 5 of 9 judged values are correct; when it is not, 2 of 16 are.
 
-The Phase 2a and Block A measurements show that the answer is usually not in front of the model. On the reference run
-the gold quote is somewhere in the extraction prompt for 10 of 29 gold fields. When it is there, 5 of 9 judged values
-are correct; when it is not, 2 of 16 are. The block therefore:
-
-1.  **Builds the measurement first** (scaffolding): a record of exactly what the extraction model was shown, a metric
-    computed from it, and the evidence (chunk, page, quote) for each reported value. The scaffolding must reproduce
-    10/29 on the reference run before any experiment counts.
-2.  **Runs two diagnostics** that never move the reference: an oracle run, where the gold chunk is put into each
-    field's context, and a full-paper run, where every paper that fits in 32k tokens is sent whole. Together they show
-    how much is lost to retrieval and how much to extraction, and so which experiments are worth running.
-3.  **Fixes the output format:** the model reports a status, a block and a quote per field (a guarded fix), so every
-    later experiment is measured in the final format.
-4.  **Measures the noise of a prompt change** with one placebo run.
-5.  **Runs 4 to 5 single-change experiments**, chosen from the diagnostics, each kept or rejected under the decision
-    rule ([S1](#s1-decision-rule)).
-6.  **Checks the result** on a few unseen papers and with one Claude Sonnet confirmation.
+The block first builds the measurement (a record of what the model was shown, and a metric read from it), then fixes
+the output format so every value cites its evidence, then runs three diagnostics that never move the reference
+(oracle, full paper, placebo), and only then runs the 4 to 5 single-change experiments the diagnostics choose. It ends
+with a check on unseen papers and one Claude Sonnet confirmation.
 
 ### The Problem
 
-**The passage that holds the answer does not reach the model.** Retrieval asks one keyword-list query per field and
-keeps the 5 closest chunks of 1,200 characters. For 21 of the 23 fields it misses, the chunk with the gold quote ranks
-below 10th; on the 59-page paper it ranks 35th to 152nd of 168. 11 of the 23 misses are quotes on pages 1 and 2, the
-abstract and introduction. 182 of the 406 chunks are longer than the embedder's 256-token input, so their ends are
-never embedded, although only 1 gold quote starts in such an end.
+**The passage that holds the answer does not reach the model.** Retrieval embeds each 1,200-character chunk with
+MiniLM, asks one keyword-list query per field, and keeps the 5 closest chunks. For 21 of the 23 fields whose gold quote
+is not in the field's own top 5, the gold chunk ranks below 10th; on the 59-page paper it ranks 35th to 152nd of 168.
+11 of the 23 misses are quotes on pages 1 and 2, the abstract and introduction. 182 of the 406 chunks are longer than
+MiniLM's 256-token input, so their ends are never embedded, but only 1 gold quote starts in such an end.
 
 **Even with the passage present, extraction is often wrong.** 4 of the 9 judged values whose gold passage was in the
-prompt do not match the gold. The prompt also works against wider context: it tells the model to use "only the
-limitations-related chunks" for limitations (`src/llm/prompts/extraction.py:129`).
+prompt do not match the gold. The prompt also limits context: its limitations-only rule tells the model to use "only
+the limitations-related chunks" for limitations (`src/llm/prompts/extraction.py`).
 
 **The output cannot be checked.** The model returns one string per field, with no status and no pointer to the text it
 used. Retrieval returns chunk texts only (`search_chunks`), so the page of a value can only be guessed by text lookup.
 The plan requires that every `found` value has an evidence chunk.
 
-**The current metrics cannot measure the changes this block needs.** Retrieval recall@5 counts a quote only in the
-field's own top 5, but the model sees all fields' chunks: the per-field count is 6/29, the prompt holds 10/29. Pinning
-pages or sending the whole paper raises "in the prompt" by construction, so it has to be read with correctness and
-latency. Nothing records the context that was sent; the judge rebuilds it from `retrieval.json`, which cannot describe
-pinned pages or a whole paper. A context change re-rolls every value at temperature 0, and the noise of such a change
-has never been measured.
+**The current metrics cannot measure the changes this block needs.** Recall@5 counts a quote only if it is in the
+field's own top 5. The model, however, sees the chunks of all five fields. So the per-field count is 6/29, but the
+prompt holds 10/29. Pinning pages or sending the whole paper raises "in the prompt" because more text is sent, so it
+has to be read with correctness and latency. Nothing records the context that was sent; the judge rebuilds it from
+`retrieval.json`, which cannot describe pinned pages or a whole paper. A context change changes every value, even at
+temperature 0, and the noise of such a change has never been measured.
 
 **The margins are small.** The latency budget (174.48 s) leaves about 2.9 s per paper for any added retrieval or
 extraction work. There are 29 gold fields on 6 papers, and the 59-page paper holds 5 of them, so a net gain of 2 can
@@ -1137,533 +1135,606 @@ come from one paper.
 Each goal is checked at the end of Block C. Metric names refer to the S1 table as amended by this block.
 
 *   **CG1. The measurement reproduces the reference.** Every eval run writes, per paper, the context the extraction
-    model was sent. The new metric `prompt_recall` ("gold quote anywhere in the prompt") reads it and gives 10/29 on
-    the reference run `20261127T160606-phase1-e7f7169`. Re-scoring the reference changes no other number, and the
-    judge, reading the new record, makes no new calls for it (same cache keys).
-*   **CG2. The diagnostics are measured and read by a rule written before they run.** The oracle and full-paper runs
-    are scored and judged; their reading rules are in `decisions.md` before each run; their results choose the
-    experiment queue.
+    model was sent (`context.json`). On the reference run `20261127T160606-phase1-e7f7169`, `prompt_recall` is 10/29,
+    re-scoring changes no other number, `make eval-judge` makes no new call, and a retrieval-only run of the default
+    settings gives the reference's blocks on all 6 papers.
+*   **CG2. The diagnostics are measured and read by a rule written before they run.** The oracle, full-paper and
+    placebo runs are scored and judged; each reading rule is a `decisions.md` row before its run; the results choose
+    the experiment queue.
 *   **CG3. More answers reach the prompt, and more are right.** The final reference has `prompt_recall` above 10/29,
-    reached by kept experiments (S1, each keep with wins from at least 2 papers), and correctness above 7/25, read
-    beside `prompt_recall`. Correctness is the block's real target. It stays report-only in S1 and uncalibrated, so it
-    is a block goal, not a metric an experiment is kept on.
-*   **CG4. Faithfulness above the baseline.** The final reference's faithful share of reported `found` values, by the
-    calibrated judge, is above the baseline's 20/25, and `faithfulness` is not worse than the frozen baseline under S1.
-    Correctness is reported beside it.
-*   **CG5. Every `found` value has evidence.** Each value the final pipeline reports `found` carries a chunk, a page and
-    a quote, stored in the `extractions` table with `model` and `prompt_version`; the share of quotes found word for
-    word in the sent context is reported.
-*   **CG6. One run within the latency budget.** One cluster eval run of the final configuration stays within
-    174.48 s under the S2 formula, using the reference run's screening time (decision 20).
-*   **CG7. The result holds outside the gold set and with a second judge.** A faithfulness check on about 5 unseen
-    papers is reported, and Claude Sonnet agrees with the selected judge on at least 80% of the final reference's
-    fields.
+    reached by kept experiments, and more than 7 of the 29 gold fields correct (correctness judge, uncalibrated, with
+    the owner's review of flipped fields, amendment g).
+*   **CG4. Faithfulness above the baseline.** In the final reference, the calibrated judge rates more than 20/25 of the
+    reported `found` values faithful, and `faithfulness` is not worse than the frozen baseline under S1.
+*   **CG5. Every `found` value has evidence** (definition in [C5](#c5-evidence-recording-guarded-fix-cf)). Met when
+    the final configuration enforces evidence (CX7 kept); otherwise the evidence share is reported and the block
+    report says why.
+*   **CG6. One run within the latency budget.** The final configuration's cluster run stays within 174.48 s under the
+    S2 formula, using the reference run's screening time (amendment e).
+*   **CG7. The result holds with a second judge, and is reported outside the gold set.** Claude Sonnet gives the same
+    faithful or unfaithful verdict as the selected judge on at least 80% of the final reference's `found` values. The
+    faithfulness of the final configuration on 5 unseen papers is reported (no bar).
 
 If a goal is not met, the block's report says why, and the block closes on that record (plan rule).
 
 ### Non-Goals
 
-*   **Heavy retrieval work:** a cross-encoder reranker, contextual retrieval and HyDE (backlog #52 to #54, latency).
-*   **Embedders other than `bge-small-en-v1.5`,** and the vector-column migration a 768-dimension model would need. The
-    embedding benchmark stays in Block D.
-*   **Re-chunking:** token-based chunking, overlap and section-aware retrieval (backlog #32). Token chunking returns
-    only if the oracle run shows misses at chunk boundaries.
+*   **High-latency retrieval steps:** a cross-encoder reranker, contextual retrieval and HyDE (backlog #52 to #54). They
+    cost more than the 2.9 s per paper of headroom.
+*   **Embedders other than the current MiniLM and the CX5 candidate `bge-small-en-v1.5`:** a 768-dimension model needs
+    a vector-column migration (Block D) and more CPU time than the headroom.
+*   **Re-chunking:** token chunking, overlap and section-aware retrieval (backlog #32). Only 1 of 29 gold quotes starts
+    in a cut chunk end; overlap breaks the join of neighbouring chunks in scoring and in the judge; the PDF text has no
+    headings. Token chunking returns only under the oracle's rule (CD1).
+*   **The shared `extractions` table and its store node:** they move to Block B with the `screenings` table (owner
+    decision 2026-11-30). Evidence stays in the run outputs and the pipeline state.
+*   **Parallel extraction:** moves to Block D's end-to-end run (owner decision 2026-11-30).
 *   **The generation-model benchmark** (Block D), and new derived models other than the 32k extraction and judge models.
-*   **A `pages` table** (backlog #28): page text is rebuilt from the chunks, which partition each page.
-*   **More extraction gold, and calibrating the correctness judge** (backlog #49). Correctness stays uncalibrated.
-*   **Screening, search and ingestion changes** (Block B).
-*   **Changing the shared cluster Ollama deployment** (unchanged from Block A).
+*   **A `pages` table** (backlog #28): page text is rebuilt from the chunks, which together cover each page with no
+    overlap.
+*   **More extraction gold, and calibrating the correctness judge** (backlog #49; the owner reviews flipped fields
+    instead, amendment g).
+*   **Screening, search and ingestion changes** (Block B), and **changing the shared cluster Ollama deployment**.
 
 ### Critical User Journeys (CUJs)
 
 #### CUJ 1: Run a Block C experiment
 
 *   **Given**: the reference run in `eval/reference.json` has `context.json` and judgments; the experiment's row in
-    `docs/experiments_2b.md` names its target metric and its one changed setting.
+    `docs/experiments_2b.md` names its target metric and its one changed setting; the setting passed the offline screen
+    (retrieval candidates only).
 *   **When**: the owner runs `make eval-run` with the setting changed (`.env` or the environment), then
     `make eval-judge RUN=<id>` and `make eval-compare CAND=<id> TARGET=<metric>`.
-*   **Then**: the comparison prints wins and losses per metric with the papers the target wins come from, the gates
-    and a verdict (`keep`, `reject`, `no change`). The run's provenance records every context setting, so the row
-    shows what changed.
+*   **Then**: the comparison prints wins and losses per metric, the papers the target wins come from, the gates and a
+    verdict (`keep`, `reject`, `no change`). The run's provenance records every context setting. If correctness
+    decides the verdict, the owner reviews the flipped fields before the row is written.
 
 #### CUJ 2: Accept the evidence fix
 
-*   **Given**: the owner has written the evidence prompt; the run reports a block and a quote per `found` value.
-*   **When**: the owner runs `make eval-compare CAND=<id> FIX=1`.
-*   **Then**: the verdict is `accept fix` when no gate fails and no guard is worse; no target win is needed. The run
-    becomes the reference.
+*   **Given**: the owner has written the evidence prompt (v2).
+*   **When**: the owner runs `make eval-run`, `make eval-judge RUN=<id>` and `make eval-compare CAND=<id> FIX=1`.
+*   **Then**: the verdict is `accept fix` when no gate fails and no guard is worse; no target is needed. The run becomes
+    the reference. On a rejection the owner revises the prompt once and runs it again.
 
 #### CUJ 3: Read a diagnostic
 
 *   **Given**: the reading rule for the diagnostic is in `docs/decisions.md`.
 *   **When**: the oracle, full-paper or placebo run is scored and judged.
-*   **Then**: its `experiments_2b.md` row says "diagnostic, not compared"; the reference does not move; the row applies
-    the reading rule and names the experiments it adds to or removes from the queue.
+*   **Then**: its `experiments_2b.md` row says "diagnostic, not compared" and applies the reading rule: it names the
+    experiments it adds to or removes from the queue, or (placebo) the `keep_threshold` it writes. The reference run
+    does not move.
 
 ### Technical Plan (Architecture)
 
 #### How the pieces fit
 
 ```text
-                    pipeline (src)                                   eval harness (eval/harness)
- chunks (repository) ──► context builder ──► blocks ──► render ──► extraction LLM
-   list_chunks           (C1: settings      (id, section,  prompt      │
-   rank_chunks            pin, dedup,        page, ordinal, v1 or v2   ▼
-                          queries, hybrid,   text)                 values (+ evidence, C5)
-                          embedder)            │                       │
-                                               │                       ▼
-                                               │                   store node ──► extractions table (C5)
-                                               ▼
-                   adapter "pipeline" writes context.json, retrieval.json, extraction.json
-                   diagnostic adapters (oracle, full-paper, placebo) change the blocks, reuse render
-                                               │
-                         scoring: prompt_recall, recall@5 ◄──┤──► judge: chunks = block texts (S3)
-                         compare: S1 as amended (C2)
+ [src] chunks ──► context builder ──► blocks ──► render ──► extraction LLM ──► answers per field
+       (repository:   (settings: pin,     (id, section,   (prompt v1,          (status, value,
+        list_chunks,   dedup, queries,     rank, page,     v2, v2-full)          block id, quote)
+        rank_chunks)   hybrid, embedder,   ordinal, text)                        + evidence check (C5)
+                       full paper)
+                                │                                                     │
+ [eval] adapter (phase1, oracle, placebo) ──► run.py writes retrieval.json, context.json, extraction.json
+                                │
+        scoring: prompt_recall, evidence share   judge: reads context.json   compare: S1 as amended (C2)
 ```
 
 The context builder is the one place that decides what the extraction model reads. It replaces
 `retrieve_field_chunks` and the chunk rendering in `src/llm/prompts/extraction.py`; the old code is deleted, not kept
-beside it. Every candidate experiment is one setting of the builder; the diagnostics are eval-only adapters that edit
-the builder's blocks and render them with the same function.
+beside it. Every candidate experiment and the full-paper diagnostic are builder settings; the oracle and the placebo
+are eval-only adapters that edit the builder's blocks and render them with the same function.
 
 #### C1. Context blocks and `context.json` (scaffolding)
 
-**Blocks.** The builder returns an ordered list of blocks for one paper. A block is one chunk as it appears in the
-prompt: `block_id` (`B1`, `B2`, … in prompt order), `section` (`method`, `dataset`, `task`, `main_findings`,
-`limitations`, and later `front` for pinned pages or `full` for a whole paper), `rank` (within its field section, else
-none), `page`, `ordinal` and `text`. The v1 layout is: the five field sections in the v1 order, each with its top 5
-chunks by cosine distance, duplicates across fields kept. Rendering the v1 layout gives the v1 user prompt byte for
-byte; the golden-transcript test and a new render test check this.
+**Blocks.** `build_context(repository, paper_id)` (`src/pipeline/retrieval/context.py`; settings through
+`get_settings()`) returns a `BuiltContext`: the paper's ordered blocks, the per-field ranking and the mode. A block is
+one chunk as it appears in the prompt: `block_id` (`B1`, `B2`, … in prompt order), `section` (`method`, `dataset`,
+`task`, `main_findings`, `limitations`, `front` for pinned pages, `full` for a whole paper), `rank` (within its field
+section, else none), `page`, `ordinal` and `text`. The block type is a `TypedDict` in `src/llm/prompts/extraction.py`,
+so the pipeline can import it, `src/llm` imports nothing from `src/pipeline`, and blocks stay plain JSON in the state.
+
+**The v1 layout** is the five field sections in prompt order (method, dataset, task, findings, limitations). For
+each field the builder takes `rank_chunks(limit=5)` (cosine distance, ties broken by ordinal, as `search_chunks` does
+today) and drops a chunk whose text equals one already chosen for that field, as `retrieve_field_chunks` does; a
+block's `rank` is counted after that drop, as today. So a section can hold fewer than 5 blocks, and a chunk can appear
+in several sections. Rendering the v1 layout gives the v1
+user prompt byte for byte.
 
 **Repository.** Two methods replace `search_chunks`, in both repositories: `list_chunks(paper_id)` returns every chunk
 (page, ordinal, text) in reading order, and `rank_chunks(paper_id, query_embedding, limit)` returns the closest chunks
-with page and ordinal. Pinning, dedup, BM25, the oracle and the full-paper run all need chunks with their position; no
-caller looks up a page by text any more (`phase1.py:169-171` goes).
+with page and ordinal. No caller looks up a page by text any more.
 
-**Embedding.** `embed_texts` splits into `embed_documents` and `embed_queries`; the second adds the configured query
-prefix (empty for MiniLM, the bge prefix for CX5) and caches the five field queries per process, since they never
-change. This removes five embedder calls per paper from `retrieval_s`. The cache is part of the scaffolding, so every
-later run carries the same saving; the scaffolding run re-measures the reference timing once.
+**State.** `document_processing_node` puts the paper's blocks, as dicts, in `context_blocks` on the paper (in both
+places `retrieved_chunks_by_field` sits today: the paper entry and its `paper` dict), in place of
+`retrieved_chunks_by_field`. `extraction_node` renders from them.
 
-**State.** `document_processing_node` puts the paper's blocks in the state as `context_blocks`, in place of
-`retrieved_chunks_by_field`; `extraction_node` renders from them. The golden transcript changes only by that key and
-is regenerated as a reviewed step.
+**`context.json`.** Every eval run writes `<outputs>/<run>/context.json`: per paper, the mode (`fields` or `full`), the
+extraction prompt version, the blocks, the prompt characters and the prompt tokens. Prompt tokens are counted in the
+harness, after the timed calls, from the rendered messages with the Qwen tokenizer
+(`Qwen/Qwen2.5-Coder-7B-Instruct`, loaded once per run), so live, retrieval-only and backfilled runs are counted the
+same way and the LLM call is unchanged. `retrieval.json` keeps its meaning: per field, the ranked chunks after the
+in-field text drop and before cross-field dedup or pinning (`BuiltContext.ranking`), which recall@5 needs. The judge,
+`prompt_recall`, the calibration builder and the evidence check read `context.json`; `rebuild_context` is deleted. The
+reference and the calibration sources `phase1-k2` and `phase1-k3` get `context.json` once, through a backfill command
+that applies the v1 layout to their `retrieval.json` (each keeps its own top-k); it is deleted at block end (C9).
+Runs without `context.json` (the two latency runs, the laptop baseline) still load and score, without the `context`
+section.
 
-**`context.json`.** Every eval run writes `<outputs>/<run>/context.json`: per paper, the mode (`fields`, `full`, or
-`fields_fallback` for a paper too long for the full-paper run), the extraction prompt version, the blocks, the prompt
-characters and the prompt tokens Ollama reported for the call. `retrieval.json` stays as it is: the per-field ranking
-before any dedup or pinning, which is what recall@5 needs (decision 6c). The judge, `prompt_recall`, the calibration
-builder and evidence enforcement read `context.json`; `rebuild_context` is deleted. The six stored runs (reference,
-two latency runs, the laptop baseline, `phase1-k2`, `phase1-k3`) get `context.json` once, through a backfill command
-that applies the v1 layout to their `retrieval.json`; it is deleted at block end (C9).
+**Retrieval-only runs.** `make eval-run RETRIEVAL_ONLY=1` skips the model checks, search, screening and extraction. It
+runs the builder on the 6 gold papers and writes provenance (status `retrieval_only`, empty `ollama_digests`, no
+context length), `retrieval.json` and `context.json`, and no `timings.json`. It needs no Ollama.
+`python -m eval.harness.context_tools compare <run> [--base <run>]` prints, against the
+reference, the `prompt_recall` wins, losses and win papers, the prompt tokens per paper, and the number of papers whose
+blocks equal the reference's. `eval-compare` refuses retrieval-only runs; they never become the reference.
 
-**Provenance.** `RunProvenance` gains `context_settings` (every builder setting and its value). The adapter `phase1`
-becomes `pipeline`, because its behaviour now depends on settings. `phase1-k2` and `phase1-k3` become
-`pipeline-k2` and `pipeline-k3` and stay as calibration sources.
+**Provenance.** `RunProvenance` gains `context_settings` (every builder setting and its value). The adapter keeps its
+name `phase1`; its behaviour now also depends on these settings, which the provenance records.
 
-**Exit check (CG1).** On the reference run: `prompt_recall` = 10/29; re-scoring gives the committed results file plus
-the new `context` section and nothing else; `make eval-judge` on the reference makes 0 calls (every key already
-stored). A unit test pins the v1 render against a stored prompt.
+**Exit check (CG1).** All four checks of CG1 pass. The retrieval-only run is the live proof that the new builder and
+`rank_chunks` reproduce v1.
 
 #### C2. `prompt_recall` and the S1 amendments (scaffolding)
 
 **`prompt_recall`.** Unit: a gold `found` field (29). A field is a hit when its gold quote is in the paper's prompt:
-the blocks are de-duplicated by (page, ordinal), consecutive ordinals of one page are joined (as `joined_runs` does
-now), and `quote_on_page` (whitespace-normalized) must find the quote in one joined text. Win and loss are paired per
-field, as for `retrieval_recall`. On the reference it gives 10/29; per-field top-5 recall stays at 6/29. F6's "passage
-in context for 5 of 25" is the per-field count of `found` values; the same count under `prompt_recall` is 9 of 25.
-Scoring also reports prompt tokens per paper beside it, because pinning and full paper raise `prompt_recall` by sending
-more text.
+
+1.  de-duplicate the blocks by (page, ordinal);
+2.  join consecutive ordinals of one page into one text (as `joined_runs` does now);
+3.  `quote_on_page` (whitespace-normalized) must find the quote in one joined text.
+
+Win and loss are paired per field, as for `retrieval_recall`. Per-field top-5 recall stays at 6/29. Finding F6
+([findings.md](../findings.md)) counts "passage in context for 5 of 25" `found` values per field; the same count under
+`prompt_recall` is 9 of 25. Scoring reports prompt tokens per paper beside it.
 
 **S1 amendments**, each a dated note in S1 and a `decisions.md` row, implemented in `eval/harness/compare.py`:
 
 | # | Amendment | Source |
 | --- | --- | --- |
-| a | `prompt_recall` is a "target or guard" metric; `retrieval_recall` becomes report only | decisions 1, 13 |
-| b | A reference `found` value judged unfaithful that the candidate reports `not_found` is not an `extraction_found` loss | decision 6a |
-| c | With target `faithfulness`, a keep needs net ≥ 2 + the selected judge's repeat difference from `eval/judge.json` (0 today); "beyond" read as "at least" | decision 6b |
-| d | A keep needs its target wins from at least 2 papers; the comparison prints the papers | decision 19 |
-| e | The latency gate uses the reference run's screening time when both runs have the same screening model and prompt version | decision 20 |
-| f | New verdict `accept fix` (`FIX=1`): no gate fails and no guard is worse; the target is not needed | evidence answer, 2026-11-30 |
-| g | `GUARD_CORRECTNESS=1` makes correctness a guard for one comparison (evidence enforcement only) | decision 16 |
-| h | `keep_threshold` in `eval/reference.json` (default 2) replaces the fixed 2 for the target; the guards' "worse" stays at 2 | decision 22 |
-| i | `CORRECTNESS_TARGET=1` allows correctness as the target for one comparison (CX6, full paper when it fits); faithfulness stays a guard | owner decision 2026-11-30 |
+| a | `prompt_recall` is a "target or guard" metric; `retrieval_recall` becomes report only | decisions.md 2026-11-29 |
+| b | A reference `found` value judged unfaithful that the candidate reports `not_found` is not an `extraction_found` loss | decisions.md 2026-11-29 |
+| c | With target `faithfulness`, a keep needs net ≥ 2 + the selected judge's repeat difference from `eval/judge.json` (0 today). No Block C comparison targets faithfulness; CX7's offline rule (C6) uses the same bar | decisions.md 2026-11-29 |
+| d | A keep needs its target wins from at least 2 papers; the comparison prints the papers | decisions.md 2026-11-30 |
+| e | The latency gate uses the reference run's screening time when both runs have the same screening model and prompt version | decisions.md 2026-11-30 |
+| f | `FIX=1`: no target is given, every "target or guard" metric is a guard, and the verdict is `accept fix` when no gate fails and no guard is worse | decisions.md 2026-11-30 |
+| g | Correctness is a guard in every Block C comparison where it is not the target. When correctness decides a verdict (as the target, or as the guard that is worse), the owner reviews the flipped fields; the owner's reading counts, and the row says so | decisions.md 2026-11-30 (review) |
+| h | `keep_threshold` in `eval/reference.json` (default 2) is the keep bar for a target an LLM judges (correctness, CX6); `prompt_recall` keeps 2; a guard is worse at 2 | decisions.md 2026-11-30 (review) |
+| i | Correctness may be the target of one comparison, CX6; faithfulness and the other metrics are guards | decisions.md 2026-11-30 |
 
-Recall depth stays 5 whatever top-k a setting uses (decision 6c); no code change.
+`Reference` in `compare.py` gains `keep_threshold` (default 2). Recall depth stays 5 whatever top-k a setting uses.
 
-#### C3. Diagnostics (eval-only adapters; never move the reference)
+#### C3. Diagnostics (never move the reference)
 
-Each diagnostic gets a reading rule in `docs/decisions.md` before it runs (decision 12), a row marked "diagnostic, not
-compared", and judgments. The rules below go into those rows.
+Each diagnostic gets a reading rule in `docs/decisions.md` before it runs, a row in `experiments_2b.md` marked
+"diagnostic, not compared", and judgments. All three run after the evidence fix (C5), in the v2 format, so they are
+read against the reference the experiments use. Correct counts are absolute counts of the 29 gold fields judged
+correct, with the paired S1 net beside them.
 
-**CD1. Oracle** (adapter `oracle`). The v1 blocks, except that for each gold field whose quote is not in that field's
-section, the field's rank-5 block is replaced by the chunk (or the consecutive chunks) that hold the gold quote. Nothing
-else changes; line 129 of the prompt stays, since the gold chunk sits in the field's own section. Reading rule:
-*   correctness on the oracle minus correctness on the reference is the most retrieval can buy at this prompt;
-*   if it is below +2, retrieval candidates (CX2 to CX5) drop to at most two;
-*   fields still wrong with the gold chunk in their own section are extraction errors; they are listed for the
-    evidence prompt;
-*   if 2 or more oracle misses come from a gold quote that crosses a chunk boundary, token chunking with overlap
-    (backlog #32) returns as a candidate (decision 18).
+**CD1. Oracle** (adapter `oracle`, eval-only; it loads the extraction gold when it is created). The v1 blocks, except
+that for each gold field whose quote is not in that field's own section (`prompt_recall`'s test on that section's
+blocks), the section's rank-5 block is replaced by the chunk that holds the gold quote. A quote across two consecutive
+chunks of one page replaces it with both (the section then has 6 blocks); a section with fewer than 5 blocks gets the
+chunk added. A quote across a page break is not swapped and is counted as a boundary miss. Nothing else changes.
+Reading rule:
+*   oracle correct count minus reference correct count is the largest gain better retrieval can give at this prompt;
+*   if it is below +2, the retrieval candidates (CX2 to CX5) drop to at most two, which the owner picks;
+*   fields still wrong with the gold chunk in their own section are extraction errors; the block report lists them;
+*   if 2 or more oracle misses are boundary misses, token chunking with overlap (backlog #32) returns as a candidate.
 
-**CD2. Full paper where it fits** (adapter `full-paper`). Needs: the 32k extraction model
-`qwen2.5-coder:7b-ctx32k`, a free-GPU-memory check before loading it (the check and its threshold are in
-`eval/README.md`), and the judge `gpt-oss:20b-ctx32k` re-calibrated on `calibration_v1` under the S3 gate (30 calls)
-after its own memory check (decision 10). Each paper is sent whole: one `full` section with every chunk in reading
-order, under a full-paper user template whose rules let every field use the whole text (the line 129 change, decision
-21). If the prompt guard raises `PromptTruncatedError`, the paper falls back to the v1 blocks and its mode is
-`fields_fallback` (decision 9); a fallback is not an extraction error. The 32k judge judges this run and re-judges the
-reference, so the two are read with one judge; the 16k judge stays the selected judge for S1. Reading rule:
-*   on the papers sent whole, compare correctness, faithfulness and `extraction_found` with the reference;
+**CD2. Full paper where it fits** (adapter `phase1` with `CONTEXT_FULL_PAPER=true` and
+`EXTRACTION_MODEL=qwen2.5-coder:7b-ctx32k`). Needs:
+1.  the 32k extraction model and the judge `gpt-oss:20b-ctx32k`, each loaded only after a free-GPU-memory check (the
+    check and its threshold are in `eval/README.md`);
+2.  the 32k judge calibrated on `calibration_v1` under the S3 gate (30 calls), recorded without being selected.
+
+The builder sends a paper whole when it fits: one `full` section with every chunk in reading order, under the
+full-paper template `v2-full`, which is the v2 template with one section and without the limitations-only rule. A
+paper fits when its chunk characters / 3 is at most `full_paper_max_tokens` (default 28,000, leaving room for the
+template and the answer in 32,768); otherwise it gets the v1 blocks and the v2 template (mode `fields`). The prompt
+guard stays as a backstop; if it trips, the call counts as an extraction error. The 32k judge judges this run and
+re-judges the reference, so the two are read with one judge. Reading rule:
+*   on the papers sent whole, compare correct counts, faithfulness and `extraction_found` with the reference;
 *   if correctness gains at least 2 there, from at least 2 papers, and the latency estimate is within the budget,
-    "full paper when it fits" (CX6) enters the queue first;
-*   the retrieval candidates are then measured on what full paper leaves (the fallback paper and any paper above the
-    chosen size), so the queue keeps only those whose possible wins can reach the keep threshold.
+    CX6 ("full paper when it fits") enters the queue, last among the candidates;
+*   report the share of the screening-set gold includes whose full-paper prompt would fit (their page text frozen
+    first, no LLM call), which shows how often production would fall back to retrieval;
+*   if the character estimate leaves out a paper whose real token count fits, the divisor is corrected once, with a
+    `decisions.md` row, before CX6.
 
-**CD3. Placebo** (adapter `placebo`). The reference's blocks with the order inside each field section reversed; nothing
-else. It runs after the evidence fix (C5), on the reference the experiments use, and before the first experiment.
-Movement = |wins − losses| of correctness against the reference; the flips (wins plus losses) are reported beside it,
-with the faithfulness and `extraction_found` flips. If movement ≥ 2, `keep_threshold` in `eval/reference.json` becomes
-movement + 1 (decision 22, amendment h). One-paper noise is already covered by the two-paper rule (amendment d).
+**CD3. Placebo** (adapter `placebo`, eval-only). The builder's blocks with the order inside each field section
+reversed; block ids are renumbered in prompt order, as the renderer always does. It runs after CD2, before the first
+experiment. Movement = |wins − losses| of correctness against the reference; the flips (wins plus losses) of
+correctness, faithfulness and `extraction_found` are reported beside it.
+*   If movement ≥ 2, `keep_threshold` in `eval/reference.json` becomes movement + 1 (amendment h: it applies to CX6's
+    correctness target only).
+*   If any guard's |wins − losses| is 2 or more, a `decisions.md` row sets the response before the first experiment
+    (tripwire, as in A3).
 
 #### C4. Candidate experiments and how the final set is chosen
 
-Each candidate is one builder setting, off by default. The final 4 to 5 are chosen after CD1 to CD3, by their reading
-rules and one offline screen: for each retrieval candidate (CX2 to CX5) the harness first computes
-`prompt_recall` and prompt tokens without any LLM call (`make eval-run RETRIEVAL_ONLY=1`, a few seconds on the
-harness machine); a candidate whose offline `prompt_recall` net is below the keep threshold, or whose wins come from one
-paper, is not run on the cluster. The choice and the reasons go in `docs/experiments_2b.md` before the first
-experiment.
+Each candidate is one builder setting, off by default. After CD1 to CD3, their reading rules choose the queue (4 to 5,
+fewer if the rules drop more; recorded in `docs/experiments_2b.md` with the reasons). Each retrieval candidate is then
+screened when it is built: a retrieval-only run against the current reference; a candidate whose `prompt_recall` net is
+below 2, or whose wins come from one paper, is not run on the cluster, its code is deleted and its row says "screened
+out".
 
 | ID | Setting | Change | Target | Who writes it |
 | --- | --- | --- | --- | --- |
-| CX1 | `CONTEXT_PIN_PAGES=2` | Every chunk of pages 1 and 2 goes into one `front` section, once; field sections take their top 5 from the other chunks. The limitations rule (line 129) adds the front section; prompt version bumped | `prompt_recall` | agent |
+| CX1 | `CONTEXT_PIN_PAGES=2` | Every chunk of pages 1 and 2 goes into one `front` section ("Front-matter chunks (pages 1–2):", separator `--- FRONT CHUNK ---`, each block keeping its `[Bn p.k]` label), once, placed before the field sections; field sections take their top 5 from the other chunks. The limitations-only rule also allows the front section; the field template becomes `v3` | `prompt_recall` | agent |
 | CX2 | `CONTEXT_DEDUP=true` | A chunk appears only in the first field section that ranks it; later sections fill to 5 from their next-ranked chunks | `prompt_recall` | agent |
-| CX3 | `FIELD_QUERY_STYLE=questions` | Field queries are questions; the questions live in `src/pipeline/retrieval/queries.py` | `prompt_recall` | **owner** (the questions) |
-| CX4 | `RETRIEVAL_MODE=hybrid` | Per field, BM25 over the paper's chunks (library `rank_bm25`) and the vector ranking, fused by reciprocal rank fusion with k = 60; then top 5 | `prompt_recall` | agent |
-| CX5 | `EMBEDDING_MODEL=BAAI/bge-small-en-v1.5` | 384 dimensions, 512-token input, query prefix "Represent this sentence for searching relevant passages: " | `prompt_recall` | agent |
-| CX6 | `CONTEXT_FULL_PAPER=true` with the 32k extraction model | Only if CD2 qualifies it: full paper when the guard allows, v1 blocks otherwise | correctness, as a one-experiment exception (amendment i); faithfulness stays a guard | agent |
-| CX7 | `EVIDENCE_ENFORCEMENT=true` | C6 | `faithfulness`, with `GUARD_CORRECTNESS=1` | **owner** (the enforcement wording of the prompt) |
+| CX3 | `FIELD_QUERY_STYLE=questions` | Field queries are questions, one per field, in `src/pipeline/retrieval/queries.py`; committed before the screen, field-generic (no topic or paper wording) | `prompt_recall` | **owner** (the questions) |
+| CX4 | `RETRIEVAL_MODE=hybrid` | Per field, BM25 (`rank_bm25.BM25Okapi`, default parameters; lower-case `\w+` tokens, no stop words) over all the paper's chunks with the field's query text, and the vector ranking over all chunks, fused by reciprocal rank fusion with k = 60, ties by ordinal; then top 5 | `prompt_recall` | agent |
+| CX5 | `EMBEDDING_MODEL=BAAI/bge-small-en-v1.5` | 384 dimensions, 512-token input. The query prefix follows from the model name (bge: "Represent this sentence for searching relevant passages: "; MiniLM: none), so this is one setting. The eval embeds every chunk on every run; re-embedding the library goes with Block D's migration item. If rejected, only the prefix logic is deleted | `prompt_recall` | agent |
+| CX6 | `CONTEXT_FULL_PAPER=true` with `EXTRACTION_MODEL=qwen2.5-coder:7b-ctx32k` | Only if CD2 qualifies it: full paper when it fits, the field layout otherwise. One candidate with two settings (owner, decision 9). Before it runs, the 32k judge becomes the selected judge (C3, owner decision 2026-11-30) | correctness (amendment i); faithfulness a guard | agent |
+| CX7 | `EVIDENCE_ENFORCEMENT=true` | C6 (offline) | C6's rule | agent |
 
-Order of the block (owner decision 2026-11-30): scaffolding, CD1 oracle, CD2 full paper, CF evidence fix (C5), CD3
-placebo, the chosen candidates from CX1 to CX6 in table order, CX7 last. The output format is fixed before any tuning,
-so every kept candidate is measured in the final format and the placebo runs on the reference the experiments use.
-The prompt change of CX1 is part of CX1 (decision 21). CX6 counts as two changes (model and context); the owner
-accepted it as one candidate (decision 9), and its row says so.
+The order is CX1 to CX6 in table order (only the chosen ones), then CX7. A kept setting becomes the default in
+`src/llm/settings.py` in the same commit that moves the reference.
 
-A kept setting becomes the default in `src/llm/settings.py` in the same commit that moves the reference.
+#### C5. Evidence recording (guarded fix CF)
 
-#### C5. Evidence recording (guarded fix CF) and the `extractions` table
+**Output.** The extraction output becomes, for each scored field, an answer with `status` (`found` or `not_found`),
+`value`, `block_id` (the block the value comes from) and `quote` (words copied from that block); `block_id` and `quote`
+are `null` for `not_found`. `paper_type`, `relevance_to_research_question` and `confidence` stay plain values. The
+schema does not validate `block_id`, because a re-ask would change the run. The prompt renders each block with its id
+and page (`[B17 p.2]`). **The owner writes the v2 prompt** (`SYSTEM_PROMPT` and the field template in
+`src/llm/prompts/extraction.py`); the agent writes the schema first, then the rendering of ids, the UI display and the
+tests. `v1_status` (reading "not specified" out of free text) is deleted: the status comes from the model.
 
-**Output.** The extraction output becomes, for each scored field: `status` (`found` or `not_found`), `value`,
-`block_id` (the block the value comes from) and `quote` (words copied from that block). `paper_type`,
-`relevance_to_research_question` and `confidence` stay as they are. The prompt renders each block with its id and
-page (`[B17 p.2]`) and asks for the id and a quote per field. **The owner writes this prompt** (`SYSTEM_PROMPT` and
-the user template in `src/llm/prompts/extraction.py`, version `v2`); the agent writes the schema, the rendering of ids
-and the tests. `v1_status` (reading "not specified" out of free text) is deleted: the status comes from the model.
+**Evidence.** A `found` value has evidence when its `block_id` names a sent block and its quote is found in that
+block: the quote is split at ellipses only, and each span must be in the cited block or run from it into the next
+sent block (the block with the next ordinal on the same page), with whitespace and line-break hyphens ignored. A
+missing or unknown id, or a quote not in the cited block, means no evidence. Unlike the judge's `quote_in_chunks`, the
+quote is not split at sentence ends: evidence is one passage. One matcher does this,
+`has_evidence(blocks, block_id, quote) -> Evidence | None` in `src/pipeline/extraction/evidence.py` (`Evidence` holds
+`block_id`, `quote`, page and ordinal). The extraction node stores, beside `rag_extraction`, an `evidence` entry per
+scored field (`Evidence` as a dict, or `null`); the UI shows the page and Block B's table will read it. The adapter
+copies it into each `FieldRecord` (`evidence`, optional, absent in v1 runs), and scoring reports the share of `found`
+values with evidence (CG5; "not measured" for a v1 run).
 
-**Accepting it.** CF is measured: one cluster run, judged, compared with `FIX=1`. `accept fix` moves the reference.
-If it is rejected, the owner revises the prompt once and it runs again; if the second run is rejected too, CG5 is not
-met and the block report says why.
+**Accepting it.** CF is one cluster run, judged, compared with `FIX=1`. `accept fix` moves the reference. If it is
+rejected, the owner revises the prompt once and it runs again. If the second run is rejected too, Step 3's code is
+reverted except the unused matcher, the diagnostics and experiments run in the v1 format (CD2's full template is then
+`v1-full`: v1 with one section and without the limitations-only rule), CX7 is dropped, CG5 is not met and the block
+report says why.
 
-**Storage.** A new `extractions` table (migration `0003`): `paper_id` (foreign key), `field`, `status`, `value`,
-`evidence_quote`, `evidence_page`, `evidence_ordinal`, `chunker_version`, `model`, `prompt_version`, `created_at`;
-one row per (paper, field, model, prompt version), upserted. The evidence points to a chunk by (paper, ordinal,
-chunker version), not by chunk id, because re-chunking replaces chunk rows. A new `store_node` after `extraction_node`
-writes the rows through the repository (`save_extractions`, in both repositories). The per-review value
-`relevance_to_research_question` stays in the run result, not in the shared table (plan section 6).
+#### C6. Evidence enforcement (CX7, offline)
 
-**Reported (CG5).** Scoring reports, per run, the share of `found` values whose quote is in the cited block, using the
-eval matcher (`quote_in_chunks`: whitespace and line-break hyphens ignored).
+Enforcement turns a `found` value without evidence into `not_found` (the value is kept in the raw output). It needs no
+cluster run, because it only removes values: `python -m eval.harness.enforce <run>` writes a derived run
+`<run>-enforced` from the current reference's saved outputs (the same files; `extraction.json` filtered; the judgments
+filtered to the surviving values, whose verdicts are unchanged; `context_settings["evidence_enforcement"]` set to
+true) and prints, per paper, the dropped values the reference's judgments rate unfaithful and faithful.
 
-#### C6. Evidence enforcement (CX7)
-
-After the model answers, a `found` value whose quote is not in the sent blocks becomes `not_found` (value kept in the
-raw output for the record). The match ignores whitespace and hyphenation, like the judge's `quote_in_chunks`; the
-pipeline gets its own small matcher in `src/pipeline/extraction/evidence.py`, because `src` does not import `eval`.
-Decision 16: kept when `faithfulness` wins (amendment c) and correctness is not worse (amendment g). Under 6a a dropped
-unfaithful value is not an `extraction_found` loss; a dropped faithful value is.
+**Kept** when dropped-unfaithful − dropped-faithful ≥ 2 + the judge's repeat difference (amendment c), from at least 2
+papers, and `make eval-compare CAND=<run>-enforced FIX=1` gives `accept fix` (under amendment b a dropped unfaithful
+value is not an `extraction_found` loss; a dropped faithful one is). On a keep, `evidence_enforcement` defaults to on
+in `src`, the extraction node applies the same matcher (the model's answer stays in `rag_extraction_raw`), and the
+derived run becomes the reference.
 
 #### C7. Unseen papers and the Sonnet confirmation (block end)
 
-**Unseen papers (CG7).** About 5 gold includes from the three topics that are not extraction-gold papers and have a
-retrievable PDF, picked by a fixed rule before the run: in paper-key order, 2 from t1, 2 from t2, 1 from t3.
-A new command builds their page text in the data folder (as the gold build does), runs the final configuration on
-them, and judges faithfulness. The report gives found share, faithful share and prompt tokens per paper. No gold, no
-correctness.
+**Unseen papers (CG7).** 5 gold includes that are not extraction-gold papers and whose PDF downloads and has text,
+picked in paper-key order: 2 from t1, 2 from t2, 1 from t3. CD2's step freezes their page text and writes the pick to
+`unseen.json` in the gold folder (paper key, topic, `pdf_sha256`). `make eval-run PAPERS=unseen` skips search and
+screening, checks each page text against that file's hash, and retrieves and extracts these papers with the final
+configuration and each paper's topic (status `unseen`). `make eval-judge` judges faithfulness only (correctness needs
+gold). Scoring of an unseen run needs no screening or timings and gives found share, faithful share and prompt tokens
+per paper.
 
 **Sonnet confirmation (CG7).** After owner approval (the chunks leave the machine), `claude-sonnet-5-5` through the
 Claude CLI judges faithfulness on the frozen baseline and the final reference, one call per paper returning a verdict
-per `found` value (decision of 2026-11-29). Confirmed when Sonnet gives the same verdict class (faithful or not) as
-the selected judge on at least 80% of the final reference's `found` values (decision 23). Verdicts are stored under
+per `found` value. The agent writes its prompt; it is kept outside the selected judge's `prompt_sha()`. A value Sonnet
+leaves out counts as a disagreement. Confirmed when Sonnet's verdict class (faithful or not) matches the selected
+judge's on at least 80% of the final reference's `found` values. Verdicts are stored under
 `judgments/claude-sonnet-5-5/`; they never feed S1.
 
-#### C8. Parallel extraction and Loop 2
+#### C8. Loop 2 check
 
-**Parallel extraction.** `extraction_node` extracts papers concurrently, limited by a new setting
-`extraction_concurrency` (default 3, the screening value). The eval harness stays serial, so per-paper
-timings and the latency formula are unchanged. Real run time is reported from one end-to-end API run on the cluster
-before and after; no gate (decision 8).
-
-**Loop 2.** Not built unless, after the last experiment, 3 or more gold fields are `not_found` while their gold quote
-is in the prompt (decision 8). If triggered, it gets its own design addendum.
+Loop 2 is the plan's targeted re-retrieval for a field the system did not find (different phrasing, more chunks, at
+most 2 iterations; [plan section 5.3](../plan_v2.md#53-pipeline-loops)). It is not built unless, after the
+last experiment, 3 or more gold fields are `not_found` while their gold quote is in the prompt (decisions.md
+2026-11-29). If triggered, it gets its own design addendum.
 
 #### C9. Block end clean-up
 
-The settings and code of rejected candidates are deleted (owner rule 2026-11-30), with their tests; their rows in
-`experiments_2b.md` keep the record. The backfill command and the diagnostic adapters are deleted; their outputs stay
-in the data folder. Kept settings become plain code paths if they are always on (no setting for a value that never
-changes).
+The settings and code of rejected or screened-out candidates are deleted, with their tests; their rows in
+`experiments_2b.md` keep the record. The backfill command and the oracle and placebo adapters are deleted; their
+outputs stay in the data folder. Kept settings become plain code paths if they are always on.
+
+### Risks and Mitigations
+
+| Risk | Effect | Mitigation | Where |
+| --- | --- | --- | --- |
+| The 32k judge fails its calibration, or the shared GPU never has the free memory for the 32k models | CD2 has no faithfulness reading; CX6 cannot be guarded | CD2 is read on correctness (judged by the selected 16k judge with `--correctness-only`; correctness needs no chunks) and `extraction_found` only, CX6 is dropped, and the row records it | C3 |
+| `calibration_v1` holds only short contexts | A pass does not show the 32k judge handles 23k-token contexts | Stated as a caveat on every full-paper faithfulness number; the Sonnet confirmation (C7) is the second check | C3, C7 |
+| The scaffolding does not reproduce 10/29 or the reference's blocks | Every later number is suspect | Stop and fix before any cluster run | C1 |
+| The owner writes the CX3 questions and the evidence prompt while knowing the gold | Gold leaks into the prompts scored on the same 6 papers | Both are field-generic; the CX3 questions are committed before their screen; the oracle runs after the evidence prompt, so its error list cannot shape it | C4, C5 |
+| The placebo moves a guard by 2 or more | Harmless changes would be rejected | Tripwire row before the first experiment | C3 |
+| A kept CX6 makes production load a 32k model | Model swaps and more memory on every real run, hidden by the eval's warm-up | The pipeline's start check (A1) still checks `num_ctx`; Block D's end-to-end run measures memory and swap time | NFR |
 
 ### Alternatives Considered
 
-#### Alternative A: Each change as an eval adapter, ported to `src` when kept
+Each rejection below is an owner decision; the rows are in `decisions.md` (2026-11-29 and 2026-11-30). Reranker,
+contextual retrieval, HyDE, 768-dimension embedders and re-chunking are in the Non-Goals with their reasons.
 
-*   **Pros**: fastest to write; `src` untouched until a change is kept.
-*   **Cons**: the eval measures adapter code, not the pipeline; a port can differ in behaviour or latency.
-*   **Reason for Rejection**: Rejected by author (2026-11-30): candidates are builder settings in `src`; only
-    diagnostics are adapters.
+#### Alternative 1: Each change as an eval adapter, ported to `src` when kept
 
-#### Alternative B: Diagnostics as `src` settings too
+*   **Pros**: less code before a change is kept; `src` untouched until then.
+*   **Cons**: the eval would measure adapter code, not the pipeline; a port can differ in behaviour or latency.
 
-*   **Pros**: one code path for everything.
-*   **Cons**: oracle and placebo need gold data or make no sense in production; settings production never uses.
-*   **Reason for Rejection**: Rejected by author (2026-11-30): diagnostics stay eval-only and reuse the builder's rendering.
+#### Alternative 2: Oracle and placebo as `src` settings too
 
-#### Alternative C: Evidence recording as "fix, no metric", or merged with enforcement
+*   **Pros**: one code path for every run.
+*   **Cons**: the oracle needs gold data and the placebo has no use in production, so both would be settings the
+    pipeline never uses. (Full paper is a setting, because it is also CX6.)
 
-*   **Pros**: no new verdict; or one experiment fewer.
-*   **Cons**: the output change re-rolls every value, so a "no metric" fix can hide a loss that every later experiment is
-    measured against; merged, a rejection leaves CG5 with no path.
-*   **Reason for Rejection**: Rejected by author (2026-11-30): a guarded fix with the `accept fix` verdict.
+#### Alternative 3: Evidence recording as "fix, no metric"
 
-#### Alternative D: Token-budget context builder (one budget T instead of pin, dedup and full-paper settings)
+*   **Pros**: no new verdict.
+*   **Cons**: the output change changes every value, so a fix with no measurement could hide a loss that every later
+    experiment is measured against.
+
+#### Alternative 4: Evidence enforcement as a cluster run with an owner-written enforcement prompt
+
+*   **Pros**: tests whether the model itself cites better when told its values will be checked.
+*   **Cons**: S1 `faithfulness` counts only values both runs report `found`, so dropping values adds no win; any win
+    would come from the new wording, a second change. The wording is a separate prompt experiment (backlog).
+
+#### Alternative 5: Calibrate the correctness judge now (backlog #49)
+
+*   **Pros**: correctness, which decides several verdicts, would be a calibrated number.
+*   **Cons**: about 20 more owner labels before any experiment; reviewing only the flipped fields when correctness
+    decides a verdict costs fewer labels and covers the same decisions.
+
+#### Alternative 6: Token-budget context builder (one budget T)
 
 *   **Pros**: one parameter; full paper is T = infinity.
-*   **Cons**: changing T changes several things at once (pinning, dedup, neighbours), which breaks one change per
-    experiment.
-*   **Reason for Rejection**: Rejected by author: separate settings, one per experiment. Backlog item if the block ends
-    with several kept context settings.
+*   **Cons**: changing T changes pinning, dedup and neighbours at once, which breaks one change per experiment
+    (backlog #55).
 
-#### Alternative E: Full paper at 16k first
+#### Alternative 7: Full paper at 16k first
 
 *   **Pros**: no new model or memory check.
-*   **Cons**: covers 3 of 6 papers.
-*   **Reason for Rejection**: Rejected by author (2026-11-30): 32k covers 5 of 6.
+*   **Cons**: covers 3 of 6 papers; 32k covers 5.
 
-#### Alternative F: Cross-encoder reranker, contextual retrieval, HyDE
+#### Alternative 8: Keep `search_chunks` and look pages up by text
 
-*   **Reason for Rejection**: Rejected by author: latency on the harness machine; about 2.9 s per paper of headroom
-    (backlog #52 to #54).
-
-#### Alternative G: 768-dimension embedders (nomic-embed-text, bge-base)
-
-*   **Reason for Rejection**: Rejected by author (2026-11-30): a vector-column migration owned by Block D, and more CPU
-    time than the headroom.
-
-#### Alternative H: Token chunking with overlap; section-aware retrieval
-
-*   **Reason for Rejection**: Rejected by author (2026-11-30): 1 of 29 gold quotes starts in a cut tail; overlap breaks
-    the join of neighbouring chunks in scoring and in the judge; the PDF text has no heading information (backlog #32).
-    Token chunking returns only under CD1's rule.
-
-#### Alternative I: Keep `search_chunks` and look pages up by text
-
+*   **Pros**: no repository change.
 *   **Cons**: two chunks with the same text get the first one's page; pinning, BM25 and evidence need positions.
-*   **Reason for Rejection**: Rejected by author's clean-code rule: one repository path, carrying positions.
 
 --------------------------------------------------------------------------------
 
 ### Non-Functional Requirements
 
-*   **Latency.** Budget 174.48 s (S2, amendment e). Watch items: pinned pages add prompt tokens (CX1); BM25 and bge
-    add harness CPU time (CX4, CX5: time bge on the 406 chunks before its run); the 32k model evicts the 16k model on
-    the cluster (`OLLAMA_MAX_LOADED_MODELS=1`), so the full-paper run warms up its model before timing. The scaffolding
-    run re-measures the reference timing with the query cache.
+*   **Latency.** Budget 174.48 s (S2, amendment e). Pinned pages add prompt tokens (CX1); BM25 and bge add harness CPU
+    time (CX4, CX5: time bge on the 406 chunks before its run); the 32k model evicts the 16k model on the cluster
+    (`OLLAMA_MAX_LOADED_MODELS=1`), so a full-paper run warms up its model before timing.
 *   **GPU memory.** The 32k extraction and judge models load only after a free-memory check on the shared 40 GB slice
     (gpt-oss at 16k used 14.5 GB).
 *   **Privacy.** Only the Sonnet confirmation sends text off the machine, after the owner approves it.
-*   **Rollout.** Every candidate is a setting that defaults off; the pipeline's default stays the reference until a keep.
-    Migration `0003` only adds a table.
-
-### Future Improvements
-
-*   Keep the research question out of the field-extraction context (the t2 task values restate it).
-*   Pin "the first N tokens" instead of pages, for papers whose abstract is on page 3.
-*   A token-budget builder (Alternative D), if several context settings are kept.
-*   Graded evidence status (cited and verbatim, cited only, none) instead of a binary drop.
+*   **Rollout.** A candidate's setting defaults off until a keep; the pipeline's default stays the reference.
 
 --------------------------------------------------------------------------------
 
 ### Detailed Implementation Plan
 
-Steps run in this order; each ends with `make test` and ruff clean, and each experiment step ends with its
-`experiments_2b.md` row. **[owner]** marks the parts the owner writes by hand: the agent names file and line, the owner
-edits, the agent reviews and adds tests.
-There is no code tour and no per-file explanation; the agent explains in a few lines only at the learning points
-named in Steps 2, 3, 4, 5 and 8 (owner decision 2026-11-30).
+Steps run in this order. Each step ends with `make test` and ruff clean, and each run ends with its
+`experiments_2b.md` row and a `docs/STATUS.md` update. **[owner]** marks the parts the owner writes by hand: the agent
+names the file and line, the owner edits, the agent reviews and adds the tests. The owner writes two parts: the CF
+evidence prompt (Step 3) and the CX3 questions (Step 8). There is no code tour; the agent explains in a few lines only
+at the learning points named in Steps 2b, 3, 4, 5 and 8 (owner decision 2026-11-30). The golden transcript
+(`tests/fixtures/golden_run.json`) is regenerated, as a reviewed step, in any step that changes the fake run. Each
+step lists the tests it creates and what they check; "the tests of each changed module" means the existing test file
+of every module the step modifies. `eval/README.md` and `docs/architecture.md` get an entry for each new command and
+file in the step that adds it.
 
-#### Step 1: Design and doc amendments (one commit)
+#### Step 1: Design and doc amendments
 
-*   `docs/designs/phase2b.md` (Modify): add this design as Part 3, Block C; add amendments a to h to S1 as dated notes;
-    title becomes "Shared rules, Block A and Block C".
-*   `docs/plan_v2.md` (Modify): Block C goal ("`prompt_recall` above 10/29 and correctness above 7/25" in place of
-    "retrieval recall@5 above 6/29"); checklist: drop the reranker and chunking items, add scaffolding, diagnostics,
-    placebo, evidence fix, 4 to 5 experiments, unseen papers.
-*   `docs/decisions.md` (Modify): one row each for decisions 9 to 25 and amendments a to h.
-*   `docs/backlog.md` (Modify): Alternative D (token-budget builder) as a new item.
-*   `docs/STATUS.md` (Modify): next step = scaffolding.
+Done in `8440325`; the review commit that applies the owner's ten review decisions completes it.
 
-#### Step 2: Scaffolding (C1, C2)
+#### Steps 2a and 2b: Scaffolding (C1, C2)
 
-*   `src/pipeline/retrieval/__init__.py`, `src/pipeline/retrieval/context.py` (Create): `ContextBlock`,
-    `build_context(repository, paper_id, settings) -> list[ContextBlock]`, v1 layout only at this step.
-*   `src/pipeline/retrieval/queries.py` (Create): the five keyword queries moved from `retrieval.py`.
-*   `src/pipeline/retrieval/embedding.py` (Create): `embed_documents`, `embed_queries` (prefix, per-process cache).
-*   `src/pipeline/ingestion/retrieval.py` (Delete): replaced by the package above.
-*   `src/pipeline/ingestion/node.py` (Modify): embed through `embed_documents`; put `context_blocks` in the state.
-*   `src/llm/prompts/extraction.py` (Modify): `render_user_prompt(research_question, title, blocks)`; `CHUNK_SEPARATORS`
-    keyed by section; output identical to v1.
-*   `src/pipeline/extraction/node.py` (Modify): read `context_blocks`; return the reported prompt tokens
-    (`create_with_completion`).
+2a (`src`) and 2b (`eval`) are reviewed separately and land as one commit, because the adapter uses the code 2a
+replaces.
+
+**2a, in `src`:**
+
+*   First, capture two fixtures from the v1 code, from the eval fixture run
+    `tests/fixtures/eval/runs/complete/retrieval.json`: `tests/fixtures/v1_extraction_prompt.txt` (the v1 user prompt
+    of its first paper, title "T", research question "RQ") and `tests/fixtures/v1_context.json` (the v1 per-field chunk
+    lists of each of its papers).
+*   `src/pipeline/retrieval/__init__.py`, `context.py` (Create): `build_context` and `BuiltContext` (v1 layout only;
+    C1's drop and tie rules), `RETRIEVAL_TOP_K`.
+*   `src/pipeline/retrieval/queries.py` (Create): the five keyword queries. `src/pipeline/retrieval/embedding.py`
+    (Create): `embed_texts`, moved. Both come from `src/pipeline/ingestion/retrieval.py` (Delete).
+*   `src/pipeline/ingestion/node.py` (Modify): embed through `embedding.py`; `context_blocks` in both places, in place
+    of `retrieved_chunks_by_field`.
+*   `src/llm/prompts/extraction.py` (Modify): the block `TypedDict`; `build_messages(research_question, title, blocks,
+    mode)`, used by the node and the adapter; output identical to v1.
+*   `src/pipeline/extraction/node.py` (Modify): read `context_blocks`; messages from `build_messages`.
 *   `src/db/repository.py`, `src/db/memory_repository.py`, `src/db/records.py` (Modify): `StoredChunk`,
     `list_chunks`, `rank_chunks`; `search_chunks` deleted.
-*   `src/llm/settings.py` (Modify): `embedding_query_prefix` (empty).
-*   `eval/harness/records.py` (Modify): `ContextBlock`, `PaperContext`; `RunProvenance.context_settings`;
-    `ExtractionOutput.prompt_tokens`.
-*   `eval/harness/adapters/phase1.py` → `eval/harness/adapters/pipeline.py` (Rename, Modify): calls `build_context`;
-    returns blocks and the per-field ranking; `pipeline`, `pipeline-k2`, `pipeline-k3`.
-*   `eval/harness/adapters/__init__.py` (Modify): registry and protocol (`retrieve` returns blocks and ranking).
-*   `eval/harness/run.py` (Modify): write `context.json`; `RETRIEVAL_ONLY` mode (no LLM calls, no judgments).
-*   `eval/harness/context.py` (Create): load `context.json`; `prompt_hit`; the backfill command.
-*   `eval/harness/text.py` (Modify): delete `rebuild_context`.
-*   `eval/harness/scoring.py` (Modify): `context` section (`prompt_recall`, prompt tokens per paper).
-*   `eval/harness/judge.py`, `eval/harness/calibration.py` (Modify): chunks from `context.json`.
-*   `eval/harness/compare.py` (Modify): amendments a to h; `prompt_recall` metric; win papers; `--fix`,
-    `--guard-correctness`, `--correctness-target` (amendment i).
-*   `eval/reference.json` (Modify): `keep_threshold: 2`.
-*   `Makefile` (Modify): `ADAPTER=pipeline` default; `FIX`, `GUARD_CORRECTNESS`, `CORRECTNESS_TARGET`, `RETRIEVAL_ONLY` passed through.
-*   `eval/README.md`, `docs/architecture.md` (Modify): new files, state key, context record, commands.
-*   Tests (Create/Modify): `tests/unit/test_context_builder.py` (v1 layout, order, duplicates kept, render identical to
-    a stored v1 prompt); `tests/unit/test_memory_repository.py`, `tests/integration/test_repository.py`
-    (`list_chunks`, `rank_chunks`); `tests/unit/test_ingestion_node.py`, `test_extraction_node.py`, `test_prompts.py`;
-    `tests/unit/eval/test_pipeline_adapter.py` (renamed); `tests/unit/eval/test_context.py` (`prompt_hit`, backfill
-    equals `rebuild_context` on fixtures); `tests/unit/eval/test_compare.py` (each amendment: 6a exemption, threshold
-    plus repeat difference, one-paper wins not kept, reference screening time, `accept fix`, correctness guard,
-    `keep_threshold`); `tests/fixtures/golden_run.json` (regenerated, reviewed: only the state key changes).
-*   **Exit:** backfill the six stored runs; CG1 checks pass on the reference; experiments row `CS` "fix, no metric"
-    with the re-measured timing.
-*   **Learning point** (a few lines in chat, no code tour): what the extraction model sees: the blocks, their order, and how `context.json`, `prompt_recall` and the judge read the same record.
+*   Tests: `tests/unit/test_context_builder.py` (Create: layout, order, duplicates across fields kept, text drop within
+    a field and rank after it, tie by ordinal, render equal to `v1_extraction_prompt.txt`); the tests of each changed
+    module, with `tests/e2e/test_fake_pipeline.py` and `tests/integration/test_duplicate_doi.py`; golden transcript
+    regenerated: the retrieval key and its contents change, nothing else.
 
-#### Step 3: Oracle (CD1)
+**2b, in `eval`:**
+
+*   `eval/harness/adapters/__init__.py`, `phase1.py` (Modify): `retrieve(paper_key, pages) -> Retrieval` (blocks,
+    ranking, mode, from `BuiltContext`); `extract(paper, blocks, topic)`; `messages(paper, blocks, topic)` through
+    `build_messages`; `phase1-k2` and `phase1-k3` keep blocks of rank ≤ k; the adapter converts the `src` block dicts
+    to the harness `ContextBlock`.
+*   `eval/harness/records.py` (Modify): `ContextBlock`, `PaperContext`, `Retrieval`; `RunProvenance.context_settings`
+    (optional); `context_length` optional; status `retrieval_only`.
+*   `eval/harness/tokens.py` (Create): `tokenizer_prompt_tokens` and the tokenizer id, moved from
+    `truncation_check.py`; the tokenizer is loaded once per process.
+*   `eval/harness/run.py` (Modify): after the timed calls, build `PaperContext` (blocks, mode and version from
+    `retrieve`, tokens from `messages`, prompt characters); write `context.json`; `--retrieval-only` (no model check,
+    search, screening or extraction; no `timings.json`; no scoring).
+*   `eval/harness/context.py` (Create; imports only `records` and `text`): load `context.json`, `prompt_hit`.
+    `eval/harness/context_tools.py` (Create; uses the adapter): the backfill and the `compare` command (C1).
+*   `eval/harness/text.py` (Modify): delete `rebuild_context`.
+*   `eval/harness/scoring.py` (Modify): the `context` section (`prompt_recall`, prompt tokens per paper), omitted for
+    runs without `context.json`.
+*   `eval/harness/judge.py`, `eval/harness/calibration.py` (Modify): chunks from `context.json`; the calibration builder
+    works on blocks and orders them by block id.
+*   `eval/harness/truncation_check.py` (Modify): `retrieve` and `messages` with blocks; the counter from `tokens.py`.
+*   `eval/harness/compare.py` (Modify): amendments a to i as in C2 (the table is the specification); `--target` is not
+    required when `--fix` is set.
+*   `eval/reference.json` (Modify): `keep_threshold: 2`. `Makefile` (Modify): `FIX`, `RETRIEVAL_ONLY`; `--target` only
+    when `TARGET` is set.
+*   Tests: `tests/unit/eval/test_context.py` (Create: `prompt_hit`; backfill of the fixture run equal to
+    `v1_context.json`); `test_compare.py` (Modify: one test per amendment); the tests of each changed module, with
+    `test_truncation_check.py` and `test_run_dry.py` (output files, retrieval-only); the token counter stubbed. Fixture
+    `tests/fixtures/eval/runs/complete/context.json` (Create).
+*   **Exit:** backfill the reference, `phase1-k2` and `phase1-k3`; CG1's four checks pass; experiments row `CS`
+    (scaffolding), "fix, no metric".
+*   **Learning point:** what the extraction model sees: the blocks, their order, and how `context.json`,
+    `prompt_recall` and the judge read the same record.
+
+#### Step 3: Evidence fix (CF)
+
+*   `src/pipeline/extraction/schemas.py` (Modify, first): the per-field answer (`status`, `value`, `block_id`, `quote`;
+    `block_id` and `quote` `null` for `not_found`).
+*   **[owner]** `src/llm/prompts/extraction.py`: `SYSTEM_PROMPT` and the field template `v2` (ask for a block id and a
+    quote per field; the JSON example matches the schema). Agent: the `[B17 p.2]` rendering.
+*   `src/pipeline/extraction/evidence.py` (Create): `has_evidence` (C5).
+*   `src/pipeline/extraction/node.py` (Modify): the `evidence` entry per field beside `rag_extraction` (C5).
+*   `eval/harness/adapters/phase1.py`, `eval/harness/records.py` (Modify): status from the model; `FieldRecord` gains
+    optional `block_id`, `quote` and `evidence`; `v1_status` deleted.
+*   `eval/harness/scoring.py` (Modify): the evidence share (CG5), "not measured" for v1 runs.
+*   `src/ui/app.py` (Modify): show each field's value and page.
+*   Tests: schema; id rendering; `has_evidence` (verbatim, ellipsis, line-break hyphen, whitespace, span into the next
+    sent block, unknown id, missing quote); the node's `evidence` entry; `tests/fakes.py` (the canned answer cites
+    `B1`); `test_prompts.py`, `tests/integration/test_restart.py` (version `v2`); the `v1_status` tests deleted; golden
+    transcript regenerated.
+*   Run, judge, `eval-compare FIX=1`, row `CF`. On a second rejection, follow C5.
+*   **Learning point:** evidence and `not_found`: what a cited block and quote prove, and what the model's own status
+    replaces.
+*   **Learning point:** deciding a change: how the first `eval-compare` block is read (wins, losses, guards, gates,
+    verdict).
+
+#### Step 4: Oracle (CD1)
 
 *   `docs/decisions.md`: reading rule row first.
-*   `eval/harness/adapters/oracle.py` (Create): v1 blocks with the gold chunk swapped in at rank 5; registered.
-*   `tests/unit/eval/test_oracle_adapter.py` (Create): swap only when missing, quote across two chunks, nothing else
-    changed.
+*   `eval/harness/adapters/oracle.py` (Create): C3's swap rules. `eval/harness/adapters/__init__.py` (Modify): register
+    it.
+*   Tests: `tests/unit/eval/test_oracle_adapter.py` (Create: swap only when missing; a two-chunk quote gives 6 blocks;
+    a section with fewer than 5 blocks gets the chunk added; a page-crossing quote is not swapped; nothing else
+    changes); `test_phase1_adapter.py` (Modify: the adapter list).
 *   Cluster run, judge, row `CD1`.
-*   **Learning point** (a few lines in chat, no code tour): chunk size, and faithfulness against correctness, from the oracle result.
+*   **Learning point:** chunk size, and faithfulness against correctness, from the oracle result.
 
-#### Step 4: Full paper where it fits (CD2)
+#### Step 5: Full paper where it fits (CD2)
 
-*   `eval/ollama/Modelfile.ctx32k`, `eval/ollama/Modelfile.gpt-oss-20b-ctx32k`, `eval/ollama/models.txt` (Create,
-    Modify): the two 32k models with pinned base digests.
+*   `eval/ollama/Modelfile.qwen-ctx32k`, `eval/ollama/Modelfile.gpt-oss-20b-ctx32k` (Create);
+    `eval/ollama/models.txt` (Modify): the two 32k models with pinned base digests.
 *   `eval/README.md` (Modify): the free-GPU-memory check (`nvidia-smi --query-gpu=memory.free` in the pod) and the
-    required free memory per model.
-*   `src/llm/prompts/extraction.py` (Modify): full-paper user template (`full` section; limitations from the whole
-    text), version `v1-full`.
-*   `eval/harness/adapters/full_paper.py` (Create): full blocks; fallback on `PromptTruncatedError`.
-*   `eval/judge.json` is not changed; the 32k judge's calibration is stored under `eval/calibration/` as a second
-    attempt record.
-*   Tests: fallback path, mode in `context.json`, the template.
-*   Reading rule row; calibrate the 32k judge; cluster run; judge run and reference with it; row `CD2`.
-*   **Learning point** (a few lines in chat, no code tour): full paper against retrieval (RAG), from the full-paper result.
-
-#### Step 5: Evidence fix (CF) and storage
-
-*   **[owner]** `src/llm/prompts/extraction.py`: `SYSTEM_PROMPT` and the user template `v2` (block ids, quote per
-    field). Agent: block-id rendering.
-*   `src/pipeline/extraction/schemas.py` (Modify): per-field `status`, `value`, `block_id`, `quote`.
-*   `eval/harness/adapters/pipeline.py` (Modify): read the status from the model; `v1_status` deleted.
-*   `eval/harness/records.py` (Modify): `FieldRecord.block_id`, `quote`.
-*   `eval/harness/scoring.py` (Modify): the evidence share (CG5).
-*   `src/db/models.py`, `src/db/migrations/versions/0003_extractions.py` (Create/Modify): `extractions` table.
-*   `src/db/repository.py`, `src/db/memory_repository.py` (Modify): `save_extractions`.
-*   `src/graph/nodes.py` or `src/pipeline/store/node.py` (Create) and `src/graph/graph.py` (Modify): `store_node` after
-    extraction.
-*   Tests: schema, rendering of ids, store node with the memory repository, migration in the integration suite,
-    golden transcript regenerated (reviewed).
-*   Run, judge, `eval-compare FIX=1`, row `CF`.
-*   **Learning point** (a few lines in chat, no code tour): evidence and `not_found`: what a cited block and quote prove, and what the model's own status replaces.
-
-*   **Learning point** (a few lines in chat, no code tour): deciding a change: how the first `eval-compare` block is read (wins, losses, guards, gates, verdict).
+    free memory each model needs.
+*   `src/llm/settings.py` (Modify): `context_full_paper` (off), `full_paper_max_tokens` (28,000).
+*   `src/pipeline/retrieval/context.py` (Modify): full mode and the fit estimate (C3).
+*   `src/llm/prompts/extraction.py` (Modify): the full-paper template `v2-full` (agent; derived from the owner's v2).
+    Each paper's `context.json` entry records `v2` or `v2-full` by its mode; the provenance records both, under
+    `prompt_versions["extraction"]` and `prompt_versions["extraction_full"]`.
+*   `eval/harness/judge_clients.py` (Modify): `gpt-oss-20b-ctx32k` in `CLUSTER_JUDGES`; `gpt-oss:20b-ctx32k` in
+    `REASONING_EFFORT` (`low`).
+*   `eval/harness/judge.py` (Modify): `--no-select` on calibration (records the attempt, leaves `eval/judge.json`
+    unchanged). `--judge <id>` when judging a run: it needs a passed attempt record for that judge and the current
+    prompt (`eval/calibration/calibration_v1/<id>/<sha>.json`) and checks the identity against it. `--correctness-only`
+    (the fallback in the risk table).
+*   `eval/harness/scoring.py`, `eval/harness/compare.py` (Modify): read a given judge's verdicts in place of the
+    selected judge's; `ONLY_MODE=full` limits the extraction metrics to papers whose candidate mode is `full`
+    (screening metrics and gates unchanged).
+*   `eval/harness/run.py` (Modify): one warm-up call of the extraction model after screening and before the first timed
+    retrieval, so a model swap is not timed.
+*   `Makefile` (Modify): `JUDGE` on `eval-judge`, `eval-score` and `eval-compare`; `NO_SELECT` on `eval-calibrate`;
+    `ONLY_MODE` on `eval-compare`.
+*   `eval/gold_build/includes_text.py` (Create): freeze the page text of every screening-set gold include whose PDF
+    downloads (`freeze_paper`; no LLM); print the share that fits, re-applying the `chars / 3 ≤ full_paper_max_tokens`
+    rule from settings; write `unseen.json` (C7).
+*   Tests: fit estimate and mode; template; `--no-select` leaves `judge.json` unchanged; `--judge` refuses a judge
+    without a passed record and reads `judgments/<id>/`; `--correctness-only`; the warm-up call; `ONLY_MODE`; the
+    `unseen.json` pick rule.
+*   Reading rule row. Calibrate the 32k judge with `NO_SELECT=1`. Cluster run. Judge the run, and re-judge the
+    reference, with `JUDGE=gpt-oss-20b-ctx32k`. Compare with `JUDGE=gpt-oss-20b-ctx32k ONLY_MODE=full`. Row `CD2`.
+*   **Learning point:** full paper against retrieval (RAG), from the full-paper result.
 
 #### Step 6: Placebo (CD3)
 
-*   Runs on the reference after CF. `eval/harness/adapters/placebo.py` (Create) and its test; reading rule row (decision 22); run, judge, row `CD3`;
-    `keep_threshold` written to `eval/reference.json` if movement ≥ 2.
+*   Reading rule row. `eval/harness/adapters/placebo.py` (Create) and its test; register it (`__init__.py`,
+    `test_phase1_adapter.py`).
+*   Run, judge, and `eval-compare CAND=<id> FIX=1` for the wins and losses (its verdict is not used). Row `CD3`.
+*   If movement ≥ 2, set `keep_threshold` in `eval/reference.json` to movement + 1. If any guard's |wins − losses| is 2
+    or more, add the tripwire row to `docs/decisions.md` before the first experiment.
 
-#### Step 7: Choose the experiments
+#### Step 7: Choose the queue
 
-*   `make eval-run RETRIEVAL_ONLY=1` for each retrieval candidate whose setting exists by then; `docs/experiments_2b.md`:
-    the chosen 4 to 5 with reasons; `docs/STATUS.md`.
+*   `docs/experiments_2b.md`: the candidates the reading rules choose, with the reasons (the owner picks if CD1 limits
+    the retrieval candidates to two); `docs/STATUS.md`.
 
-#### Step 8: Experiments CX1 to CX6 (only the chosen ones), in order
+#### Step 8: Candidates CX1 to CX6 (only the chosen ones), in order
 
-For each: the setting in `src/llm/settings.py` (default off), its code in `src/pipeline/retrieval/` (and the prompt for
-CX1, the 32k default for CX6), unit tests, a cluster run, judging, `eval-compare`, the row; on `keep` the default flips
-and `eval/reference.json` moves in the same commit.
+For each chosen candidate:
 
-*   CX1: `context.py` (`front` section, exclusion from field sections); `extraction.py` line 129 and `PROMPT_VERSION`.
-*   CX2: `context.py` (first-section-wins, fill to 5).
-*   CX3: **[owner]** `src/pipeline/retrieval/queries.py`, the `FIELD_QUESTIONS` mapping (five questions); agent adds
-    the setting and the test that each scored field has one question.
-*   CX4: `src/pipeline/retrieval/lexical.py` (Create: tokenization, BM25 over a paper's chunks, RRF);
-    `requirements.txt` (`rank_bm25`, pinned).
-*   CX5: settings only (`EMBEDDING_MODEL`, `EMBEDDING_QUERY_PREFIX`); a timing check on the 406 chunks first.
-    Learning point (a few lines in chat): embeddings, what the 256- and 512-token limits and the query prefix do.
-*   CX6: only if CD2 qualifies it; `context.py` full mode with fallback; `extraction_model` default for this run;
-    compared with `CORRECTNESS_TARGET=1 TARGET=correctness` (amendment i).
+1.  Add its setting to `src/llm/settings.py` (default off), its code, and unit tests.
+2.  For CX1 to CX5, make a retrieval-only run and run `python -m eval.harness.context_tools compare` against the
+    current reference. If the screen rejects the candidate (C4), delete its code and write its row; go to the next.
+3.  Otherwise, make a cluster run, judge it, run `eval-compare`, and write the row.
+4.  On `keep`, flip the default and update `eval/reference.json` in the same commit.
 
-#### Step 9: Evidence enforcement (CX7)
+*   CX1: `src/pipeline/retrieval/context.py` (the `front` section first, excluded from the field sections);
+    `src/llm/prompts/extraction.py` (the limitations-only rule allows the front section; field template `v3`).
+*   CX2: `context.py` (a chunk stays only in the first section that ranks it; each section is refilled to 5 blocks).
+*   CX3: **[owner]** `src/pipeline/retrieval/queries.py`, the `FIELD_QUESTIONS` mapping (five questions, committed
+    before the screen). Agent: the setting and a test that each scored field has one question.
+*   CX4: `src/pipeline/retrieval/lexical.py` (Create: tokenization, BM25, RRF as in C4); `requirements.txt`
+    (`rank_bm25`, pinned).
+*   CX5: `src/pipeline/retrieval/embedding.py` (Modify: `embed_queries` with the prefix from the model name); no other
+    code change. Time bge on the 406 chunks first.
+*   **Learning point** (CX5): embeddings: what the 256- and 512-token limits and the query prefix do.
+*   CX6: only if CD2 qualified it. First make the 32k judge the selected judge: `make eval-calibrate
+    JUDGE=gpt-oss-20b-ctx32k SET=calibration_v1` (cached verdicts, no new call; it writes `eval/judge.json`), then the
+    same with `REPEAT=1` (30 calls; it records the repeat difference that amendment c and C6 use), then `make
+    eval-judge` on the current reference and on the frozen baseline. Then make the CX6 run and compare it with
+    `TARGET=correctness`.
 
-*   **[owner]** `src/llm/prompts/extraction.py`: the enforcement wording (what to return when no quote supports a
-    value).
-*   `src/pipeline/extraction/evidence.py` (Create): matcher and the drop rule; setting `evidence_enforcement`.
-*   Tests: verbatim, hyphenated across a line break, whitespace, missing quote, quote from an unsent chunk.
-*   Run, judge, `eval-compare TARGET=faithfulness GUARD_CORRECTNESS=1`, row `CX7`.
+#### Step 9: Evidence enforcement (CX7, offline)
 
-#### Step 10: Parallel extraction, Loop 2 check
+*   `src/llm/settings.py` (Modify): `evidence_enforcement` (off). `src/pipeline/extraction/node.py` (Modify): when on,
+    a `found` answer without evidence becomes `not_found`; the model's answer stays in `rag_extraction_raw`.
+*   `eval/harness/enforce.py` (Create): the derived run and the per-paper dropped counts (C6).
+*   Tests: the node's drop and raw copy; the derived run's files and filtered judgments; the counts.
+*   `python -m eval.harness.enforce <reference>`; `eval-compare CAND=<reference>-enforced FIX=1`; row `CX7`. On a keep,
+    flip the default and point `eval/reference.json` at the derived run in the same commit.
 
-*   `src/pipeline/extraction/node.py` (Modify): concurrent extraction with `extraction_concurrency`;
-    `src/llm/settings.py`; test that results keep input order and a failed paper does not stop the others.
-*   One end-to-end API run on the cluster; time in the block report.
+#### Step 10: Block end
+
 *   Loop 2 trigger check (C8) in the report.
-
-#### Step 11: Block end
-
-*   `eval/harness/unseen.py` (Create): pick the papers by the fixed rule, build page text, run, judge; report.
-*   `eval/harness/judge_clients.py`, `eval/harness/judge_prompts.py` (Modify): the Sonnet CLI per-paper judge (reuses
-    `eval/gold_build/claude_cli.py`); `make eval-confirm`.
-*   Clean-up (C9): rejected settings and code, backfill command, diagnostic adapters deleted.
+*   Unseen papers: `eval/harness/run.py` (`--papers unseen`, status `unseen`), `eval/harness/records.py` (the status),
+    `eval/harness/judge.py` (correctness only for gold papers in the run), `eval/harness/scoring.py` (an unseen run
+    needs no screening or timings), `Makefile` (`PAPERS`); tests; run and judge.
+*   Sonnet: `eval/harness/confirm.py` (Create: prompt, response schema, agreement; reuses
+    `eval/gold_build/claude_cli.py`), `Makefile` (`eval-confirm RUN=<id>`); tests with a stubbed CLI; after owner
+    approval, run on the frozen baseline and the final reference.
+*   Clean-up (C9): also unregister the oracle and placebo adapters (`__init__.py`, `test_phase1_adapter.py`).
 *   `eval/reports/2b_block_c.md` (Create), `docs/findings.md`, `docs/notes/phase2b_explanations.md`, drift check in
-    `docs/reviews/`, `docs/STATUS.md`, plan boxes.
+    `docs/reviews/`, `docs/STATUS.md`, plan checkboxes.
 
 ### Verification Plan
 
-*   **Unit tests:** `make test`; the tests listed per step; the golden transcript regenerated only in Steps 2 and 5.
+*   **Unit tests:** `make test`; the tests listed per step.
 *   **Lint:** `ruff check src tests eval`, `ruff format --check src tests eval`.
-*   **Integration:** `make integration` for `list_chunks`, `rank_chunks`, `save_extractions` and migration `0003`.
-*   **Scaffolding exit (CG1):** 10/29 on the reference; re-score diff limited to the new section; 0 judge calls on the
-    reference.
-*   **Cluster:** each run complete; `eval-compare` block in its row; one run within 174.48 s (CG6).
+*   **Integration:** `make integration` for `list_chunks` and `rank_chunks`.
+*   **Scaffolding exit (CG1):** `prompt_recall` = 10/29 on the reference; re-score diff limited to the new section;
+    0 judge calls on the reference; a retrieval-only run gives the reference's blocks on 6/6 papers.
+*   **Cluster:** each run has status `complete` (no infrastructure error); each compared run has its `eval-compare`
+    block in its row; the final configuration's run is within 174.48 s (CG6).
 *   **Block goals:** CG2 to CG7 checked in `eval/reports/2b_block_c.md`.
 
 ### Open Questions
 
-None. The owner settled the drafting assumptions on 2026-11-30: all as drafted, except the placebo movement
-(|wins − losses|, flips reported beside it), CX6's target (correctness, as a one-experiment exception) and the order
-(the evidence fix before the placebo and the candidates). The decisions are recorded in `docs/decisions.md`.
+None. The owner answered the review's ten decisions on 2026-11-30; they are recorded in `docs/decisions.md`.
 
 --------------------------------------------------------------------------------
 

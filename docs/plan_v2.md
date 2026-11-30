@@ -174,7 +174,7 @@ Columns, keys and enumerations are defined in the Phase 1 design (data model) an
 ### 7.1 Prompt structure
 
 - Order every prompt stable → variable: system prompt → criteria/schema → document → question. A provider that caches prompt prefixes can then reuse them; whether this saves time is measured, not assumed.
-- Extraction uses retrieved chunks. Full-paper context is a Phase 2b experiment and is adopted only if it wins on latency and faithfulness and keeps evidence links to a chunk and page.
+- Extraction uses retrieved chunks. Full-paper context is a Phase 2b experiment and is adopted only if it is kept under the decision rule with correctness as its target and faithfulness and latency as guard and gate (`docs/designs/phase2b.md` C4, decision 2026-11-30), and keeps evidence links to a chunk and page.
 
 ## 8. Evaluation
 
@@ -264,6 +264,7 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 - [ ] Brainstorm (agent review) and design section
 - [ ] Screening: output per criterion; prompt v2; `uncertain` papers downstream (backlog #37)
 - [ ] `screenings` table: decision, reason, `model` and `prompt_version` per (review, paper), written by a store node
+- [ ] `extractions` table, written by the same store node (moved from Block C, decision 2026-11-30): status, value, evidence quote, page, ordinal, `chunker_version`, `model` and `prompt_version` per (paper, field). First settle the three data rules of section 6: append-only rows with a rule for the current row; `found | not_reported | missing`; only review-independent fields (the research question out of the field prompt)
 - [ ] Search: query construction; duplicates; filter by OpenAlex subfield (`primary_topic.subfield`), taken from the review's criteria when set (backlog #7)
 - [ ] Search judge for precision@10 under `eval/`: the Phase 2a gold labeler, run on new papers only, cached, with its token cost reported per run (moved from Block A, decision 2026-11-28)
 - [ ] Ingestion: PDF fallback via other OpenAlex locations (backlog #40); paper without `openalex_id` (backlog #34); upsert duplicate (backlog #35)
@@ -272,19 +273,18 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 
 #### Block C — Paper reading
 *(Runs before Block B; full EGM cycle with all review stages, questions batched in one list, 4 to 5 experiments chosen after the diagnostics. Design: `docs/designs/phase2b.md` Part 3; decisions 2026-11-29 and 2026-11-30.)*
-**Goal:** `prompt_recall` (gold quote anywhere in the extraction prompt) above 10/29 and correctness above 7/25 (uncalibrated, read beside it); faithfulness above the baseline; every `found` field with evidence; one cluster run within the latency budget (section 11).
+**Goal:** `prompt_recall` (gold quote anywhere in the extraction prompt) above 10/29 and more than 7 of the 29 gold fields correct (uncalibrated judge, flipped fields reviewed by the owner); faithfulness above the baseline; every `found` field with evidence; one cluster run within the latency budget (section 11).
 - [x] Brainstorm (agent review) and design section (draft, `docs/designs/phase2b.md` Part 3)
-- [ ] Design review (`/egm:egm-review`, all stages)
-- [ ] Scaffolding: context builder in `src` (replaces `retrieve_field_chunks`), `context.json` per paper, `prompt_recall`, the S1 amendments in `eval-compare`; reproduces 10/29 on the reference
-- [ ] Diagnostics: oracle run; full paper where it fits in 32k (32k judge re-calibrated after a GPU-memory check)
-- [ ] Evidence fix: field status, evidence block and quote per field; `extractions` table with `model` and `prompt_version`, written by the store node (accepted as `accept fix`)
-- [ ] Placebo run; keep threshold set from it
+- [x] Design review (`/egm:egm-review`, all stages; owner decisions 2026-11-30 applied)
+- [ ] Scaffolding: context builder in `src` (replaces `retrieve_field_chunks`), `context.json` per paper, `prompt_recall`, retrieval-only runs, the S1 amendments in `eval-compare`; reproduces 10/29 and the reference's blocks
+- [ ] Evidence fix: field status, evidence block and quote per field, evidence share reported (accepted as `accept fix`)
+- [ ] Diagnostics: oracle run; full paper where it fits in 32k (32k judge calibrated after a GPU-memory check)
+- [ ] Placebo run; keep threshold and guard tripwire set from it
 - [ ] Experiments, chosen after the diagnostics from: pages 1–2 pinned; cross-field dedup; field queries as questions; BM25 plus vector search (RRF); embedder `bge-small-en-v1.5`; full paper when it fits
-- [ ] Evidence enforcement experiment
+- [ ] Evidence enforcement, decided offline on the reference's saved outputs
 - [ ] Loop 2 for `missing` fields, only if 3 or more gold fields stay missing with their passage in the prompt
-- [ ] Parallel extraction (run time reported, no gate)
-- [ ] Faithfulness check on about 5 unseen papers
-- [ ] Last step of the block: confirm the final faithfulness numbers (baseline against final) once with Claude Sonnet through the CLI, one call per paper (decision 2026-11-29); the chunks leave the machine, so the owner approves it first; confirmed at 80% agreement on the final reference's fields
+- [ ] Faithfulness check on 5 unseen papers
+- [ ] Last step of the block: confirm the final faithfulness numbers (baseline against final) once with Claude Sonnet through the CLI, one call per paper (decision 2026-11-29); the chunks leave the machine, so the owner approves it first; confirmed at 80% agreement on the final reference's `found` values
 - [ ] Drift check and explanation notes
 
 #### Block D — Models and close
@@ -293,6 +293,7 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 - [ ] Experiment: benchmark candidate local models for screening, extraction and embedding under the decision rule (`docs/designs/phase2b.md` S1). Models are compared on one pipeline version, separately from logic changes, so each delta has one cause. Search models are not benchmarked; router models are benchmarked in Phase 3.
 - [ ] Decision record for the model per role; switch the defaults; update model references in READMEs (backlog #6). If the embedding model changes: migrate the vector column, re-embed the stored chunks, check that all `chunks` share one `embedding_model`.
 - [ ] End-to-end run
+- [ ] Parallel extraction (moved from Block C, decision 2026-11-30): papers extracted concurrently, run time reported from the end-to-end run, no gate
 - [ ] Small held-out topic, measured and reported
 - [ ] Full drift report; update `docs/findings.md`
 - [ ] Tag `v0.4`
