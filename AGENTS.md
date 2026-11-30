@@ -105,6 +105,16 @@ blocks are measured independently).
   and to `docs/decisions.md` instead of restating them. A review revision should not grow the design; pair each
   addition with a cut, and send ideas for later blocks to `docs/backlog.md`.
 
+### Explanations and owner-written parts
+
+Owner decision 2026-11-30, for all agents.
+
+- **No code tour.** Do not walk through code or explain what each file does.
+- **Explain only at the learning points** a block's design names (Block C: `docs/designs/phase2b.md` Part 3,
+  "Detailed Implementation Plan"), in the step that touches each point, in a few lines tied to that step's result.
+- **`[owner]` parts:** the owner writes them by hand. The agent names the file and line, waits for the owner's edit,
+  then reviews it and adds the tests.
+
 ## Setup & running
 
 ```bash

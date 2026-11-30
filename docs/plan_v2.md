@@ -271,16 +271,20 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 - [ ] Drift check and explanation notes
 
 #### Block C — Paper reading
-*(Runs before Block B; full EGM cycle with all review stages, questions batched in one list, ~4 experiments chosen by expected impact.)*
-**Goal:** retrieval recall@5 above 6/29; faithfulness above the baseline; every `found` field with evidence; one cluster run within the latency budget (section 11).
-- [ ] Brainstorm (agent review) and design section
-- [ ] Chunking: chunk size in tokens below the embedder's limit (backlog #33); overlap (backlog #32)
-- [ ] Retrieval: pages 1–2 in the context; field queries phrased as questions; keyword plus vector search; reranker
-- [ ] Extraction with the fixed field set, field status and evidence (chunk, page); `extractions` table with `model` and `prompt_version`, written by the store node
-- [ ] Experiment: full-paper context vs. chunk retrieval for extraction (latency, faithfulness) (backlog #28)
-- [ ] Loop 2 for `missing` fields, if needed
-- [ ] Parallel extraction
-- [ ] Last step of the block: confirm the final faithfulness numbers (baseline against final) once with Claude Sonnet through the CLI, one call per paper (decision 2026-11-29); the chunks leave the machine, so the owner approves it first
+*(Runs before Block B; full EGM cycle with all review stages, questions batched in one list, 4 to 5 experiments chosen after the diagnostics. Design: `docs/designs/phase2b.md` Part 3; decisions 2026-11-29 and 2026-11-30.)*
+**Goal:** `prompt_recall` (gold quote anywhere in the extraction prompt) above 10/29 and correctness above 7/25 (uncalibrated, read beside it); faithfulness above the baseline; every `found` field with evidence; one cluster run within the latency budget (section 11).
+- [x] Brainstorm (agent review) and design section (draft, `docs/designs/phase2b.md` Part 3)
+- [ ] Design review (`/egm:egm-review`, all stages)
+- [ ] Scaffolding: context builder in `src` (replaces `retrieve_field_chunks`), `context.json` per paper, `prompt_recall`, the S1 amendments in `eval-compare`; reproduces 10/29 on the reference
+- [ ] Diagnostics: oracle run; full paper where it fits in 32k (32k judge re-calibrated after a GPU-memory check)
+- [ ] Evidence fix: field status, evidence block and quote per field; `extractions` table with `model` and `prompt_version`, written by the store node (accepted as `accept fix`)
+- [ ] Placebo run; keep threshold set from it
+- [ ] Experiments, chosen after the diagnostics from: pages 1–2 pinned; cross-field dedup; field queries as questions; BM25 plus vector search (RRF); embedder `bge-small-en-v1.5`; full paper when it fits
+- [ ] Evidence enforcement experiment
+- [ ] Loop 2 for `missing` fields, only if 3 or more gold fields stay missing with their passage in the prompt
+- [ ] Parallel extraction (run time reported, no gate)
+- [ ] Faithfulness check on about 5 unseen papers
+- [ ] Last step of the block: confirm the final faithfulness numbers (baseline against final) once with Claude Sonnet through the CLI, one call per paper (decision 2026-11-29); the chunks leave the machine, so the owner approves it first; confirmed at 80% agreement on the final reference's fields
 - [ ] Drift check and explanation notes
 
 #### Block D — Models and close
