@@ -54,7 +54,6 @@ EGM artifact directory: docs/reviews/
 - Work on branch `v2`. Agents commit locally only when the owner asks.
 - Agents never push and never touch the remote `origin` (no fetch, pull, push or remote changes). The owner pushes to
   the `github` remote.
-- No AI co-author trailers (`Co-Authored-By` or similar) in commit messages.
 - One-time setup: `make hooks` installs the commit-msg hook (`scripts/check_status_updated.sh`). Every commit must change
   `docs/STATUS.md`, unless its message contains `[no-status]`. CI runs the same check on every commit in a push.
 
