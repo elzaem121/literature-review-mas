@@ -174,7 +174,7 @@ Columns, keys and enumerations are defined in the Phase 1 design (data model) an
 ### 7.1 Prompt structure
 
 - Order every prompt stable → variable: system prompt → criteria/schema → document → question. A provider that caches prompt prefixes can then reuse them; whether this saves time is measured, not assumed.
-- Extraction uses retrieved chunks. Full-paper context is a Phase 2b experiment and is adopted only if it is kept under the decision rule with correctness as its target and faithfulness and latency as guard and gate (`docs/designs/phase2b.md` C4, decision 2026-11-30), and keeps evidence links to a chunk and page.
+- Extraction uses retrieved chunks. Full-paper context is a Phase 2b experiment and is adopted only if it is kept under the decision rule with correctness as its target, faithfulness as a guard, and latency reported (`docs/designs/phase2b.md` C4, decisions 2026-11-30 and 2026-12-01), and keeps evidence links to a chunk and page.
 
 ## 8. Evaluation
 
@@ -272,12 +272,12 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 - [ ] Drift check and explanation notes
 
 #### Block C — Paper reading
-*(Runs before Block B; full EGM cycle with all review stages, questions batched in one list, 4 to 5 experiments chosen after the diagnostics. Design: `docs/designs/phase2b.md` Part 3; decisions 2026-11-29 and 2026-11-30.)*
-**Goal:** `prompt_recall` (gold quote anywhere in the extraction prompt) above 10/29 and more than 7 of the 29 gold fields correct (uncalibrated judge, flipped fields reviewed by the owner); faithfulness above the baseline; every `found` field with evidence; one cluster run within the latency budget (section 11).
+*(Runs before Block B; full EGM cycle with all review stages, questions batched in one list, 4 to 5 experiments chosen after the diagnostics. Design: `docs/designs/phase2b.md` Part 3; decisions 2026-11-29, 2026-11-30 and 2026-12-01.)*
+**Goal:** `prompt_recall` (gold quote anywhere in the extraction prompt) above 10/29 and more than 7 of the 29 gold fields correct (uncalibrated judge, flipped fields reviewed by the owner); faithfulness above the baseline; every `found` field with evidence. *(Latency is report-only in Block C with no reject rule; latency optimisation and goal CG6 move to Block D, decision 2026-12-01.)*
 - [x] Brainstorm (agent review) and design section (draft, `docs/designs/phase2b.md` Part 3)
 - [x] Design review (`/egm:egm-review`, all stages; owner decisions 2026-11-30 applied)
 - [x] Scaffolding: context builder in `src` (replaces `retrieve_field_chunks`), `context.json` per paper, `prompt_recall`, retrieval-only runs, the S1 amendments in `eval-compare`; reproduces 10/29 and the reference's blocks
-- [ ] Evidence fix: field status, evidence block and quote per field, evidence share reported (accepted as `accept fix`)
+- [x] Evidence fix: field status, evidence block and quote per field, evidence share reported (accepted as `accept fix`, run `20261201T070129-phase1-c071bef`)
 - [ ] Diagnostics: oracle run; full paper where it fits in 32k (32k judge calibrated after a GPU-memory check)
 - [ ] Placebo run; keep threshold and guard tripwire set from it
 - [ ] Experiments, chosen after the diagnostics from: pages 1–2 pinned; cross-field dedup; field queries as questions; BM25 plus vector search (RRF); embedder `bge-small-en-v1.5`; full paper when it fits
@@ -288,10 +288,11 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 - [ ] Drift check and explanation notes
 
 #### Block D — Models and close
-**Goal:** the model for each role is justified by numbers.
+**Goal:** the model for each role is justified by numbers; latency optimised with one cluster run within the 174.48 s latency budget (CG6, moved from Block C, decision 2026-12-01).
 - [ ] Brainstorm (agent review) and design section
 - [ ] Experiment: benchmark candidate local models for screening, extraction and embedding under the decision rule (`docs/designs/phase2b.md` S1). Models are compared on one pipeline version, separately from logic changes, so each delta has one cause. Search models are not benchmarked; router models are benchmarked in Phase 3.
 - [ ] Decision record for the model per role; switch the defaults; update model references in READMEs (backlog #6). If the embedding model changes: migrate the vector column, re-embed the stored chunks, check that all `chunks` share one `embedding_model`.
+- [ ] Latency optimisation and budget check (CG6, moved from Block C, decision 2026-12-01): one cluster eval run within the 174.48 s latency budget (section 11)
 - [ ] End-to-end run
 - [ ] Parallel extraction (moved from Block C, decision 2026-11-30): papers extracted concurrently, run time reported from the end-to-end run, no gate
 - [ ] Small held-out topic, measured and reported
@@ -336,7 +337,7 @@ Shoulds, after the exit, in this order:
 
 - **Hardware:** the target hardware is the university GPU cluster's Ollama (namespace `mas-project`, one NVIDIA A100, used by v1); decision 2026-11-28. All Phase 2b runs, including the latency check, run there; Phase 2b has no laptop runs. Development machine: MacBook Air M4 (fanless; throttles on long runs), 16 GB RAM.
 - **Budget:** free only — local Ollama plus free API tiers. Check free-tier limits when choosing the judge (Phase 2b).
-- **Latency budget:** one `new_topic` run with `target_included` = 10 on the target hardware finishes within a budget built from the measured baseline. Phase 2b must stay within it; this is checked in Phase 2b Block C by applying the harness formula to one eval run on the cluster, not by timing a `new_topic` run. The budget is 1.2 × the slowest of 3 cluster baseline runs; if the check fails, the candidate is run once more (`docs/designs/phase2b.md`, S2).
+- **Latency budget:** one `new_topic` run with `target_included` = 10 on the target hardware finishes within a budget built from the measured baseline. Phase 2b must stay within it; this is checked in Phase 2b Block D (moved from Block C, decision 2026-12-01; latency is report-only in Block C with no reject rule) by applying the harness formula to one eval run on the cluster, not by timing a `new_topic` run. The budget is 1.2 × the slowest of 3 cluster baseline runs; if the check fails, the candidate is run once more (`docs/designs/phase2b.md`, S2).
   - **Recomputed 2026-11-28 from the cluster baseline run `20261127T160606-phase1-e7f7169`, with the same formula: 145.4 s (2.4 min)**, as 27.9 s search + 25 × 1.7 s screening + 10 × 7.4 s retrieval and extraction (`eval/reports/2a_baseline.md`, "Cluster run"). The cluster GPU is shared, so timings vary; the margin on top of this figure is set in `docs/designs/phase2b.md` S2.
   - **Set 2026-11-28 from 3 cluster runs: 174.48 s (2.9 min)** = 1.2 × 145.4 s, the slowest of the three estimates (145.4, 135.1 and 123.2 s). It is `latency_budget_s` in `eval/reference.json`; `eval/reports/2b_block_a.md` has the runs.
   - History, not used in Phase 2b: the Phase 2a laptop budget, 1,640.5 s (27.3 min), built from the baseline run `20261127T095143-phase1-4fc1921` as 27.9 s search + 25 × 23.7 s screening + 10 × 102.1 s retrieval and extraction (`docs/designs/eval.md`, "Latency budget"). It leaves out PDF download, Postgres and graph overhead. One end-to-end smoke run (topic 1, 17 papers screened, 13 extracted) took 3,093 s; it is reported in `eval/reports/2a_baseline.md` and does not define the budget.

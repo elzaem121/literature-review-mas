@@ -237,15 +237,17 @@ def test_an_extraction_error_counts_as_a_failed_call(base: Path, cand: Path, ref
     assert not result.gates["failed-calls gate"].passed
 
 
-def test_the_latency_gate_rejects_above_the_budget_and_passes_at_it(
+def test_latency_is_report_only_and_never_rejects_above_the_budget(
     base: Path, reference_file: Path
 ):
     above = run_compare(base, base, reference_file, budget_s=ESTIMATE_S - 1)
     at = run_compare(base, base, reference_file, budget_s=ESTIMATE_S)
 
-    assert not above.gates["latency gate"].passed
-    assert above.verdict == "reject"
-    assert at.gates["latency gate"].passed
+    assert above.gates["latency gate"].report_only
+    assert above.gates["latency gate"].passed
+    assert above.verdict == "no change"
+    assert "| latency gate | report only |" in render(above)
+    assert at.gates["latency gate"].report_only
 
 
 def test_without_a_budget_the_latency_gate_prints_no_budget_and_passes(
@@ -527,8 +529,8 @@ def test_a_missing_or_misspelled_reference_file_is_an_error(tmp_path: Path):
         load_reference(path)
 
 
-def test_the_committed_reference_names_the_cluster_baseline():
-    assert load_reference().reference_run == "20261127T160606-phase1-e7f7169"
+def test_the_committed_reference_names_the_current_reference():
+    assert load_reference().reference_run == "20261201T070129-phase1-c071bef"
 
 
 @pytest.fixture
@@ -699,20 +701,22 @@ def test_amendment_d_keep_requires_wins_from_at_least_two_papers_and_prints_them
     assert "Target win papers: WA1, WB1" in render(two_papers)
 
 
-def test_amendment_e_latency_gate_reuses_ref_screening_time_when_screening_is_unchanged(
+def test_amendment_e_latency_reuses_ref_screening_time_when_screening_is_unchanged(
     base: Path, cand: Path, reference_file: Path
 ):
     # Inflate candidate screening time: ignored while screening model & prompt match.
     edit(cand / "timings.json", lambda t: t.update(screening_pass_s=[200.0, 200.0]))
     unchanged = run_compare(base, cand, reference_file, budget_s=ESTIMATE_S)
-    assert unchanged.gates["latency gate"].passed
+    assert unchanged.gates["latency gate"].report_only
     assert "ref screening time" in unchanged.gates["latency gate"].detail
+    assert f"candidate {ESTIMATE_S:.0f} s" in unchanged.gates["latency gate"].detail
 
-    # Change screening prompt version: now candidate's own screening time is used and fails.
+    # Changing screening prompt reports candidate's own screening time (still report-only).
     edit(cand / "provenance.json", lambda p: p["prompt_versions"].update(screening="v2"))
     changed = run_compare(base, cand, reference_file, budget_s=ESTIMATE_S)
-    assert not changed.gates["latency gate"].passed
-    assert changed.verdict == "reject"
+    assert changed.gates["latency gate"].report_only
+    assert "ref screening time" not in changed.gates["latency gate"].detail
+    assert changed.verdict == "no change"
 
 
 def test_amendment_f_fix_mode_accepts_when_no_guard_or_gate_fails_and_rejects_otherwise(

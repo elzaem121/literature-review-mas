@@ -227,7 +227,7 @@ only in Block C (amendment g).
 | `correctness` | (Paper, field) gold `found` and reported `found` by both | Cand correct, ref not | The reverse | Guard in Block C, target only for CX6 (amendments g, i); report only before (uncalibrated) |
 | Include gate | Gold includes | — | Any gold include that ref includes and cand does not | Gate: 0 allowed |
 | Failed-calls gate | `screening_1` `failed` records plus extraction errors | — | Cand count > ref count | Gate |
-| Latency gate | The candidate run's latency estimate (the harness formula, stored as `latency_budget_s` in its results file) | — | Above the budget in S2 | Gate |
+| Latency gate | The candidate run's latency estimate (the harness formula, stored as `latency_budget_s` in its results file) | — | Above the budget in S2 | Report only in Block C (no reject rule, decision 2026-12-01); gate in Block D |
 
 **Verdict.** A metric is **worse** when losses − wins ≥ 2.
 
@@ -263,7 +263,8 @@ Notes on the table:
     each with a `decisions.md` row: (a) `prompt_recall` is a target or guard, `retrieval_recall` report only; (b) a
     reference value judged unfaithful that the candidate drops to `not_found` is not an `extraction_found` loss; (c)
     with target `faithfulness`, a keep needs net ≥ 2 + the judge's repeat difference; (d) a keep needs target wins
-    from at least 2 papers; (e) the latency gate uses the reference's screening time when screening is unchanged; (f)
+    from at least 2 papers; (e) the latency report uses the reference's screening time when screening is unchanged, and
+    latency is report-only in Block C with no reject rule (owner decision 2026-12-01); (f)
     a new verdict `accept fix` (no gate fails, no guard worse, no target needed); (g) correctness is a guard in every
     Block C comparison where it is not the target, and the owner reviews the flipped fields when it decides a verdict;
     (h) `keep_threshold` in `eval/reference.json` (default 2) is the keep bar for a target an LLM judges (correctness,
@@ -297,10 +298,13 @@ latency_budget_s = 1.2 × max(latency estimate of the 3 cluster baseline runs)
     every run until Block B re-runs search live; then Block B states how it changes the budget.
 *   Taking the slowest run and also adding 20% counts the margin twice. The owner chose this to absorb the shared GPU's
     timing noise.
-*   **One retry.** If the latency gate fails, the candidate is run once more and the gate is checked on that second
-    run; the other metrics come from the first run. The same applies to the Block C latency check ("one run within
-    the latency budget", [plan section 11](../plan_v2.md#11-constraints)), which uses this formula on an eval run, not
-    the wall-clock time of a `new_topic` run.
+*   **Report-only in Block C (owner decision 2026-12-01).** In Block C latency is report-only, with no reject rule;
+    `eval-compare` prints the estimate against the 174.48 s budget for information only. Latency optimisation and the
+    budget check (`CG6`, "one run within the latency budget", [plan section 11](../plan_v2.md#11-constraints)) move to
+    Block D.
+*   **One retry (when gated, from Block D).** If the latency gate fails, the candidate is run once more and the gate is
+    checked on that second run; the other metrics come from the first run. The budget check uses this formula on an eval
+    run, not the wall-clock time of a `new_topic` run.
 
 #### S3. Judge contract
 
@@ -1149,8 +1153,8 @@ Each goal is checked at the end of Block C. Metric names refer to the S1 table a
 *   **CG5. Every `found` value has evidence** (definition in [C5](#c5-evidence-recording-guarded-fix-cf)). Met when
     the final configuration enforces evidence (CX7 kept); otherwise the evidence share is reported and the block
     report says why.
-*   **CG6. One run within the latency budget.** The final configuration's cluster run stays within 174.48 s under the
-    S2 formula, using the reference run's screening time (amendment e).
+*   **CG6. Moved to Block D (owner decision 2026-12-01).** Latency is report-only in Block C, with no reject rule;
+    latency optimisation and the 174.48 s budget check move to Block D.
 *   **CG7. The result holds with a second judge, and is reported outside the gold set.** Claude Sonnet gives the same
     faithful or unfaithful verdict as the selected judge on at least 80% of the final reference's `found` values. The
     faithfulness of the final configuration on 5 unseen papers is reported (no bar).
@@ -1294,7 +1298,7 @@ Win and loss are paired per field, as for `retrieval_recall`. Per-field top-5 re
 | b | A reference `found` value judged unfaithful that the candidate reports `not_found` is not an `extraction_found` loss | decisions.md 2026-11-29 |
 | c | With target `faithfulness`, a keep needs net ≥ 2 + the selected judge's repeat difference from `eval/judge.json` (0 today). No Block C comparison targets faithfulness; CX7's offline rule (C6) uses the same bar | decisions.md 2026-11-29 |
 | d | A keep needs its target wins from at least 2 papers; the comparison prints the papers | decisions.md 2026-11-30 |
-| e | The latency gate uses the reference run's screening time when both runs have the same screening model and prompt version | decisions.md 2026-11-30 |
+| e | The latency report uses the reference run's screening time when both runs have the same screening model and prompt version; latency is report-only in Block C with no reject rule (moves to Block D) | decisions.md 2026-11-30, 2026-12-01 |
 | f | `FIX=1`: no target is given, every "target or guard" metric is a guard, and the verdict is `accept fix` when no gate fails and no guard is worse | decisions.md 2026-11-30 |
 | g | Correctness is a guard in every Block C comparison where it is not the target. When correctness decides a verdict (as the target, or as the guard that is worse), the owner reviews the flipped fields; the owner's reading counts, and the row says so | decisions.md 2026-11-30 (review) |
 | h | `keep_threshold` in `eval/reference.json` (default 2) is the keep bar for a target an LLM judges (correctness, CX6); `prompt_recall` keeps 2; a guard is worse at 2 | decisions.md 2026-11-30 (review) |
@@ -1333,8 +1337,8 @@ template and the answer in 32,768); otherwise it gets the v1 blocks and the v2 t
 guard stays as a backstop; if it trips, the call counts as an extraction error. The 32k judge judges this run and
 re-judges the reference, so the two are read with one judge. Reading rule:
 *   on the papers sent whole, compare correct counts, faithfulness and `extraction_found` with the reference;
-*   if correctness gains at least 2 there, from at least 2 papers, and the latency estimate is within the budget,
-    CX6 ("full paper when it fits") enters the queue, last among the candidates;
+*   if correctness gains at least 2 there, from at least 2 papers,
+    CX6 ("full paper when it fits") enters the queue, last among the candidates (latency is reported for information, decision 2026-12-01);
 *   report the share of the screening-set gold includes whose full-paper prompt would fit (their page text frozen
     first, no LLM call), which shows how often production would fall back to retrieval;
 *   if the character estimate leaves out a paper whose real token count fits, the divisor is corrected once, with a
@@ -1506,9 +1510,10 @@ contextual retrieval, HyDE, 768-dimension embedders and re-chunking are in the N
 
 ### Non-Functional Requirements
 
-*   **Latency.** Budget 174.48 s (S2, amendment e). Pinned pages add prompt tokens (CX1); BM25 and bge add harness CPU
-    time (CX4, CX5: time bge on the 406 chunks before its run); the 32k model evicts the 16k model on the cluster
-    (`OLLAMA_MAX_LOADED_MODELS=1`), so a full-paper run warms up its model before timing.
+*   **Latency.** Report-only in Block C with no reject rule (budget 174.48 s printed for information; S2, amendment e,
+    decision 2026-12-01; latency optimisation and CG6 move to Block D). Pinned pages add prompt tokens (CX1); BM25 and
+    bge add harness CPU time (CX4, CX5: time bge on the 406 chunks before its run); the 32k model evicts the 16k model
+    on the cluster (`OLLAMA_MAX_LOADED_MODELS=1`), so a full-paper run warms up its model before timing.
 *   **GPU memory.** The 32k extraction and judge models load only after a free-memory check on the shared 40 GB slice
     (gpt-oss at 16k used 14.5 GB).
 *   **Privacy.** Only the Sonnet confirmation sends text off the machine, after the owner approves it.
@@ -1729,8 +1734,8 @@ For each chosen candidate:
 *   **Scaffolding exit (CG1):** `prompt_recall` = 10/29 on the reference; re-score diff limited to the new section;
     0 judge calls on the reference; a retrieval-only run gives the reference's blocks on 6/6 papers.
 *   **Cluster:** each run has status `complete` (no infrastructure error); each compared run has its `eval-compare`
-    block in its row; the final configuration's run is within 174.48 s (CG6).
-*   **Block goals:** CG2 to CG7 checked in `eval/reports/2b_block_c.md`.
+    block in its row; latency is reported against 174.48 s for information (CG6 moved to Block D, decision 2026-12-01).
+*   **Block goals:** CG2 to CG5 and CG7 checked in `eval/reports/2b_block_c.md` (CG6 moved to Block D).
 
 ### Open Questions
 

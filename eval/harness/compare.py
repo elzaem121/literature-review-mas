@@ -99,10 +99,11 @@ class MetricResult:
 
 @dataclass(frozen=True)
 class GateResult:
-    """Whether one gate passed, with the numbers behind it."""
+    """Whether one gate passed, with the numbers behind it; `report_only` never rejects."""
 
     passed: bool
     detail: str
+    report_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -192,7 +193,7 @@ def render(comparison: Comparison) -> str:
     ]
     lines += ["", "| Gate | Result | Detail |", "| --- | --- | --- |"]
     lines += [
-        f"| {name} | {'pass' if gate.passed else 'FAIL'} | {gate.detail} |"
+        f"| {name} | {_gate_status(gate)} | {gate.detail} |"
         for name, gate in comparison.gates.items()
     ]
     scope = "fix" if comparison.fix else f"target `{comparison.target}`"
@@ -558,9 +559,11 @@ def _latency_gate(
         estimate_s = cand_scores["latency_budget_s"]
         suffix = ""
     if budget_s is None:
-        return GateResult(True, f"no budget; candidate estimate {estimate_s:.0f} s{suffix}")
+        return GateResult(
+            True, f"no budget; candidate estimate {estimate_s:.0f} s{suffix}", report_only=True
+        )
     return GateResult(
-        estimate_s <= budget_s, f"candidate {estimate_s:.0f} s, budget {budget_s:.0f} s{suffix}"
+        True, f"candidate {estimate_s:.0f} s, budget {budget_s:.0f} s{suffix}", report_only=True
     )
 
 
@@ -583,7 +586,8 @@ def _verdict(
     repeat_diff: int,
 ) -> Verdict:
     guards = list(GUARD_METRICS) if fix else [name for name in GUARD_METRICS if name != target]
-    if not all(gate.passed for gate in gates.values()) or any(metrics[g].worse for g in guards):
+    active_gates = [gate for gate in gates.values() if not gate.report_only]
+    if not all(gate.passed for gate in active_gates) or any(metrics[g].worse for g in guards):
         return "reject"
     if fix:
         return "accept fix"
@@ -645,6 +649,12 @@ def _role_identity(provenance: RunProvenance, role: str) -> tuple[str, bool]:
 def _describe(role_identity: tuple[str, bool]) -> str:
     value, assumed = role_identity
     return f"{value} (assumed)" if assumed else value
+
+
+def _gate_status(gate: GateResult) -> str:
+    if gate.report_only:
+        return "report only"
+    return "pass" if gate.passed else "FAIL"
 
 
 def _metric_row(name: str, result: MetricResult, target: str | None) -> str:
