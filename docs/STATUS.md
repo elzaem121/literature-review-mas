@@ -1,17 +1,23 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-01 · state as of commit `b4bb62e` (a commit cannot name its own hash)
+> Last updated: 2026-12-01 · state as of commit `26f3153` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), and extra diagnostics `D-A` (rank-1 oracle) and `D-B` (`qwen3:14b-ctx16k`, thinking off, rank-5 oracle) done; Step 5 (`CD2`) paused pending owner review of D-A/D-B and correctness-judge findings. Block A is closed.
-- **Reference run:** `eval/results/20261201T070129-phase1-c071bef.json` (CF, accepted 2026-12-01; unchanged by CD1, D-A, and D-B; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
+- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), and extra diagnostics `D-A` and `D-B` done; `quote_in_chunks` aligned with `evidence.py`'s tolerant ellipsis matcher (correctness judge stays `v1`). Step 5 (`CD2`) not started. Block A is closed.
+- **Reference run:** `eval/results/20261201T070129-phase1-c071bef.json` (CF, accepted 2026-12-01; unchanged; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
 
-- Block C extra diagnostics `D-A` and `D-B` (eval-only, rows `D-A` and `D-B` in `docs/experiments_2b.md`; reading rules in
+- Block C tolerant judge quote matcher (`docs/decisions.md` 2026-12-01; correctness judge kept on `v1`, reference unchanged):
+  - Aligned `quote_in_chunks` (`eval/harness/judge.py`) with `src/pipeline/extraction/evidence.py`'s bracketed-ellipsis
+    rule (`[...]`, `[…]`) alongside whitespace/hyphen stripping and sentence-end splits (`calibration_v1` unchanged at
+    27/30; 0 of 9 `quote_not_in_context` flips removed across Ref, CD1, D-A, D-B).
+  - Kept the `v1` correctness judge and restored the committed results files and v1 correctness judgments for Ref, CD1,
+    D-A, and D-B.
+- Block C extra diagnostics `D-A` and `D-B` (commit `26f3153`; eval-only, rows `D-A` and `D-B` in `docs/experiments_2b.md`; reading rules in
   `docs/decisions.md`; reference unchanged):
   - **D-A** (`ADAPTER=oracle-r1`, `20261201T082026-oracle-r1-b4bb62e`, gold chunk at rank 1, `qwen2.5-coder:7b-ctx16k`):
     `correctness` 9/29 (+3 abs / +2 paired vs ref; +2 abs / +2 paired vs CD1, `< +3` bar), `faithfulness` 26/29 (+0 vs
@@ -49,10 +55,8 @@
 
 ## Next step
 
-- Owner reviews `D-A` and `D-B` (including the uncalibrated correctness-judge findings against 1-sentence `gold_quote`)
-  before starting Block C Step 5 (Full paper where it fits `CD2`).
-- The owner runs `make eval-sync` to back up `20261201T075035-oracle-1f23efa`, `20261201T082026-oracle-r1-b4bb62e`,
-  `20261201T084937-oracle-nothink-b4bb62e`, and earlier unsynced outputs/judgments.
+- Review the CD1 vs D-B error analysis before deciding the next Block C step (CD2/CD3 or prompt/model follow-up).
+- The owner runs `make eval-sync` to back up the diagnostic outputs and judgments in `EVAL_DATA_DIR`.
 
 ## Open decisions
 

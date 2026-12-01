@@ -205,6 +205,8 @@ def test_a_quote_made_of_verbatim_spans_is_found_when_spliced_at_sentences_or_el
     assert quote_in_chunks("The study had 20 children. The study ended.", chunks)
     assert quote_in_chunks("The study had 20 children ... The study ended.", chunks)
     assert quote_in_chunks("The study had 20 children\u2026 The study ended.", chunks)
+    assert quote_in_chunks("The study had 20 children [...] The study ended.", chunks)
+    assert quote_in_chunks("The study had 20 children [ \u2026 ] The study ended.", chunks)
 
 
 def test_a_span_that_is_not_in_the_chunks_makes_the_whole_quote_not_found():

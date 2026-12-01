@@ -134,7 +134,9 @@ def correctness_call(
     )
 
 
-QUOTE_SPAN_BREAK = re.compile(r"\.\.\.|\u2026|(?<=[.!?])\s+(?=[A-Z])")
+# Matches `src/pipeline/extraction/evidence.py`'s ellipsis break (`[...]`, `[…]`, `...`, `…`)
+# plus sentence ends (owner decisions 2026-11-29 and 2026-12-01).
+QUOTE_SPAN_BREAK = re.compile(r"\[\s*(?:\.\.\.|\u2026)\s*\]|\.\.\.|\u2026|(?<=[.!?])\s+(?=[A-Z])")
 
 
 def _span_in_chunks(span: str, squashed_chunks: list[str]) -> bool:
