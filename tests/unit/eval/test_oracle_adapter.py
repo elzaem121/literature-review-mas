@@ -4,10 +4,17 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from eval.harness.adapters import get_adapter
+from eval.harness.adapters.full_paper import (
+    FULL_PAPER_MAX_TOKENS,
+    FullPaperThinkAdapter,
+    paper_fits_full,
+)
 from eval.harness.adapters.oracle import (
+    THINK_MAX_TOKENS,
     OracleAdapter,
     OracleNoThinkAdapter,
     OracleRank1Adapter,
+    OracleThinkAdapter,
     find_gold_chunks,
 )
 from eval.harness.adapters.phase1 import Phase1Adapter
@@ -368,3 +375,65 @@ def test_oracle_rank1_two_chunk_quote_goes_to_ranks_1_and_2(tmp_path: Path, monk
     assert [(b.page, b.ordinal) for b in r1_method[:2]] == [(2, 1), (2, 2)]
     assert [b.text for b in r1_method[2:]] == [b.text for b in method_blocks[:4]]
     assert prompt_hit(r1_method, boundary_quote)
+
+
+def test_oracle_think_enables_thinking_with_max_tokens_cap(tmp_path: Path, monkeypatch):
+    captured: dict = {}
+    canned = get_fake_answers()[ExtractedPaperInfo]
+
+    async def fake_create(**kwargs):
+        captured.update(kwargs)
+        return canned
+
+    completions = SimpleNamespace(create=fake_create)
+    fake_llm = SimpleNamespace(chat=SimpleNamespace(completions=completions))
+    monkeypatch.setattr("eval.harness.adapters.oracle.get_llm", lambda role: fake_llm)
+
+    adapter = OracleThinkAdapter(gold_dir=_write_gold(tmp_path, []))
+    topics_dir = Path(__file__).resolve().parents[2] / "fixtures" / "eval" / "topics"
+    topic = load_topic("ta_mini", topics_dir)
+    blocks = [
+        ContextBlock(block_id="B1", section="method", rank=1, page=1, ordinal=0, text="Sample.")
+    ]
+
+    output = asyncio.run(adapter.extract({"title": "Study", "openalex_id": "W1"}, blocks, topic))
+
+    assert output.error is None
+    assert "reasoning_effort" not in captured
+    assert captured["max_tokens"] == THINK_MAX_TOKENS
+    assert captured["temperature"] == 0
+    assert adapter.provenance()["context_settings"] == {
+        "thinking": True,
+        "max_tokens": THINK_MAX_TOKENS,
+    }
+
+
+def test_full_paper_adapter_sends_all_chunks_when_paper_fits_and_falls_back_when_oversized():
+    adapter = FullPaperThinkAdapter()
+    short_pages = ["Page one method text.", "Page two findings text."]
+    full = adapter.retrieve("W_SHORT", short_pages)
+
+    assert full.mode == "full"
+    assert full.prompt_version == "v2-full"
+    assert full.ranking == []
+    assert [(b.block_id, b.section, b.rank, b.page) for b in full.blocks] == [
+        ("B1", "full", None, 1),
+        ("B2", "full", None, 2),
+    ]
+
+    topics_dir = Path(__file__).resolve().parents[2] / "fixtures" / "eval" / "topics"
+    topic = load_topic("ta_mini", topics_dir)
+    messages = adapter.messages(
+        {"title": "Short", "openalex_id": "W_SHORT"}, full.blocks, topic, mode="full"
+    )
+    user_text = messages[1]["content"]
+    assert "Paper blocks (each starts with `[block_id page]`, in reading order):" in user_text
+    assert "use only the limitations-related chunks" not in user_text
+    assert "[B1 p.1]" in user_text and "[B2 p.2]" in user_text
+
+    oversized_pages = ["x " * 25_000 for _ in range(3)]  # ~150k chars -> chars/3 = 50k > 28k
+    assert not paper_fits_full(chunk_pages(oversized_pages), FULL_PAPER_MAX_TOKENS)
+    fallback = adapter.retrieve("W_LONG", oversized_pages)
+    assert fallback.mode == "fields"
+    assert fallback.prompt_version == "v2"
+    assert len(fallback.ranking) > 0

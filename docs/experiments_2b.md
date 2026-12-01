@@ -13,6 +13,8 @@ block and a comparison against the frozen baseline, for information.
 | CD1 | 2026-12-01 | C | Oracle diagnostic (Step 4): `ADAPTER=oracle` injects each missing gold chunk (or 2 consecutive same-page chunks) into rank 5 of its field section (`20261201T075035-oracle-1f23efa`) | diagnostic, not compared | corr 6/29 (6/28 judged), faith 25/28, found 28/29, prompt_recall 10/29, evidence 21/28 (75.0%) | corr 7/29 (+1 abs; paired 5W/4L, +1), faith 28/29 (paired 3W/1L, +2), found 29/29 (+1), prompt_recall 29/29 (+19), evidence 17/29 (58.6%) | 0 boundary misses (3 quotes spanned 2 same-page chunks, all swapped); 22/29 wrong with gold chunk present; screening 0/0, 0 failed calls, 0 judge format failures; latency 180 s (ref screening time, report-only) | diagnostic, not compared (ref unchanged; gain +1 < +2 -> CX2–CX5 drop to at most 2, owner picks; 0 boundary misses -> #32 stays out) | `1f23efa` |
 | D-A | 2026-12-01 | C | Rank-1 oracle diagnostic (extra, eval-only): `ADAPTER=oracle-r1` places every gold chunk (or 2 consecutive same-page chunks) at rank 1 of its field section (`20261201T082026-oracle-r1-b4bb62e`) | diagnostic, not compared | ref: corr 6/29, faith 25/28; CD1: corr 7/29, faith 28/29 | corr 9/29 (+3 abs / +2 paired vs ref; +2 abs / +2 paired vs CD1), faith 26/29 (+0 paired vs ref; -2 paired vs CD1, 3 `quote_not_in_context`), found 29/29, prompt_recall 29/29, evidence 17/29 (58.6%) | gold chunk cited 19/29 (vs 10/29 in CD1); screening 0/0, 0 failed calls, 0 judge format failures; latency 195 s (ref screening time, report-only) | diagnostic, not compared (ref unchanged; D-A − CD1 = +2 < +3 bar -> position helps modestly, 20/29 still wrong at rank 1) | `b4bb62e` (dirty) |
 | D-B | 2026-12-01 | C | 14B non-coder Qwen oracle diagnostic (extra, eval-only): `ADAPTER=oracle-nothink`, `EXTRACTION_MODEL=qwen3:14b-ctx16k` (thinking off via `reasoning_effort="none"`, 20 GB / 100% GPU), rank-5 CD1 context (`20261201T084937-oracle-nothink-b4bb62e`) | diagnostic, not compared | ref: corr 6/29, faith 25/28; CD1: corr 7/29, faith 28/29 | corr 7/29 (7/26 judged; +1 abs / +2 paired vs ref; +0 abs / +0 paired vs CD1), faith 21/26 (-2 paired vs ref; -4 paired vs CD1; 4 of 5 unfaithful are `quote_not_in_context` flags), found 26/29 (-2 vs ref, -3 vs CD1), prompt_recall 29/29, evidence 20/26 (76.9%) | gold chunk cited 17/26 (vs 10/29 in CD1); screening 0/0, 0 failed calls, 0 judge format failures; latency 293 s (ref screening time, report-only) | diagnostic, not compared (ref unchanged; D-B − CD1 = +0 < +4 bar; inspection reveals severe uncalibrated correctness-judge strictness against 1-sentence `gold_quote` on 6–8 accurate/richer 14B answers) | `b4bb62e` (dirty) |
+| D-C | 2026-12-01 | C | 27B thinking oracle diagnostic (extra, eval-only): `ADAPTER=oracle-think`, `EXTRACTION_MODEL=qwen3.6:27b-ctx16k` (thinking ON, `max_tokens=6144`, 17 GB / 100% GPU), rank-5 CD1 context, 180 s/paper time guard (`20261201T220840-oracle-think-9f360a7`) | diagnostic, not compared | v3 ref: corr 16/28, comp 3/28, faith 25/28; CD1: corr 18/29, comp 3/29, faith 28/29 | v3 corr 18/20 (18/29 overall; paired +4 vs ref, +2 vs CD1, +0 vs D-A, +0 vs D-B), v3 comp 8/20 (8/29 overall; paired +7 vs ref, +6 vs CD1, +7 vs D-A, +4 vs D-B), faith 16/20 (3 `quote_not_in_context`), found 20/29, evidence 20/20 (100%), prompt_recall 29/29 | 2 failed calls (`W4405090304`, `W7127576860` tripped 16k `PromptTruncatedError` guard: `10,232+6,144` and `10,641+5,505 >= 16,128`); extraction 94.1–155.6 s/paper (mean 122.9 s, all < 180 s guard); 0 judge format failures; latency 1304 s (report-only) | diagnostic, not compared (ref unchanged; 18/20 = 90% corr and 8/20 = 40% comp on the 4 papers fitting 16k proves 7B model, not `v2` prompt/blocks, was the main bottleneck; thinking ON + 25 oracle blocks overflows 16k on 2/6 papers) | `9f360a7` (dirty) |
+| D-D | 2026-12-01 | C | 27B thinking full-paper diagnostic (extra, eval-only): `ADAPTER=full-think`, `EXTRACTION_MODEL=qwen3.6:27b-ctx32k` (thinking ON, `max_tokens=6144`, 20.1 GB / 100% GPU), full paper where `chars/3 <= 28,000` (4/6 papers), fallback to normal `phase1` blocks for oversized papers (`W4414975314`, `W7127576860`), 180 s/paper time guard, correctness-only (`20261201T222717-full-think-9f360a7`) | diagnostic, not compared | v3 ref: corr 16/28, comp 3/28; CD1: 18/29, 3/29; D-A: 21/29, 2/29; D-B: 19/26, 5/26; D-C: 18/20, 8/20 | v3 corr 19/29 (65.5%; paired +2 vs ref, +1 vs CD1, -2 vs D-A, -2 vs D-B, -2 vs D-C), v3 comp 10/29 (34.5%; paired +6 vs ref, +7 vs CD1, +8 vs D-A, +3 vs D-B, -1 vs D-C), faith skipped, found 29/29, evidence 26/29 (89.7%), prompt_recall 21/29 | 4 full papers (19 fields): 15/19 corr, 7/19 comp (3 shared with D-C: 15/15 corr, 7/15 comp vs D-C 14/15, 5/15); 2 fallback papers (10 fields): 4/10 corr, 3/10 comp; 0 failed calls; extraction 104.3–156.6 s/paper (mean 125.9 s, all < 180 s guard); 0 judge format failures; latency 1331 s (report-only) | diagnostic, not compared (ref unchanged; highest `complete` 10/29 and 15/15 corr on 3 shared full papers, while 2 oversized fallback papers still lose 5/10 fields to retrieval misses) | `9f360a7` (dirty) |
 
 ## Comparison blocks
 
@@ -131,3 +133,54 @@ Re-judged Ref, CD1, D-A, and D-B with correctness prompt `v3` (`gold_value` prim
 | D-B (oracle rank-5, 14B) | `20261201T084937-oracle-nothink-b4bb62e` | 14/26 (old 7/26) | 7/26 | 19/26 (73.1%) | 5/26 (19.2%) | +4 (6W/2L) / +2 (3W/1L) |
 
 Paired against CD1 under `v3`: D-A `correctness` +3 (4W/1L), `complete` -1 (1W/2L); D-B `correctness` +3 (5W/2L), `complete` +3 (4W/1L).
+
+### D-C & D-D — `qwen3.6:27b` thinking diagnostics (`20261201T220840-oracle-think-9f360a7` and `20261201T222717-full-think-9f360a7`, diagnostic, not compared)
+
+Both runs are eval-only (`eval/reference.json` unchanged), scored with correctness judge `v3` (`gpt-oss-20b-ctx16k`, 0 format failures) with a 180 s per-paper extraction time guard. Model: `qwen3.6:27b` (base digest `bcbdbd4bcf86`, 17 GB on disk, 100% GPU on the 40 GB A100 MIG slice — `qwen3.6:27b-ctx32k` uses `20,118 MiB / 40,192 MiB`), thinking ON (boolean default) capped at `max_tokens=6144` (an initial `4096`-token D-C attempt hit `IncompleteOutputException` on all 6 papers at ~102 s because `W4393202030` needed 4,412 completion tokens).
+
+#### Correctness and complete across all runs (judge `v3`)
+
+| Run | Run ID | `found` | `evidence` | `faithfulness` | `correctness` (`yes+partial`) | `complete` (`yes`) | 4 full-mode papers (19 fields) | 2 fallback papers (10 fields) | 3 shared D-C/D-D full papers (15 fields) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Reference (CF) | `20261201T070129-phase1-c071bef` | 28/29 | 21/28 (75.0%) | 25/28 | 16/28 (16/29, 55.2%) | 3/28 (3/29, 10.3%) | 11/18 corr, 0/18 comp | 5/10 corr, 3/10 comp | 11/15 corr, 0/15 comp |
+| CD1 (7B oracle r5) | `20261201T075035-oracle-1f23efa` | 29/29 | 17/29 (58.6%) | 28/29 | 18/29 (62.1%) | 3/29 (10.3%) | 14/19 corr, 2/19 comp | 4/10 corr, 1/10 comp | 14/15 corr, 2/15 comp |
+| D-A (7B oracle r1) | `20261201T082026-oracle-r1-b4bb62e` | 29/29 | 21/29 (72.4%) | 26/29 | 21/29 (72.4%) | 2/29 (6.9%) | 16/19 corr, 0/19 comp | 5/10 corr, 2/10 comp | 15/15 corr, 0/15 comp |
+| D-B (14B nothink r5) | `20261201T084937-oracle-nothink-b4bb62e` | 26/29 | 20/26 (76.9%) | 21/26 | 19/26 (19/29, 65.5%) | 5/26 (5/29, 17.2%) | 14/17 corr, 2/17 comp | 5/9 corr, 3/9 comp | 12/15 corr, 1/15 comp |
+| **D-C (27B think r5, 16k)** | `20261201T220840-oracle-think-9f360a7` | 20/29 | 20/20 (100%) | 16/20 | 18/20 (18/29, 62.1%) | 8/20 (8/29, 27.6%) | 14/15 corr, 5/15 comp | 4/5 corr, 3/5 comp | 14/15 corr, 5/15 comp |
+| **D-D (27B think full, 32k)** | `20261201T222717-full-think-9f360a7` | 29/29 | 26/29 (89.7%) | skipped | 19/29 (65.5%) | 10/29 (34.5%) | 15/19 corr, 7/19 comp | 4/10 corr, 3/10 comp | 15/15 corr, 7/15 comp |
+
+#### Paired S1 nets (`correctness` / `complete`)
+
+| Candidate | vs Reference (CF) | vs CD1 | vs D-A | vs D-B | vs D-C |
+| --- | --- | --- | --- | --- | --- |
+| **D-C** (20 judged fields) | `+4` (5W/1L) / `+7` (7W/0L) | `+2` (3W/1L) / `+6` (7W/1L) | `+0` (1W/1L) / `+7` (7W/0L) | `+0` (1W/1L) / `+4` (5W/1L) | — |
+| **D-D** (29 judged fields) | `+2` (5W/3L) / `+6` (7W/1L) | `+1` (2W/1L) / `+7` (8W/1L) | `-2` (1W/3L) / `+8` (9W/1L) | `-2` (2W/4L) / `+3` (5W/2L) | `-2` (1W/3L) / `-1` (4W/5L) |
+
+*(Every D-D loss against D-C — `W4414975314:task/main_findings/limitations` — occurred on the 59-page fallback paper where D-C had oracle chunks and D-D had `0/5` normal-retrieval recall.)*
+
+#### Extraction time per paper (180 s guard — 0 trips)
+
+| Paper | D-D Mode (prompt tokens) | Ref | CD1 | D-A | D-B | D-C (16k) | D-D (32k) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `W4393202030` | `full` (4,543 tok) | 10.7 s | 10.2 s | 10.6 s | 21.6 s | 102.1 s | 121.8 s |
+| `W4405090304` | `full` (12,929 tok) | 10.2 s | 10.3 s | 10.1 s | 18.0 s | 155.6 s (guard err) | 136.6 s |
+| `W4414975314` | `fields` fallback (7,617 tok; ~45.7k full) | 11.7 s | 11.0 s | 11.2 s | 18.7 s | 129.4 s | 104.3 s |
+| `W4416729275` | `full` (15,250 tok) | 10.7 s | 9.8 s | 10.7 s | 23.2 s | 123.2 s | 156.6 s |
+| `W7127576860` | `fields` fallback (9,469 tok; ~33.3k full) | 12.2 s | 11.5 s | 11.4 s | 20.9 s | 133.1 s (guard err) | 115.1 s |
+| `W7162423762` | `full` (13,169 tok) | 11.0 s | 10.7 s | 12.0 s | 21.1 s | 94.1 s | 121.1 s |
+| **Mean** | — | **11.1 s** | **10.6 s** | **11.0 s** | **20.6 s** | **122.9 s** | **125.9 s** |
+
+#### 5-cause error table (all non-correct fields out of 29)
+
+| # | Error cause | D-C count | D-C fields | D-D count | D-D fields |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **16k context/prompt-guard failure** (`PromptTruncatedError`: prompt + thinking ≥ `num_ctx - 256`) | **9** | `W4405090304` (4 fields), `W7127576860` (5 fields) | **0** | — |
+| 2 | **Retrieval miss** (gold quote absent on fallback papers) | **0** | — | **5** | `W4414975314` (`dataset`, `task`, `main_findings`, `limitations`), `W7127576860` (`limitations`) |
+| 3 | **Multi-aspect / different valid paper fact** (gold-selection ambiguity; paper contains multiple valid datasets/experiments) | **1** | `W4414975314:dataset` (`BAD-ACTS` 937 vs `BAD-ACTS-CORE` 238) | **1** | `W4405090304:main_findings` (Exp 1 GPT-4o win rates vs Exp 2 prompt-injection drop) |
+| 4 | **Generic or cross-field synthesis** (key detail placed in another field, leaving target field generic) | **0** | — | **1** | `W4405090304:task` (generic task; specific capabilities placed under `method`) |
+| 5 | **Judge `v3` over-strictness** (extracted value matches/partially matches gold but judged `no`) | **1** | `W4416729275:main_findings` (all 5 outcomes + stronger for girls; softened boys nuance) | **3** | `W4405090304:method` (Who is Spy evaluation), `W4405090304:dataset` (verbatim gold quote; 10 models repeated rounds), `W7127576860:dataset` (named `GSM8K, CSQA, MATH` + `MemoryAgentBench`) |
+| | **Total non-correct / 29** | **11** | *(18/20 correct on non-failed papers)* | **10** | *(19/29 correct; 15/19 on full papers, 4/10 on fallback)* |
+
+Reading-rule outcomes (`docs/decisions.md`, 2026-12-01):
+- **D-C:** Overall `18/29` correct and `8/29` complete fell short of the `24/29` / `10/29` overall bar solely because 2 papers (9 fields) overflowed `16,384` under thinking ON. On the 20 fields fitting 16k, D-C reached `18/20` (90.0%) `correctness`, `8/20` (40.0%) `complete`, and `20/20` (100%) verified evidence (vs CD1's `10.3%` complete), proving the 7B model — not prompt `v2` or rank-5 oracle blocks — was the main extraction bottleneck once the gold chunk is retrieved.
+- **D-D:** Full paper at 32k eliminated all context-guard failures (`0/6`), reached the highest `complete` score of any run (`10/29`, paired `+6` vs Ref, `+7` vs CD1, `+8` vs D-A, `+3` vs D-B), and achieved `15/15` (100%) `correctness` and `7/15` (46.7%) `complete` on the 3 full papers D-C also completed (`+1` corr / `+2` comp over D-C's 27B oracle; `15/19` corr and `7/19` comp across all 4 full papers, with 2 of the 4 misses on `W4405090304` being judge strictness). Meanwhile, the 2 oversized fallback papers (`W4414975314`, `W7127576860`) still lost 5/10 fields to normal retrieval misses, showing that full-paper context raises the ceiling on papers that fit while retrieval remains essential for oversized papers.

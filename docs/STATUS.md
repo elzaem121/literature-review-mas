@@ -1,16 +1,21 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-01 · state as of commit `8e56dd0` (a commit cannot name its own hash)
+> Last updated: 2026-12-01 · state as of commit `9f360a7` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A` and `D-B`, tolerant `quote_in_chunks` alignment, correctness judge `v3` fix + re-judging, and correctness judge `v3` blind audit done. Step 5 (`CD2`) not started. Block A is closed.
+- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A`, `D-B`, `D-C`, and `D-D`, tolerant `quote_in_chunks` alignment, correctness judge `v3` fix + re-judging, and correctness judge `v3` blind audit done. Step 5 (`CD2`) not started. Block A is closed.
 - **Reference run:** `eval/results/20261201T070129-phase1-c071bef.json` (CF, accepted 2026-12-01; unchanged; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
 
+- Block C extra diagnostics `D-C` and `D-D` with `qwen3.6:27b` (`bcbdbd4bcf86`, thinking ON, `max_tokens=6144`, 180 s/paper time guard; eval-only, reading rules in `docs/decisions.md` before each run, rows `D-C` and `D-D` in `docs/experiments_2b.md`; reference unchanged; judged with correctness judge `v3` `gpt-oss-20b-ctx16k`, 0 format failures):
+  - Added eval-only adapters `oracle-think` (`eval/harness/adapters/oracle.py`) and `full-think` (`eval/harness/adapters/full_paper.py`), `--correctness-only` judging (`eval/harness/judge.py` + independent scoring in `eval/harness/scoring.py`), `--max-extraction-s` per-paper time guard and extraction-model warm-up (`eval/harness/run.py`), derived Modelfiles (`eval/ollama/Modelfile.qwen3.6-27b-ctx16k`, `Modelfile.qwen3.6-27b-ctx32k`), and unit tests (613 passed, ruff clean).
+  - **D-C** (`20261201T220840-oracle-think-9f360a7`, `qwen3.6:27b-ctx16k`, CD1 rank-5 oracle, 100% GPU): on the 4 papers fitting 16k (`20` fields), `correctness` **18/20 (90.0%)**, `complete` **8/20 (40.0%)** (`+7` paired vs Ref, `+6` vs CD1, `+7` vs D-A, `+4` vs D-B), `evidence` **20/20 (100%)**, `faithfulness` **16/20** (3 `quote_not_in_context` flags). `W4405090304` (`10,232+6,144`) and `W7127576860` (`10,641+5,505`) tripped the 16k `PromptTruncatedError` guard (9 fields lost); extraction times 94.1–155.6 s/paper (mean 122.9 s, all < 180 s guard).
+  - **D-D** (`20261201T222717-full-think-9f360a7`, `qwen3.6:27b-ctx32k`, `20,118 MiB / 40,192 MiB`, 100% GPU, correctness-only): 4 papers sent full (`W4393202030`, `W4405090304`, `W4416729275`, `W7162423762`; 19 fields) and 2 oversized papers fell back to normal `phase1` blocks (`W4414975314` ~45.7k full tokens, `W7127576860` ~33.3k full tokens; 10 fields). Overall: `found` **29/29**, `evidence` **26/29 (89.7%)**, `correctness` **19/29 (65.5%)** (`+2` paired vs Ref, `+1` vs CD1, `-2` vs D-A/D-B/D-C), `complete` **10/29 (34.5%)** (`+6` vs Ref, `+7` vs CD1, `+8` vs D-A, `+3` vs D-B). On the 4 full papers: `15/19` corr, `7/19` comp (`15/15` corr and `7/15` comp on the 3 full papers D-C also completed vs D-C's `14/15` and `5/15`). On the 2 fallback papers: `4/10` corr, `3/10` comp (5 retrieval misses). Extraction times 104.3–156.6 s/paper (mean 125.9 s, 0 failed calls, all < 180 s guard).
+  - 5-cause error counts (non-correct / 29): D-C = 9 context-guard, 0 retrieval, 1 multi-aspect ambiguity, 0 generic/cross-field, 1 judge strictness; D-D = 0 context-guard, 5 retrieval (fallback papers), 1 multi-aspect ambiguity, 1 generic/cross-field, 3 judge strictness.
 - Block C correctness judge `v3` blind audit (`eval/audits/2b_block_c_v3_audit.json`, `docs/decisions.md` 2026-12-01; overwritten with fresh Gemini blind audit per owner instruction; no judge or scoring code changed; reference unchanged):
   - Audited all 54 scored fields across Ref (`20261201T070129-phase1-c071bef`, 28 fields) and D-B (`20261201T084937-oracle-nothink-b4bb62e`, 26 fields) blindly under the `v3` rubric before loading `gpt-oss-20b-ctx16k` verdicts.
   - Agreement on `Correct+Partial` vs `Incorrect`: `48/54` (88.9%) pooled — Ref `25/28` (89.3%), D-B `23/26` (88.5%). Agreement on all three levels (`Correct` / `Partially correct` / `Incorrect`): `43/54` (79.6%) pooled — Ref `23/28` (82.1%), D-B `20/26` (76.9%).
@@ -61,7 +66,7 @@
 
 ## Next step
 
-- Review the CD1 vs D-B error analysis before deciding the next Block C step (CD2/CD3 or prompt/model follow-up).
+- Review the D-C / D-D ceiling results and 5-cause error breakdown before deciding the next Block C step (CD2/CD3, retrieval candidates CX1–CX5 for oversized papers, and Block D model/context-size choices).
 - The owner runs `make eval-sync` to back up the diagnostic outputs and judgments in `EVAL_DATA_DIR`.
 
 ## Open decisions

@@ -141,6 +141,7 @@ class ExtractionRun:
     extraction: dict[str, ExtractionOutput] = field(default_factory=dict)
     retrieval_s: dict[str, float] = field(default_factory=dict)
     extraction_s: dict[str, float] = field(default_factory=dict)
+    time_guard_error: str | None = None
 
 
 def _paper_context(
@@ -172,6 +173,8 @@ def _build_contexts(
     contexts: dict[str, PaperContext] = {}
     for paper in papers:
         key = paper.paper_key
+        if key not in retrieved_by_paper:
+            continue
         pool_paper = next(p for p in pools[paper.topic_id] if p.paper_key == key)
         contexts[key] = _paper_context(
             adapter, paper_info(pool_paper), retrieved_by_paper[key], topics[paper.topic_id]
@@ -205,6 +208,8 @@ async def _extract_gold_papers(
     papers: list[ExtractionGold],
     pools: dict[str, list[PoolPaper]],
     topics: dict[str, Topic],
+    *,
+    max_extraction_s: float | None = None,
 ) -> ExtractionRun:
     """Retrieve and extract every extraction-gold paper, whatever the screener decided."""
     run = ExtractionRun()
@@ -220,14 +225,38 @@ async def _extract_gold_papers(
         run.retrieval_s[key] = time.perf_counter() - started
         started = time.perf_counter()
         info = paper_info(pool_paper)
-        run.extraction[key] = await adapter.extract(
-            info, retrieved.blocks, topics[paper.topic_id], mode=retrieved.mode
-        )
+        coro = adapter.extract(info, retrieved.blocks, topics[paper.topic_id], mode=retrieved.mode)
+        if max_extraction_s is not None:
+            try:
+                run.extraction[key] = await asyncio.wait_for(coro, timeout=max_extraction_s)
+            except TimeoutError:
+                elapsed = time.perf_counter() - started
+                run.extraction_s[key] = elapsed
+                run.extraction[key] = ExtractionOutput(
+                    error=(
+                        f"TimeGuardError: extraction exceeded {max_extraction_s:.0f} s "
+                        f"({elapsed:.1f} s)"
+                    )
+                )
+                run.time_guard_error = (
+                    f"time guard tripped on {key} ({elapsed:.1f} s > {max_extraction_s:.0f} s)"
+                )
+                _progress(f"extraction stopped by time guard on {key}: {elapsed:.1f} s")
+                break
+        else:
+            run.extraction[key] = await coro
         run.extraction_s[key] = time.perf_counter() - started
         _progress(
             f"extraction paper {number}/{len(papers)} done: "
             f"retrieval {run.retrieval_s[key]:.0f} s, extraction {run.extraction_s[key]:.0f} s"
         )
+        if max_extraction_s is not None and run.extraction_s[key] > max_extraction_s:
+            run.time_guard_error = (
+                f"time guard tripped on {key} "
+                f"({run.extraction_s[key]:.1f} s > {max_extraction_s:.0f} s)"
+            )
+            _progress(f"extraction stopped by time guard on {key}: {run.extraction_s[key]:.1f} s")
+            break
     run.context = _build_contexts(adapter, papers, pools, topics, run.retrieved)
     return run
 
@@ -291,6 +320,7 @@ async def run_eval(
     results_dir: Path = RESULTS_DIR,
     search_size: int = SEARCH_SET_SIZE,
     retrieval_only: bool = False,
+    max_extraction_s: float | None = None,
 ) -> RunSummary:
     """Run the eval for one adapter and the configured models; score it if it is complete."""
     settings = get_settings()
@@ -346,14 +376,25 @@ async def run_eval(
         for number in range(1, SCREENING_PASSES + 1)
     ]
     screening_runs = [records for records, _ in passes]
-    extraction_run = await _extract_gold_papers(adapter, data_root, extraction_gold, pools, topics)
+    extraction_model = system["models"]["extraction"]
+    if extraction_model != system["models"]["screening"]:
+        _progress(f"warming up extraction model: {extraction_model}")
+        precheck_models([extraction_model], settings.ollama_base_url)
+    extraction_run = await _extract_gold_papers(
+        adapter,
+        data_root,
+        extraction_gold,
+        pools,
+        topics,
+        max_extraction_s=max_extraction_s,
+    )
     timings = Timings(
         screening_pass_s=[seconds for _, seconds in passes],
         screening_papers=sum(len(papers) for papers in inputs.values()),
         retrieval_s=extraction_run.retrieval_s,
         extraction_s=extraction_run.extraction_s,
     )
-    reason = _incomplete_reason(
+    reason = extraction_run.time_guard_error or _incomplete_reason(
         models, settings.ollama_base_url, screening_runs, extraction_run.extraction
     )
     status: RunStatus = "incomplete" if reason else "complete"
@@ -387,10 +428,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run the eval for one pipeline adapter.")
     parser.add_argument("--adapter", default="phase1")
     parser.add_argument("--retrieval-only", action="store_true")
+    parser.add_argument("--max-extraction-s", type=float, default=None)
     args = parser.parse_args(argv)
     try:
         summary = asyncio.run(
-            run_eval(args.adapter, data_dir(), retrieval_only=args.retrieval_only)
+            run_eval(
+                args.adapter,
+                data_dir(),
+                retrieval_only=args.retrieval_only,
+                max_extraction_s=args.max_extraction_s,
+            )
         )
     except (ValueError, RuntimeError, OSError) as exc:
         raise SystemExit(f"error: {exc}") from exc

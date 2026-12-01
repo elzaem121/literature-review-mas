@@ -248,32 +248,34 @@ async def judge_run(
     *,
     repeat: bool = False,
     faithfulness_sha: str | None = None,
+    correctness_only: bool = False,
 ) -> dict[str, int]:
     """Judge a run's found values for faithfulness and its gold-found values for correctness."""
     provenance = RunProvenance.model_validate_json(
         (run_dir / "provenance.json").read_text(encoding="utf-8")
     )
     check_judge_family(judge.tag, provenance.models.values())
-    context = require_context(run_dir)
     extraction = TypeAdapter(dict[str, ExtractionOutput]).validate_json(
         (run_dir / "extraction.json").read_text(encoding="utf-8")
     )
     faithfulness: list[Call] = []
-    for paper_key, output in extraction.items():
-        chunks = [block.text for block in context[paper_key].blocks]
-        faithfulness += [
-            faithfulness_call(
-                judge_id,
-                judge.identity,
-                paper_key,
-                record.field,
-                record.value,
-                chunks,
-                sha=faithfulness_sha,
-            )
-            for record in output.fields
-            if record.status == "found"
-        ]
+    if not correctness_only:
+        context = require_context(run_dir)
+        for paper_key, output in extraction.items():
+            chunks = [block.text for block in context[paper_key].blocks]
+            faithfulness += [
+                faithfulness_call(
+                    judge_id,
+                    judge.identity,
+                    paper_key,
+                    record.field,
+                    record.value,
+                    chunks,
+                    sha=faithfulness_sha,
+                )
+                for record in output.fields
+                if record.status == "found"
+            ]
     correctness: list[Call] = []
     for gold in load_extraction_gold(gold_dir):
         reported = {r.field: r for r in extraction[gold.paper_key].fields if r.status == "found"}
@@ -291,13 +293,18 @@ async def judge_run(
             if field.field in reported
         ]
     base = run_dir / JUDGMENTS_DIR / judge_id
+    targets: tuple[tuple[str, list[Call]], ...] = (
+        ((CORRECTNESS_FILE, correctness),)
+        if correctness_only
+        else ((FAITHFULNESS_FILE, faithfulness), (CORRECTNESS_FILE, correctness))
+    )
     judged = {}
-    for name, calls in ((FAITHFULNESS_FILE, faithfulness), (CORRECTNESS_FILE, correctness)):
+    for name, calls in targets:
         judged[name] = await _judge_file(
             judge, calls, base / name, base / REPEAT_DIR / name, repeat
         )
     return {
-        "faithfulness": len(judged[FAITHFULNESS_FILE]),
+        "faithfulness": len(judged.get(FAITHFULNESS_FILE, {})),
         "correctness": len(judged[CORRECTNESS_FILE]),
         "format_failures": sum(
             "format_failure" in j.flags for file in judged.values() for j in file.values()
@@ -470,6 +477,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--calibration", action="store_true")
     parser.add_argument("--judge")
     parser.add_argument("--repeat", action="store_true")
+    parser.add_argument("--correctness-only", action="store_true")
     parser.add_argument("--set", choices=sorted(SPECS), dest="set_name")
     parser.add_argument(
         "--rescore", metavar="PROMPT_SHA", help="re-score stored verdicts, no calls"
@@ -515,6 +523,7 @@ def main(argv: list[str] | None = None) -> int:
                     selected["judge_id"],
                     repeat=args.repeat,
                     faithfulness_sha=selected["prompt_sha"],
+                    correctness_only=args.correctness_only,
                 )
             )
             print(counts)

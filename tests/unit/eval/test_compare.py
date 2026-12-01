@@ -85,17 +85,27 @@ def judge(
     flags = flags or {}
     key = "verdict" if name == "faithfulness" else "correct"
 
-    def entry(pair: tuple[str, str], verdict: str | None) -> dict:
+    def entry(number: int, pair: tuple[str, str], verdict: str | None) -> dict:
+        if verdict is None:
+            payload = None
+        elif name == "faithfulness":
+            payload = {key: verdict, "support_quote": "", "reason": ""}
+        else:
+            payload = {key: verdict, "reason": ""}
         return {
+            "key": f"key{number}",
             "paper_key": pair[0],
             "field": pair[1],
-            "verdict": None if verdict is None else {key: verdict, "reason": ""},
+            "value": "v",
+            "verdict": payload,
             "flags": flags.get(pair, []),
         }
 
     path = run_dir / "judgments" / JUDGE / f"{name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    stored = {f"key{number}": entry(pair, v) for number, (pair, v) in enumerate(verdicts.items())}
+    stored = {
+        f"key{number}": entry(number, pair, v) for number, (pair, v) in enumerate(verdicts.items())
+    }
     path.write_text(json.dumps(stored), encoding="utf-8")
 
 

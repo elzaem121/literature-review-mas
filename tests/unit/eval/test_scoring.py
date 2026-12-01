@@ -434,3 +434,19 @@ def test_scoring_with_judgments_twice_gives_the_same_results(run_dir: Path, judg
     write_judgments(run_dir, "correctness.json", [(p, f, None) for p, f in FOUND])
 
     assert scored_with(run_dir, judge_file) == scored_with(run_dir, judge_file)
+
+
+def test_correctness_only_judgments_score_correctness_without_faithfulness(
+    run_dir: Path, judge_file: Path
+):
+    write_judgments(
+        run_dir,
+        "correctness.json",
+        [(p, f, {"correct": "yes", "reason": "r"}) for p, f in FOUND],
+    )
+
+    results = scored_with(run_dir, judge_file)
+
+    assert "faithfulness" not in results
+    assert kn(results["correctness"]["pooled"]) == (5, 5)
+    assert kn(results["correctness"]["complete"]["pooled"]) == (5, 5)

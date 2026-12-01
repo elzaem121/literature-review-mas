@@ -2,10 +2,12 @@
 
 from typing import Any, Protocol
 
+from eval.harness.adapters.full_paper import FullPaperThinkAdapter
 from eval.harness.adapters.oracle import (
     OracleAdapter,
     OracleNoThinkAdapter,
     OracleRank1Adapter,
+    OracleThinkAdapter,
 )
 from eval.harness.adapters.phase1 import Phase1Adapter, Phase1K2Adapter, Phase1K3Adapter
 from eval.harness.records import (
@@ -70,6 +72,8 @@ ADAPTERS: dict[str, type[Adapter]] = {
     OracleAdapter.name: OracleAdapter,
     OracleRank1Adapter.name: OracleRank1Adapter,
     OracleNoThinkAdapter.name: OracleNoThinkAdapter,
+    OracleThinkAdapter.name: OracleThinkAdapter,
+    FullPaperThinkAdapter.name: FullPaperThinkAdapter,
 }
 
 

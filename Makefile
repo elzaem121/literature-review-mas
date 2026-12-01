@@ -16,7 +16,7 @@ integration:
 	pytest -m integration
 
 eval-run:
-	REPOSITORY_BACKEND=memory python -m eval.harness.run --adapter $(ADAPTER) $(if $(RETRIEVAL_ONLY),--retrieval-only)
+	REPOSITORY_BACKEND=memory python -m eval.harness.run --adapter $(ADAPTER) $(if $(RETRIEVAL_ONLY),--retrieval-only) $(if $(MAX_EXTRACTION_S),--max-extraction-s $(MAX_EXTRACTION_S))
 
 eval-score:
 	python -m eval.harness.score $(RUN)
@@ -31,7 +31,7 @@ eval-compare:
 	python -m eval.harness.compare --cand $(CAND) $(if $(TARGET),--target $(TARGET)) $(if $(FIX),--fix) $(if $(BASE),--base $(BASE))
 
 eval-judge:
-	python -m eval.harness.judge $(RUN) $(if $(REPEAT),--repeat)
+	python -m eval.harness.judge $(RUN) $(if $(REPEAT),--repeat) $(if $(CORRECTNESS_ONLY),--correctness-only)
 
 eval-calibrate:
 	$(if $(SET),,$(error SET is required, for example SET=calibration_v1))

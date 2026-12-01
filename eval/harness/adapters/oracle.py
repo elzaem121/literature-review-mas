@@ -25,7 +25,6 @@ from eval.harness.records import (
 from eval.harness.text import quote_on_page
 from eval.harness.topics import Topic
 from src.llm.client import get_llm
-from src.llm.prompts import extraction as extraction_prompt
 from src.llm.settings import get_settings
 from src.pipeline.extraction.node import _verify_evidence
 from src.pipeline.extraction.schemas import ExtractedPaperInfo
@@ -191,6 +190,49 @@ class OracleRank1Adapter(OracleAdapter):
         )
 
 
+THINK_MAX_TOKENS = 6144
+
+
+async def extract_with_options(
+    paper: dict[str, Any],
+    blocks: list[ContextBlock],
+    messages: list[dict[str, str]],
+    **options: Any,
+) -> ExtractionOutput:
+    """Run one extraction LLM call with explicit kwargs and verify per-field evidence."""
+    paper_key = paper["openalex_id"]
+    block_dicts = _block_dicts(blocks)
+    try:
+        result = await get_llm("extraction").chat.completions.create(
+            model=get_settings().extraction_model,
+            response_model=ExtractedPaperInfo,
+            messages=messages,
+            temperature=0,
+            **options,
+        )
+    except EXTRACTION_ERRORS as exc:
+        return ExtractionOutput(error=f"{type(exc).__name__}: {exc}")
+    raw = result.model_dump()
+    evidence_by_field = _verify_evidence(result, block_dicts)
+    fields = [
+        FieldRecord(
+            paper_key=paper_key,
+            field=name,
+            status=raw[name]["status"],
+            value=raw[name]["value"] or "",
+            block_id=raw[name]["block_id"],
+            quote=raw[name]["quote"],
+            evidence=(
+                EvidenceRecord.model_validate(evidence_by_field[name])
+                if evidence_by_field[name] is not None
+                else None
+            ),
+        )
+        for name in SCORED_FIELDS
+    ]
+    return ExtractionOutput(fields=fields, raw=raw)
+
+
 class OracleNoThinkAdapter(OracleAdapter):
     """Eval-only diagnostic D-B: CD1 rank-5 oracle with `reasoning_effort='none'` (thinking off)."""
 
@@ -205,39 +247,29 @@ class OracleNoThinkAdapter(OracleAdapter):
         mode: ContextMode = "fields",
     ) -> ExtractionOutput:
         """Extract with thinking disabled via `reasoning_effort='none'`; same schema & evidence."""
-        paper_key = paper["openalex_id"]
-        block_dicts = _block_dicts(blocks)
-        try:
-            result = await get_llm("extraction").chat.completions.create(
-                model=get_settings().extraction_model,
-                response_model=ExtractedPaperInfo,
-                messages=extraction_prompt.build_messages(
-                    research_question=topic.research_question,
-                    title=paper.get("title"),
-                    blocks=block_dicts,
-                    mode=mode,
-                ),
-                temperature=0,
-                reasoning_effort="none",
-            )
-        except EXTRACTION_ERRORS as exc:
-            return ExtractionOutput(error=f"{type(exc).__name__}: {exc}")
-        raw = result.model_dump()
-        evidence_by_field = _verify_evidence(result, block_dicts)
-        fields = [
-            FieldRecord(
-                paper_key=paper_key,
-                field=name,
-                status=raw[name]["status"],
-                value=raw[name]["value"] or "",
-                block_id=raw[name]["block_id"],
-                quote=raw[name]["quote"],
-                evidence=(
-                    EvidenceRecord.model_validate(evidence_by_field[name])
-                    if evidence_by_field[name] is not None
-                    else None
-                ),
-            )
-            for name in SCORED_FIELDS
-        ]
-        return ExtractionOutput(fields=fields, raw=raw)
+        messages = self.messages(paper, blocks, topic, mode=mode)
+        return await extract_with_options(paper, blocks, messages, reasoning_effort="none")
+
+
+class OracleThinkAdapter(OracleAdapter):
+    """Eval-only diagnostic D-C: CD1 rank-5 oracle with thinking ON and a moderate token cap."""
+
+    name = "oracle-think"
+
+    async def extract(
+        self,
+        paper: dict[str, Any],
+        blocks: list[ContextBlock],
+        topic: Topic,
+        *,
+        mode: ContextMode = "fields",
+    ) -> ExtractionOutput:
+        """Extract with thinking enabled (model default) capped at `THINK_MAX_TOKENS`."""
+        messages = self.messages(paper, blocks, topic, mode=mode)
+        return await extract_with_options(paper, blocks, messages, max_tokens=THINK_MAX_TOKENS)
+
+    def provenance(self) -> dict[str, Any]:
+        """Record the thinking cap in `context_settings` for provenance."""
+        base = super().provenance()
+        base["context_settings"] = {"thinking": True, "max_tokens": THINK_MAX_TOKENS}
+        return base

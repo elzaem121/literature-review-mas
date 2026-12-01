@@ -366,38 +366,40 @@ def _judgment_sections(
         return {}
     judge_id = json.loads(judge_file.read_text(encoding="utf-8"))["judge_id"]
     base = outputs_dir / JUDGMENTS_DIR / judge_id
-    if not (base / "faithfulness.json").is_file() or not (base / "correctness.json").is_file():
+    faith_path = base / "faithfulness.json"
+    corr_path = base / "correctness.json"
+    if not faith_path.is_file() and not corr_path.is_file():
         return {}
-    faithfulness = _read_judgments(base / "faithfulness.json")
-    correctness = _read_judgments(base / "correctness.json")
     found = {
         (key, record.field)
         for key, output in extraction.items()
         for record in output.fields
         if record.status == "found"
     }
-    _require_coverage(faithfulness, found, "faithfulness.json")
-    gold_found = {
-        (paper.paper_key, field.field)
-        for paper in gold
-        for field in paper.fields
-        if (paper.paper_key, field.field) in found
-    }
-    _require_coverage(correctness, gold_found, "correctness.json")
-    complete = _judged_ratios(correctness, _is_complete)
-    return {
-        "faithfulness": _judged_ratios(faithfulness, _is_faithful)
-        | {
+    sections: dict[str, Any] = {}
+    if faith_path.is_file():
+        faithfulness = _read_judgments(faith_path)
+        _require_coverage(faithfulness, found, "faithfulness.json")
+        sections["faithfulness"] = _judged_ratios(faithfulness, _is_faithful) | {
             "judge_id": judge_id,
             "quote_not_in_context": sum("quote_not_in_context" in j.flags for j in faithfulness),
-        },
-        "correctness": _judged_ratios(correctness, _is_correct)
-        | {
+        }
+    if corr_path.is_file():
+        correctness = _read_judgments(corr_path)
+        gold_found = {
+            (paper.paper_key, field.field)
+            for paper in gold
+            for field in paper.fields
+            if (paper.paper_key, field.field) in found
+        }
+        _require_coverage(correctness, gold_found, "correctness.json")
+        complete = _judged_ratios(correctness, _is_complete)
+        sections["correctness"] = _judged_ratios(correctness, _is_correct) | {
             "complete": {"pooled": complete["pooled"], "fields": complete["fields"]},
             "judge_id": judge_id,
             "calibrated": False,
-        },
-    }
+        }
+    return sections
 
 
 def _read_judgments(path: Path) -> list[Judgment]:

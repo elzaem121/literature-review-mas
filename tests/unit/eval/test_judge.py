@@ -267,3 +267,16 @@ def test_calibration_and_rescore_need_a_set(flags: list[str], capsys):
         judge_main(flags)
 
     assert "need --set" in capsys.readouterr().err
+
+
+def test_correctness_only_skips_faithfulness_and_does_not_need_context(run_dir: Path):
+    (run_dir / "context.json").unlink()
+    judge = FakeJudge()
+
+    counts = run(judge_run(run_dir, GOLD_DIR, judge, JUDGE_ID, correctness_only=True))
+
+    assert counts == {"faithfulness": 0, "correctness": 5, "format_failures": 0}
+    base = run_dir / "judgments" / JUDGE_ID
+    assert not (base / "faithfulness.json").exists()
+    assert (base / "correctness.json").is_file()
+    assert all(schema is CorrectnessVerdict for _, _, schema in judge.calls)

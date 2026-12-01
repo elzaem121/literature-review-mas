@@ -438,3 +438,55 @@ def test_page_text_from_another_pdf_than_the_gold_file_stops_the_run(
 
     with pytest.raises(ValueError, match="page text of WA1 is from another PDF"):
         run(workspace)
+
+
+def test_time_guard_stops_extraction_after_a_slow_paper_and_marks_run_incomplete(
+    workspace: Path, ollama: list[list[str]], monkeypatch: pytest.MonkeyPatch
+):
+    from eval.harness.adapters.phase1 import Phase1Adapter
+
+    calls: list[str] = []
+
+    async def slow_extract(self, paper, blocks, topic, *, mode="fields"):
+        calls.append(paper["openalex_id"])
+        await asyncio.sleep(0.05)
+        raise AssertionError("should have been cancelled by time guard")
+
+    monkeypatch.setattr(Phase1Adapter, "extract", slow_extract)
+
+    summary = asyncio.run(
+        run_eval(
+            "phase1",
+            workspace / "data",
+            gold_dir=workspace / "gold",
+            topics_dir=workspace / "topics",
+            results_dir=workspace / "results",
+            search_size=SEARCH_SIZE,
+            max_extraction_s=0.01,
+        )
+    )
+
+    assert summary.status == "incomplete"
+    assert "time guard tripped on WA1" in (summary.incomplete_reason or "")
+    assert summary.results_path is None
+    assert calls == ["WA1"]
+    run_dir = workspace / "data" / "outputs" / summary.run_id
+    extraction = read(run_dir / "extraction.json")
+    assert list(extraction) == ["WA1"]
+    assert "TimeGuardError" in extraction["WA1"]["error"]
+
+
+def test_extraction_model_warms_up_after_screening_when_it_differs(
+    workspace: Path, ollama: list[list[str]], monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("EXTRACTION_MODEL", "other-extractor:27b")
+    get_settings.cache_clear()
+
+    summary = run(workspace)
+
+    assert summary.status == "complete"
+    assert ollama == [
+        ["other-extractor:27b", "qwen2.5-coder:7b-ctx16k"],
+        ["other-extractor:27b"],
+        ["other-extractor:27b", "qwen2.5-coder:7b-ctx16k"],
+    ]
