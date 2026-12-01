@@ -1,17 +1,29 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-01 · state as of commit `1f23efa` (a commit cannot name its own hash)
+> Last updated: 2026-12-01 · state as of commit `b4bb62e` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), and Oracle diagnostic (`CD1`) done; Step 5 (Full paper where it fits `CD2`) next. Block A is closed.
-- **Reference run:** `eval/results/20261201T070129-phase1-c071bef.json` (CF, accepted 2026-12-01; unchanged by CD1; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
+- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), and extra diagnostics `D-A` (rank-1 oracle) and `D-B` (`qwen3:14b-ctx16k`, thinking off, rank-5 oracle) done; Step 5 (`CD2`) paused pending owner review of D-A/D-B and correctness-judge findings. Block A is closed.
+- **Reference run:** `eval/results/20261201T070129-phase1-c071bef.json` (CF, accepted 2026-12-01; unchanged by CD1, D-A, and D-B; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
 
-- Block C Step 4 (Oracle diagnostic `CD1`, row `CD1` in `docs/experiments_2b.md`):
+- Block C extra diagnostics `D-A` and `D-B` (eval-only, rows `D-A` and `D-B` in `docs/experiments_2b.md`; reading rules in
+  `docs/decisions.md`; reference unchanged):
+  - **D-A** (`ADAPTER=oracle-r1`, `20261201T082026-oracle-r1-b4bb62e`, gold chunk at rank 1, `qwen2.5-coder:7b-ctx16k`):
+    `correctness` 9/29 (+3 abs / +2 paired vs ref; +2 abs / +2 paired vs CD1, `< +3` bar), `faithfulness` 26/29 (+0 vs
+    ref; -2 vs CD1; all 3 unfaithful are `quote_not_in_context`), `extraction_found` 29/29, evidence 17/29 (58.6%), gold
+    chunk cited 19/29 (vs 10/29 in CD1).
+  - **D-B** (`ADAPTER=oracle-nothink`, `EXTRACTION_MODEL=qwen3:14b-ctx16k`, thinking off via `reasoning_effort="none"`,
+    20 GB / 100% GPU, `20261201T084937-oracle-nothink-b4bb62e`, rank-5 CD1 context): `correctness` 7/29 (7/26 judged; +1
+    abs / +2 paired vs ref; +0 abs / +0 paired vs CD1, `< +4` bar), `faithfulness` 21/26 (-2 vs ref; -4 vs CD1; 4 of 5
+    unfaithful are `quote_not_in_context` flags), `extraction_found` 26/29, evidence 20/26 (76.9%), gold chunk cited
+    17/26. Inspection shows the uncalibrated correctness judge penalized 6–8 accurate/richer 14B answers against the
+    1-sentence `gold_quote`.
+- Block C Step 4 (Oracle diagnostic `CD1`, row `CD1` in `docs/experiments_2b.md`, commit `b4bb62e`):
   - Recorded the CD1 reading rule in `docs/decisions.md` before the run, built `eval/harness/adapters/oracle.py` and
     unit tests (`tests/unit/eval/test_oracle_adapter.py`), updated `docs/architecture.md` and `eval/README.md` (commit
     `1f23efa`).
@@ -37,10 +49,10 @@
 
 ## Next step
 
-- Block C Step 5 (Full paper where it fits `CD2`): 32k extraction and judge models after GPU-memory check, `v2-full`
-  template, `CONTEXT_FULL_PAPER` builder mode, 32k judge calibration (`NO_SELECT=1`), cluster run, judge and reading
-  rule (`docs/designs/phase2b.md` Part 3, Step 5).
-- The owner runs `make eval-sync` to back up `20261201T075035-oracle-1f23efa` and earlier unsynced outputs/judgments.
+- Owner reviews `D-A` and `D-B` (including the uncalibrated correctness-judge findings against 1-sentence `gold_quote`)
+  before starting Block C Step 5 (Full paper where it fits `CD2`).
+- The owner runs `make eval-sync` to back up `20261201T075035-oracle-1f23efa`, `20261201T082026-oracle-r1-b4bb62e`,
+  `20261201T084937-oracle-nothink-b4bb62e`, and earlier unsynced outputs/judgments.
 
 ## Open decisions
 

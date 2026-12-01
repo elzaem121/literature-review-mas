@@ -1,0 +1,496 @@
+{
+  "run_id": "20261201T084937-oracle-nothink-b4bb62e",
+  "status": "complete",
+  "provenance": {
+    "status": "complete",
+    "incomplete_reason": null,
+    "adapter": "oracle-nothink",
+    "git_commit": "b4bb62e",
+    "started_at": "2026-12-01T08:49:37Z",
+    "models": {
+      "search": "qwen2.5-coder:7b-ctx16k",
+      "screening": "qwen2.5-coder:7b-ctx16k",
+      "extraction": "qwen3:14b-ctx16k"
+    },
+    "ollama_digests": {
+      "qwen2.5-coder:7b-ctx16k": "642ce44382006e331e6f274313eec0ab663e15a68a8e6e462a81970418cde893",
+      "qwen3:14b-ctx16k": "6a629a9a71bfe4373d16019651b7bcc7b17b522cf4cfc4c4684f55a714120e42"
+    },
+    "prompt_versions": {
+      "search": "v1",
+      "screening": "v1",
+      "extraction": "v2"
+    },
+    "context_length": 16384,
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "chunker_version": "v1",
+    "retrieval_top_k": 5,
+    "concurrency": 3,
+    "gold_version": "v0",
+    "snapshot_retrieved_at": {
+      "t1_social_media": "2026-11-24T15:09:11Z",
+      "t2_llm_mas_eval": "2026-11-24T15:09:31Z",
+      "t3_mobile_money": "2026-11-24T15:09:56Z"
+    },
+    "context_lengths": {
+      "qwen2.5-coder:7b-ctx16k": 16384,
+      "qwen3:14b-ctx16k": 16384
+    },
+    "model_identities": {
+      "qwen2.5-coder:7b-ctx16k": "dae161e27b0e+b3273d3b96d4",
+      "qwen3:14b-ctx16k": "6a629a9a71bfe4373d16019651b7bcc7b17b522cf4cfc4c4684f55a714120e42"
+    },
+    "ollama_version": "0.40.14",
+    "context_settings": {}
+  },
+  "screening": {
+    "topics": {
+      "t1_social_media": {
+        "table": {
+          "include": {
+            "include": 11,
+            "exclude": 0,
+            "uncertain": 0,
+            "failed": 0
+          },
+          "exclude": {
+            "include": 9,
+            "exclude": 0,
+            "uncertain": 0,
+            "failed": 0
+          },
+          "uncertain": {
+            "include": 0,
+            "exclude": 0,
+            "uncertain": 0,
+            "failed": 0
+          }
+        },
+        "include_recall": {
+          "k": 11,
+          "n": 11,
+          "rate": 1.0
+        },
+        "exclude_recall": {
+          "k": 0,
+          "n": 9,
+          "rate": 0.0
+        },
+        "hard_errors": {
+          "k": 9,
+          "n": 20,
+          "rate": 0.45
+        },
+        "failed": 0,
+        "gold_uncertain_outcomes": {
+          "include": 0,
+          "exclude": 0,
+          "uncertain": 0,
+          "failed": 0
+        }
+      },
+      "t2_llm_mas_eval": {
+        "table": {
+          "include": {
+            "include": 9,
+            "exclude": 0,
+            "uncertain": 0,
+            "failed": 0
+          },
+          "exclude": {
+            "include": 9,
+            "exclude": 1,
+            "uncertain": 0,
+            "failed": 0
+          },
+          "uncertain": {
+            "include": 1,
+            "exclude": 0,
+            "uncertain": 0,
+            "failed": 0
+          }
+        },
+        "include_recall": {
+          "k": 9,
+          "n": 9,
+          "rate": 1.0
+        },
+        "exclude_recall": {
+          "k": 1,
+          "n": 10,
+          "rate": 0.1
+        },
+        "hard_errors": {
+          "k": 9,
+          "n": 19,
+          "rate": 0.47368421052631576
+        },
+        "failed": 0,
+        "gold_uncertain_outcomes": {
+          "include": 1,
+          "exclude": 0,
+          "uncertain": 0,
+          "failed": 0
+        }
+      },
+      "t3_mobile_money": {
+        "table": {
+          "include": {
+            "include": 2,
+            "exclude": 0,
+            "uncertain": 0,
+            "failed": 0
+          },
+          "exclude": {
+            "include": 10,
+            "exclude": 7,
+            "uncertain": 0,
+            "failed": 0
+          },
+          "uncertain": {
+            "include": 1,
+            "exclude": 0,
+            "uncertain": 0,
+            "failed": 0
+          }
+        },
+        "include_recall": {
+          "k": 2,
+          "n": 2,
+          "rate": 1.0
+        },
+        "exclude_recall": {
+          "k": 7,
+          "n": 17,
+          "rate": 0.4117647058823529
+        },
+        "hard_errors": {
+          "k": 10,
+          "n": 19,
+          "rate": 0.5263157894736842
+        },
+        "failed": 0,
+        "gold_uncertain_outcomes": {
+          "include": 1,
+          "exclude": 0,
+          "uncertain": 0,
+          "failed": 0
+        }
+      }
+    },
+    "pooled": {
+      "table": {
+        "include": {
+          "include": 22,
+          "exclude": 0,
+          "uncertain": 0,
+          "failed": 0
+        },
+        "exclude": {
+          "include": 28,
+          "exclude": 8,
+          "uncertain": 0,
+          "failed": 0
+        },
+        "uncertain": {
+          "include": 2,
+          "exclude": 0,
+          "uncertain": 0,
+          "failed": 0
+        }
+      },
+      "include_recall": {
+        "k": 22,
+        "n": 22,
+        "rate": 1.0
+      },
+      "exclude_recall": {
+        "k": 8,
+        "n": 36,
+        "rate": 0.2222222222222222
+      },
+      "hard_errors": {
+        "k": 28,
+        "n": 58,
+        "rate": 0.4827586206896552
+      },
+      "failed": 0,
+      "gold_uncertain_outcomes": {
+        "include": 2,
+        "exclude": 0,
+        "uncertain": 0,
+        "failed": 0
+      }
+    }
+  },
+  "noise": {
+    "flips_total": 0,
+    "flips_gold_include": 0
+  },
+  "search": {
+    "precision_at_10": {
+      "topics": {
+        "t1_social_media": {
+          "k": 7,
+          "n": 10,
+          "rate": 0.7
+        },
+        "t2_llm_mas_eval": {
+          "k": 3,
+          "n": 10,
+          "rate": 0.3
+        },
+        "t3_mobile_money": {
+          "k": 2,
+          "n": 10,
+          "rate": 0.2
+        }
+      },
+      "pooled": {
+        "k": 12,
+        "n": 30,
+        "rate": 0.4
+      }
+    }
+  },
+  "retrieval": {
+    "recall_at_5": {
+      "fields": {
+        "method": {
+          "k": 2,
+          "n": 6,
+          "rate": 0.3333333333333333
+        },
+        "dataset": {
+          "k": 2,
+          "n": 6,
+          "rate": 0.3333333333333333
+        },
+        "task": {
+          "k": 0,
+          "n": 6,
+          "rate": 0.0
+        },
+        "main_findings": {
+          "k": 0,
+          "n": 6,
+          "rate": 0.0
+        },
+        "limitations": {
+          "k": 2,
+          "n": 5,
+          "rate": 0.4
+        }
+      },
+      "pooled": {
+        "k": 6,
+        "n": 29,
+        "rate": 0.20689655172413793
+      }
+    }
+  },
+  "extraction": {
+    "found": {
+      "fields": {
+        "method": {
+          "k": 6,
+          "n": 6,
+          "rate": 1.0
+        },
+        "dataset": {
+          "k": 5,
+          "n": 6,
+          "rate": 0.8333333333333334
+        },
+        "task": {
+          "k": 6,
+          "n": 6,
+          "rate": 1.0
+        },
+        "main_findings": {
+          "k": 5,
+          "n": 6,
+          "rate": 0.8333333333333334
+        },
+        "limitations": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8
+        }
+      },
+      "pooled": {
+        "k": 26,
+        "n": 29,
+        "rate": 0.896551724137931
+      }
+    },
+    "evidence": {
+      "pooled": {
+        "k": 20,
+        "n": 26,
+        "rate": 0.7692307692307693
+      },
+      "fields": {
+        "method": {
+          "k": 5,
+          "n": 6,
+          "rate": 0.8333333333333334
+        },
+        "dataset": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8
+        },
+        "task": {
+          "k": 4,
+          "n": 6,
+          "rate": 0.6666666666666666
+        },
+        "main_findings": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "limitations": {
+          "k": 2,
+          "n": 4,
+          "rate": 0.5
+        }
+      }
+    }
+  },
+  "failures": {
+    "screening_1": 0,
+    "screening_2": 0,
+    "extraction": 0
+  },
+  "timings": {
+    "screening_pass_s": [
+      77.12510816700524,
+      69.20080950000556
+    ],
+    "screening_per_paper_s": 1.21938264722509,
+    "retrieval_per_paper_s": 2.9664072776649846,
+    "extraction_per_paper_s": 20.588604896164423,
+    "retrieval_extraction_per_paper_s": 23.555012173829407
+  },
+  "latency_budget_s": 293.901354585588,
+  "faithfulness": {
+    "pooled": {
+      "k": 21,
+      "n": 26,
+      "rate": 0.8076923076923077
+    },
+    "fields": {
+      "method": {
+        "k": 6,
+        "n": 6,
+        "rate": 1.0
+      },
+      "dataset": {
+        "k": 4,
+        "n": 5,
+        "rate": 0.8
+      },
+      "task": {
+        "k": 5,
+        "n": 6,
+        "rate": 0.8333333333333334
+      },
+      "main_findings": {
+        "k": 3,
+        "n": 5,
+        "rate": 0.6
+      },
+      "limitations": {
+        "k": 3,
+        "n": 4,
+        "rate": 0.75
+      }
+    },
+    "format_failures": 0,
+    "judge_id": "gpt-oss-20b-ctx16k",
+    "quote_not_in_context": 4
+  },
+  "correctness": {
+    "pooled": {
+      "k": 7,
+      "n": 26,
+      "rate": 0.2692307692307692
+    },
+    "fields": {
+      "method": {
+        "k": 3,
+        "n": 6,
+        "rate": 0.5
+      },
+      "dataset": {
+        "k": 0,
+        "n": 5,
+        "rate": 0.0
+      },
+      "task": {
+        "k": 1,
+        "n": 6,
+        "rate": 0.16666666666666666
+      },
+      "main_findings": {
+        "k": 2,
+        "n": 5,
+        "rate": 0.4
+      },
+      "limitations": {
+        "k": 1,
+        "n": 4,
+        "rate": 0.25
+      }
+    },
+    "format_failures": 0,
+    "judge_id": "gpt-oss-20b-ctx16k",
+    "calibrated": false
+  },
+  "context": {
+    "prompt_recall": {
+      "fields": {
+        "method": {
+          "k": 6,
+          "n": 6,
+          "rate": 1.0
+        },
+        "dataset": {
+          "k": 6,
+          "n": 6,
+          "rate": 1.0
+        },
+        "task": {
+          "k": 6,
+          "n": 6,
+          "rate": 1.0
+        },
+        "main_findings": {
+          "k": 6,
+          "n": 6,
+          "rate": 1.0
+        },
+        "limitations": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        }
+      },
+      "pooled": {
+        "k": 29,
+        "n": 29,
+        "rate": 1.0
+      }
+    },
+    "prompt_tokens": {
+      "W4393202030": 6098,
+      "W4405090304": 8868,
+      "W4414975314": 7902,
+      "W4416729275": 8052,
+      "W7127576860": 9368,
+      "W7162423762": 8838
+    }
+  }
+}

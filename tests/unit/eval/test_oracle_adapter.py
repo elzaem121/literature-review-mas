@@ -1,11 +1,21 @@
+import asyncio
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 from eval.harness.adapters import get_adapter
-from eval.harness.adapters.oracle import OracleAdapter, find_gold_chunks
+from eval.harness.adapters.oracle import (
+    OracleAdapter,
+    OracleNoThinkAdapter,
+    OracleRank1Adapter,
+    find_gold_chunks,
+)
 from eval.harness.adapters.phase1 import Phase1Adapter
 from eval.harness.context import prompt_hit
 from eval.harness.records import ContextBlock, Retrieval
+from eval.harness.topics import load_topic
+from src.llm.fake import get_fake_answers
+from src.pipeline.extraction.schemas import ExtractedPaperInfo
 from src.pipeline.ingestion.chunking import CHUNK_SIZE, chunk_pages
 
 
@@ -244,3 +254,117 @@ def test_unknown_paper_and_provenance_are_unchanged(tmp_path: Path):
     assert oracle.retrieve("W_OTHER", pages) == baseline.retrieve("W_OTHER", pages)
     assert oracle.provenance() == baseline.provenance()
     assert isinstance(get_adapter("oracle"), OracleAdapter)
+    assert isinstance(get_adapter("oracle-r1"), OracleRank1Adapter)
+    assert isinstance(get_adapter("oracle-nothink"), OracleNoThinkAdapter)
+
+
+def test_oracle_nothink_passes_reasoning_effort_none_and_verifies_evidence(
+    tmp_path: Path, monkeypatch
+):
+    captured: dict = {}
+    canned = get_fake_answers()[ExtractedPaperInfo]
+
+    async def fake_create(**kwargs):
+        captured.update(kwargs)
+        return canned
+
+    completions = SimpleNamespace(create=fake_create)
+    fake_llm = SimpleNamespace(chat=SimpleNamespace(completions=completions))
+    monkeypatch.setattr("eval.harness.adapters.oracle.get_llm", lambda role: fake_llm)
+
+    gold_dir = _write_gold(tmp_path, [])
+    adapter = OracleNoThinkAdapter(gold_dir=gold_dir)
+    topics_dir = Path(__file__).resolve().parents[2] / "fixtures" / "eval" / "topics"
+    topic = load_topic("ta_mini", topics_dir)
+    blocks = [
+        ContextBlock(
+            block_id="B1",
+            section="method",
+            rank=1,
+            page=1,
+            ordinal=0,
+            text="Semi-structured interviews were conducted with 24 adolescents.",
+        )
+    ]
+
+    output = asyncio.run(adapter.extract({"title": "Study", "openalex_id": "W1"}, blocks, topic))
+
+    assert output.error is None
+    assert captured["reasoning_effort"] == "none"
+    assert captured["temperature"] == 0
+    assert len(output.fields) == 5
+
+
+def test_oracle_rank1_places_missing_and_existing_gold_chunks_at_rank_1(tmp_path: Path):
+    pages = _ten_chunk_pages()
+    baseline = Phase1Adapter().retrieve("W1", pages)
+    method_blocks = [b for b in baseline.blocks if b.section == "method"]
+    dataset_blocks = [b for b in baseline.blocks if b.section == "dataset"]
+
+    # Already present at rank 3 in method -> promoted to rank 1, keeping all 5 blocks.
+    existing_chunk = method_blocks[2]
+    # Missing from dataset -> placed at rank 1, rank-5 dropped, ranks 1..4 shifted to 2..5.
+    dataset_pages = {b.page for b in dataset_blocks}
+    missing_page = next(p for p in range(1, 11) if p not in dataset_pages)
+    missing_quote = f"unique token_{missing_page}"
+
+    gold_dir = _write_gold(
+        tmp_path,
+        [
+            _gold_paper(
+                "W1",
+                [
+                    _field_gold(
+                        "method", existing_chunk.page, f"unique token_{existing_chunk.page}"
+                    ),
+                    _field_gold("dataset", missing_page, missing_quote),
+                ],
+            )
+        ],
+    )
+    oracle_r1 = OracleRank1Adapter(gold_dir=gold_dir).retrieve("W1", pages)
+
+    r1_method = [b for b in oracle_r1.blocks if b.section == "method"]
+    r1_dataset = [b for b in oracle_r1.blocks if b.section == "dataset"]
+
+    assert len(r1_method) == 5
+    assert [b.rank for b in r1_method] == [1, 2, 3, 4, 5]
+    assert r1_method[0].page == existing_chunk.page
+    assert [b.page for b in r1_method[1:]] == [
+        b.page for b in method_blocks if b.page != existing_chunk.page
+    ]
+
+    assert len(r1_dataset) == 5
+    assert [b.rank for b in r1_dataset] == [1, 2, 3, 4, 5]
+    assert r1_dataset[0].page == missing_page
+    assert [b.text for b in r1_dataset[1:]] == [b.text for b in dataset_blocks[:4]]
+    assert prompt_hit(r1_dataset, missing_quote)
+
+
+def test_oracle_rank1_two_chunk_quote_goes_to_ranks_1_and_2(tmp_path: Path, monkeypatch):
+    prefix = "A" * (CHUNK_SIZE - 15)
+    boundary_quote = "START_OF_QUOTE END_OF_QUOTE_NEXT_CHUNK"
+    pages = [f"Filler page {i} text." for i in range(1, 7)]
+    pages[1] = prefix + boundary_quote + " trailing text."
+    chunks = chunk_pages(pages)
+    other_chunks = [c for c in chunks if c.page != 2]
+    method_blocks = [
+        ContextBlock(
+            block_id=f"B{i}", section="method", rank=i, page=c.page, ordinal=c.ordinal, text=c.text
+        )
+        for i, c in enumerate(other_chunks, start=1)
+    ]
+    base = Retrieval(blocks=method_blocks, ranking=[])
+    monkeypatch.setattr(Phase1Adapter, "retrieve", lambda self, pk, pg: base)
+
+    gold_dir = _write_gold(
+        tmp_path, [_gold_paper("W1", [_field_gold("method", 2, boundary_quote)])]
+    )
+    oracle_r1 = OracleRank1Adapter(gold_dir=gold_dir).retrieve("W1", pages)
+
+    r1_method = [b for b in oracle_r1.blocks if b.section == "method"]
+    assert len(r1_method) == 6
+    assert [b.rank for b in r1_method] == [1, 2, 3, 4, 5, 6]
+    assert [(b.page, b.ordinal) for b in r1_method[:2]] == [(2, 1), (2, 2)]
+    assert [b.text for b in r1_method[2:]] == [b.text for b in method_blocks[:4]]
+    assert prompt_hit(r1_method, boundary_quote)
