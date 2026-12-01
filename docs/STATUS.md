@@ -1,21 +1,27 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-01 · state as of commit `1ede5af` (a commit cannot name its own hash)
+> Last updated: 2026-12-01 · state as of commit `1f23efa` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`) and Evidence fix (`CF`) done; Step 4 (Oracle diagnostic `CD1`) adapter and reading rule ready for cluster run. Block A is closed.
-- **Reference run:** `eval/results/20261201T070129-phase1-c071bef.json` (CF, accepted 2026-12-01; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
+- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), and Oracle diagnostic (`CD1`) done; Step 5 (Full paper where it fits `CD2`) next. Block A is closed.
+- **Reference run:** `eval/results/20261201T070129-phase1-c071bef.json` (CF, accepted 2026-12-01; unchanged by CD1; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
 
-- Block C Step 4 prep (Oracle diagnostic `CD1`):
-  - Recorded the CD1 reading rule in `docs/decisions.md` before the run.
-  - Built eval-only `OracleAdapter` (`eval/harness/adapters/oracle.py`), registered it in
-    `eval/harness/adapters/__init__.py`, updated `docs/architecture.md` and `eval/README.md`, and added unit tests
-    (`tests/unit/eval/test_oracle_adapter.py`, updated `tests/unit/eval/test_phase1_adapter.py`).
+- Block C Step 4 (Oracle diagnostic `CD1`, row `CD1` in `docs/experiments_2b.md`):
+  - Recorded the CD1 reading rule in `docs/decisions.md` before the run, built `eval/harness/adapters/oracle.py` and
+    unit tests (`tests/unit/eval/test_oracle_adapter.py`), updated `docs/architecture.md` and `eval/README.md` (commit
+    `1f23efa`).
+  - Cluster run `20261201T075035-oracle-1f23efa`, judged by `gpt-oss-20b-ctx16k` (0 format failures) and re-scored:
+    `prompt_recall` 29/29 (+19), `extraction_found` 29/29 (+1), `faithfulness` 28/29 (+2 paired; 3W/1L), `correctness`
+    7/29 vs reference 6/29 (+1 absolute; paired 5W/4L, +1), evidence share 17/29 (58.6%), latency 180 s (ref screening
+    time, report-only). Reference unchanged.
+  - Reading rule: (1–2) correctness gain +1 < +2 -> retrieval candidates CX2–CX5 drop to at most two (owner picks in
+    Step 7); (3) 22/29 fields still wrong with gold chunk in their own section (extraction errors recorded for block
+    report); (4) 0 chunk-boundary misses (3 quotes spanned 2 same-page chunks and were swapped) -> backlog #32 stays out.
 - Block C Step 3 (evidence fix `CF`, row `CF` in `docs/experiments_2b.md`):
   - Implemented per-field `ExtractedField` schema (`src/pipeline/extraction/schemas.py`), `[Bn p.k]` block labels and
     agent-written `v2` evidence prompt (`src/llm/prompts/extraction.py`), `has_evidence` matcher
@@ -31,10 +37,10 @@
 
 ## Next step
 
-- Block C Step 4 run (Oracle diagnostic `CD1`): run `ADAPTER=oracle` on the cluster against the current reference, judge
-  it, read by the rule, and record row `CD1` in `docs/experiments_2b.md` (never moves the reference).
-- The owner runs `make eval-sync` to back up `20261201T070129-phase1-c071bef` outputs and judgments (plus earlier
-  unsynced files).
+- Block C Step 5 (Full paper where it fits `CD2`): 32k extraction and judge models after GPU-memory check, `v2-full`
+  template, `CONTEXT_FULL_PAPER` builder mode, 32k judge calibration (`NO_SELECT=1`), cluster run, judge and reading
+  rule (`docs/designs/phase2b.md` Part 3, Step 5).
+- The owner runs `make eval-sync` to back up `20261201T075035-oracle-1f23efa` and earlier unsynced outputs/judgments.
 
 ## Open decisions
 
