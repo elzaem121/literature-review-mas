@@ -1,14 +1,35 @@
+"""Extraction node: calls the extraction LLM and verifies per-field evidence."""
+
+from collections.abc import Sequence
+from typing import Any
+
 from src.llm.client import get_llm
-from src.llm.prompts.extraction import ContextMode, build_messages
+from src.llm.prompts.extraction import ContextBlock, ContextMode, build_messages
 from src.llm.settings import get_settings
 from src.llm.tracing import traceable_stage
-from src.pipeline.extraction.schemas import ExtractedPaperInfo
+from src.pipeline.extraction.evidence import has_evidence
+from src.pipeline.extraction.schemas import SCORED_FIELDS, ExtractedField, ExtractedPaperInfo
+
+
+def _verify_evidence(
+    result: ExtractedPaperInfo, blocks: Sequence[ContextBlock]
+) -> dict[str, dict[str, Any] | None]:
+    """Check each scored field's cited block and quote against `blocks`."""
+    evidence: dict[str, dict[str, Any] | None] = {}
+    for field_name in SCORED_FIELDS:
+        answer: ExtractedField = getattr(result, field_name)
+        if answer.status != "found":
+            evidence[field_name] = None
+            continue
+        matched = has_evidence(blocks, answer.block_id, answer.quote)
+        evidence[field_name] = matched.to_dict() if matched is not None else None
+    return evidence
 
 
 async def extract_from_retrieved_chunks(
     paper: dict, research_question: str, mode: ContextMode = "fields"
 ) -> dict:
-    """Extract structured paper info from the context blocks stored on `paper`."""
+    """Extract structured paper info and per-field verified evidence from `paper`'s blocks."""
     paper_info = paper.get("paper", paper)
     context_blocks = paper.get("context_blocks") or paper_info.get("context_blocks") or []
 
@@ -33,6 +54,7 @@ async def extract_from_retrieved_chunks(
             "url": paper_info.get("url"),
         },
         "rag_extraction": result.model_dump(),
+        "evidence": _verify_evidence(result, context_blocks),
     }
 
 

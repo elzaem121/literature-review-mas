@@ -85,7 +85,7 @@ def score(
         "noise": _noise(screening_gold, first, second),
         "search": _search_section(gold_dir, all_gold, snapshots, search_size),
         "retrieval": _retrieval_section(extraction_gold, retrieval),
-        "extraction": _extraction_section(extraction_gold, extraction),
+        "extraction": _extraction_section(extraction_gold, extraction, provenance),
         "failures": {
             "screening_1": _count_failed(first),
             "screening_2": _count_failed(second),
@@ -257,13 +257,48 @@ def _context_section(
     }
 
 
-def _extraction_section(
+def _has_evidence_recording(provenance: RunProvenance) -> bool:
+    """Whether the run's extraction prompt records per-field evidence (v2 and later)."""
+    version = provenance.prompt_versions.get("extraction", "v1")
+    return version != "v1" and not version.startswith("v1-")
+
+
+def _evidence_section(
     gold: list[ExtractionGold], extraction: dict[str, ExtractionOutput]
+) -> dict[str, Any]:
+    """Share of reported `found` values with verified evidence, pooled and per field."""
+    found_records = [
+        record
+        for paper in gold
+        for record in _for_paper(extraction, paper.paper_key, "extraction.json").fields
+        if record.status == "found"
+    ]
+    return {
+        "pooled": ratio(sum(r.evidence is not None for r in found_records), len(found_records)),
+        "fields": {
+            name: ratio(
+                sum(r.evidence is not None for r in found_records if r.field == name),
+                sum(1 for r in found_records if r.field == name),
+            )
+            for name in SCORED_FIELDS
+        },
+    }
+
+
+def _extraction_section(
+    gold: list[ExtractionGold],
+    extraction: dict[str, ExtractionOutput],
+    provenance: RunProvenance,
 ) -> dict[str, Any]:
     def found(paper: ExtractionGold, field: ExtractionFieldGold) -> bool:
         return field_found(_for_paper(extraction, paper.paper_key, "extraction.json"), field)
 
-    return {"found": _field_ratios(gold, found)}
+    evidence: Any = (
+        _evidence_section(gold, extraction)
+        if _has_evidence_recording(provenance)
+        else "not measured"
+    )
+    return {"found": _field_ratios(gold, found), "evidence": evidence}
 
 
 def _for_paper[T](by_paper: dict[str, T], paper_key: str, file_name: str) -> T:

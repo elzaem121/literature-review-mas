@@ -48,7 +48,7 @@ def test_build_context_orders_sections_assigns_sequential_ids_and_keeps_cross_fi
     built = build_context(repository, paper_id)
 
     assert built.mode == "fields"
-    assert built.prompt_version == "v1"
+    assert built.prompt_version == "v2"
     assert [b["block_id"] for b in built.blocks] == [f"B{i}" for i in range(1, 16)]
     assert [b["section"] for b in built.blocks] == [
         field for field in FIELD_ORDER for _ in range(3)
@@ -108,7 +108,7 @@ def test_build_context_breaks_distance_ties_by_ordinal_and_caps_at_top_k(monkeyp
     assert [b["rank"] for b in method_blocks] == list(range(1, RETRIEVAL_TOP_K + 1))
 
 
-def test_build_messages_reproduces_the_captured_v1_extraction_prompt_byte_for_byte():
+def test_build_messages_renders_every_block_with_its_id_and_page_in_section_order():
     retrieval = json.loads(
         (FIXTURES / "eval" / "runs" / "complete" / "retrieval.json").read_text("utf-8")
     )
@@ -129,5 +129,8 @@ def test_build_messages_reproduces_the_captured_v1_extraction_prompt_byte_for_by
 
     messages = build_messages("RQ", "T", blocks, mode="fields")
 
-    expected = (FIXTURES / "v1_extraction_prompt.txt").read_text("utf-8")
-    assert messages[1]["content"] == expected
+    user_prompt = messages[1]["content"]
+    positions = [user_prompt.index(f"[{b['block_id']} p.{b['page']}]\n{b['text']}") for b in blocks]
+    assert positions == sorted(positions)
+    assert '"status": "found" or "not_found",' in user_prompt
+    assert '"block_id": "Bn" or null,' in user_prompt

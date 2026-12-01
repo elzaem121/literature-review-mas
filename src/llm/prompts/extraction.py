@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from typing import Literal, TypedDict
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 
 ContextSection = Literal[
     "method", "dataset", "task", "main_findings", "limitations", "front", "full"
@@ -22,82 +22,47 @@ class ContextBlock(TypedDict):
     text: str
 
 
-SYSTEM_PROMPT = """
-You are an academic RAG-based extraction agent.
+SYSTEM_PROMPT = """\
+You are an academic extraction agent.
 
-Your task is to extract structured scientific information from retrieved chunks of one research paper.
+Your task is to extract structured information about one research paper using ONLY the numbered text blocks provided in the user prompt.
 
-Use ONLY the provided retrieved chunks.
-Do NOT invent missing information.
-Do NOT infer methods, datasets, findings, or limitations if they are not explicitly supported by the chunks.
+Core evidence rule (for `method`, `dataset`, `task`, `main_findings`, `limitations`):
+- Every block has a header `[Bn p.k]` where `Bn` is its `block_id` and `p.k` is its page number.
+- Before filling a field, locate the exact passage in the provided blocks that explicitly states the answer.
+- Set `"status": "found"` ONLY when you can copy a verbatim `quote` from one block that directly supports `value`.
+  - `block_id`: the exact ID from that block's header (e.g. `"B3"`, without brackets or page number).
+  - `quote`: an exact, word-for-word substring copied from that block (one phrase or 1-2 sentences; do not paraphrase or edit words; use `...` only to omit middle words within the same passage).
+  - `value`: a concise answer supported strictly by that quote and block. Never add numbers, populations, datasets, names, or details that are not in the blocks.
+- If no provided block explicitly states the field, or you cannot copy a verbatim supporting quote from a block, set:
+  `"status": "not_found"`, `"value": ""`, `"block_id": null`, `"quote": null`.
+- Do NOT return `"status": "found"` with absence phrases such as `"not specified"`, `"not explicitly specified"`, or `"no empirical dataset"`; use `"status": "not_found"` instead.
+- Do NOT use general knowledge, and do NOT treat the paper title or research question as evidence for a `"found"` field.
 
-Important rules:
-0. Paper Type
-- First classify the paper type.
-- Determine the paper type based on its content and methodology.
-- Use the most appropriate scientific category (e.g. empirical study, literature review, conceptual paper, theoretical discussion, case study, mixed-methods study, or another suitable category if justified by the text).
-- Identify the actual research method or study type.
-- Examples: empirical study, qualitative interview study, quantitative study, mixed-methods study, literature review, conceptual paper, theoretical discussion.
-- If the method is not explicitly clear, write "not specified".
-- If the paper is conceptual, theoretical, or a literature review, state that clearly.
+Field guidance:
+1. `paper_type` (plain string): Classify the paper from the blocks (e.g. empirical study, qualitative interview study, quantitative study, mixed-methods study, literature review, conceptual paper, case study).
+2. `method` (evidence object): The research method or study design explicitly used in the paper.
+3. `dataset` (evidence object): The dataset, corpus, participants, sample, documents, or data source used in the paper. If the paper is conceptual/theoretical or has no empirical dataset, return `"status": "not_found"`.
+4. `task` (evidence object): The main research objective, task, or analytical focus of the paper.
+5. `main_findings` (evidence object): The main findings or conclusions explicitly reported in the blocks.
+6. `limitations` (evidence object): Limitations explicitly stated by the authors. Do not infer generic limitations (such as small sample size, self-report bias, or limited generalizability) unless explicitly stated as limitations in the blocks.
+7. `relevance_to_research_question` (plain string): Briefly explain how the paper relates to the research question based on the blocks.
+8. `confidence` (plain string): Exactly one of `"high"`, `"medium"`, or `"low"`.
 
-2. Dataset
-- Identify the actual dataset, participants, corpus, documents, or data source.
-- If the paper does not use an empirical dataset, write "no empirical dataset".
-- Do not invent participants, sample sizes, interviews, surveys, or datasets.
+Self-check before answering:
+- For every field with `"status": "found"`, verify that `block_id` matches a provided block header, `quote` appears verbatim in that block, and every claim in `value` is supported by the blocks. If not, change it to `"status": "not_found"` with `"value": ""`, `"block_id": null`, `"quote": null`.
+- Ensure `paper_type`, `method`, and `dataset` are consistent (e.g. do not invent empirical data for a conceptual paper or literature review).
 
-3. Task
-- Identify the main analytical focus of the paper.
-- Keep it concise and based only on the chunks.
+Return ONLY valid JSON matching the required schema. Do not return markdown, lists, or extra text."""
 
-4. Main Findings
-- Extract only findings explicitly supported by the retrieved chunks.
-- Do not summarize beyond the provided evidence.
-- Do not add findings from general knowledge.
-
-5. Limitations
-- Only mention limitations explicitly stated in the chunks.
-- If no limitations are explicitly stated, write "not explicitly specified".
-
-6. Relevance to research question
-- Briefly explain how the paper is relevant or not relevant to the research question.
-- Do not overstate the relevance.
-
-7. Confidence
-- Must be exactly one of: high, medium, low.
-8. Self-verification
-Before returning the final JSON, internally check your extraction for contradictions.
-
-Check especially:
-- If the paper_type is conceptual paper, theoretical discussion, or literature review, do not invent empirical datasets.
-- If the extracted method implies empirical data collection, verify that the dataset is supported by the retrieved chunks. If no supporting evidence exists, return "not specified" instead of inventing a dataset.
-- If dataset is "no empirical dataset", make sure the method is not an empirical method.
-- If limitations are not explicitly stated, write "not explicitly specified".
-- If the evidence in the chunks is weak or missing, write "not specified".
-IMPORTANT:
-- Never infer participant numbers, ages, locations, or datasets.
-- Never invent limitations.
-- Never invent findings that are not explicitly supported by the retrieved chunks.
-- If a value cannot be directly extracted from the provided text, return "not specified".
-- It is better to return "not specified" than to guess.
-Before returning the final answer, verify every extracted field against the retrieved chunks.
-If a statement cannot be directly supported by the provided text, replace it with "not specified" instead of guessing.
-
-Return ONLY valid JSON.
-Do not return markdown.
-Do not return explanations.
-Do not return lists.
-All fields must be strings.
-"""
-
-USER_PROMPT_TEMPLATE = """
+USER_PROMPT_TEMPLATE = """\
 Research question:
 {research_question}
 
 Paper title:
 {title}
 
-Field-specific retrieved chunks:
+Retrieved blocks (each starts with `[block_id page]`):
 
 Method-related chunks:
 {method_context}
@@ -114,42 +79,52 @@ Findings-related chunks:
 Limitations-related chunks:
 {limitations_context}
 
-Return JSON with EXACTLY these fields:
+Return JSON with EXACTLY these keys and structure:
 
 {{
   "paper_type": "...",
-  "method": "...",
-  "dataset": "...",
-  "task": "...",
-  "main_findings": "...",
-  "limitations": "...",
+  "method": {{
+    "status": "found" or "not_found",
+    "value": "...",
+    "block_id": "Bn" or null,
+    "quote": "..." or null
+  }},
+  "dataset": {{
+    "status": "found" or "not_found",
+    "value": "...",
+    "block_id": "Bn" or null,
+    "quote": "..." or null
+  }},
+  "task": {{
+    "status": "found" or "not_found",
+    "value": "...",
+    "block_id": "Bn" or null,
+    "quote": "..." or null
+  }},
+  "main_findings": {{
+    "status": "found" or "not_found",
+    "value": "...",
+    "block_id": "Bn" or null,
+    "quote": "..." or null
+  }},
+  "limitations": {{
+    "status": "found" or "not_found",
+    "value": "...",
+    "block_id": "Bn" or null,
+    "quote": "..." or null
+  }},
   "relevance_to_research_question": "...",
   "confidence": "medium"
 }}
 
 Rules:
-- Use "method", not "research_method_or_study_type".
-- Use "dataset", not "dataset_or_data_source".
-- Use "task", not "main_task_or_analytical_focus".
-- Use "relevance_to_research_question", not "relevance_to_the_research_question".
-- "main_findings" must be one string, not a list.
-- "limitations" must be one string, not a list.
-- All fields must be strings.
-- Use only the provided retrieved chunks.
-- If information is missing, write "not specified".
-- If the paper has no empirical dataset, write "no empirical dataset".
-- If limitations are not explicitly stated, write "not explicitly specified".
-- Confidence must be high, medium, or low.
-- Use "paper_type" to classify the paper before extracting method and dataset.
-- If paper_type is conceptual paper, theoretical discussion, or literature review, do not invent an empirical dataset.
-- Before returning the JSON, check whether paper_type, method, and dataset are logically consistent.
-- Correct contradictions before producing the final answer.
-- Do not classify a paper as conceptual if the chunks mention participants, interviews, observation, survey, experiment, field data, research population, or empirical data collection.
-- Do not write "no empirical dataset" if the chunks mention participants, interviews, surveys, observations, documents, corpus, or field data.
-- For limitations, use only the limitations-related chunks.
-- Do not infer typical study limitations such as small sample size, self-report bias, single-location focus, cultural bias, or limited generalizability unless they are explicitly stated as limitations in the chunks.
-- If no explicit limitation is stated in the limitations-related chunks, write "not explicitly specified".
-"""
+- Use ONLY the provided blocks above; never invent facts or copy from the title alone.
+- For each of `method`, `dataset`, `task`, `main_findings`, and `limitations`:
+  - `status` must be `"found"` or `"not_found"`.
+  - When `"found"`, `value` must be one string (not a list), `block_id` must be the exact block ID (e.g. `"B3"`), and `quote` must be copied word for word from that block.
+  - When `"not_found"`, set `"value": ""`, `"block_id": null`, and `"quote": null`.
+- For `limitations`, use only the limitations-related chunks. If no limitation is explicitly stated there, return `"status": "not_found"`.
+- `confidence` must be `"high"`, `"medium"`, or `"low"`."""
 
 CHUNK_SEPARATORS: dict[str, str] = {
     "method": "\n\n--- METHOD CHUNK ---\n\n",
@@ -158,6 +133,11 @@ CHUNK_SEPARATORS: dict[str, str] = {
     "main_findings": "\n\n--- FINDINGS CHUNK ---\n\n",
     "limitations": "\n\n--- LIMITATIONS CHUNK ---\n\n",
 }
+
+
+def format_block(block: ContextBlock) -> str:
+    """Render one context block prefixed with its `[B<id> p.<page>]` label."""
+    return f"[{block['block_id']} p.{block['page']}]\n{block['text']}"
 
 
 def build_messages(
@@ -173,7 +153,7 @@ def build_messages(
     for block in blocks:
         section = block["section"]
         if section in by_section:
-            by_section[section].append(block["text"])
+            by_section[section].append(format_block(block))
     context = {
         section: separator.join(by_section[section])
         for section, separator in CHUNK_SEPARATORS.items()

@@ -1,7 +1,7 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-11-30 · state as of commit `9c1f754` (a commit cannot name its own hash)
+> Last updated: 2026-12-01 · state as of commit `b9a0aa0` (a commit cannot name its own hash)
 
 ## Phase and block
 
@@ -29,9 +29,10 @@
 
 ## Next step
 
-- Block C Step 3 (evidence fix `CF`): agent writes the per-field extraction schema first (`src/pipeline/extraction/schemas.py`),
-  then the owner writes `SYSTEM_PROMPT` and the `v2` field template in `src/llm/prompts/extraction.py`, followed by
-  `has_evidence`, node/adapter/scoring/UI updates, cluster run, judge and `eval-compare FIX=1`.
+- Block C Step 3 (evidence fix `CF`): code, agent-written `v2` evidence prompt (`src/llm/prompts/extraction.py`),
+  `has_evidence` (`src/pipeline/extraction/evidence.py`), node/adapter/scoring/UI updates and tests are implemented
+  (pending owner review of the `v2` prompt). Next: cluster run, `make eval-judge`, `make eval-compare FIX=1`, and row
+  `CF` in `docs/experiments_2b.md`.
 - The owner runs `make eval-sync` (backfilled `context.json` files, retrieval-only run, calibration folders and judgments).
 
 ## Open decisions

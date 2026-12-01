@@ -48,3 +48,70 @@ def test_polling_continues_while_running_then_stops_on_error(monkeypatch: pytest
     app = _run_ui(monkeypatch, [_response(200, running), _response(200, failed)])
 
     assert app.error[0].value == "Pipeline failed: boom"
+
+
+def test_completed_extraction_table_shows_field_values_with_evidence_pages(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    completed = {
+        "current_step": "completed",
+        "status_message": "Done",
+        "raw_papers_count": 1,
+        "screening_results": {"included_papers": [], "excluded_papers": [], "uncertain_papers": []},
+        "extracted_papers": [
+            {
+                "paper": {"title": "Teen Study"},
+                "rag_extraction": {
+                    "paper_type": "empirical study",
+                    "method": {
+                        "status": "found",
+                        "value": "semi-structured interviews",
+                        "block_id": "B1",
+                        "quote": "interviews",
+                    },
+                    "dataset": {
+                        "status": "found",
+                        "value": "20 adolescents",
+                        "block_id": "B2",
+                        "quote": "unmatched",
+                    },
+                    "task": {"status": "not_found", "value": "", "block_id": None, "quote": None},
+                    "main_findings": {
+                        "status": "found",
+                        "value": "belonging",
+                        "block_id": "B3",
+                        "quote": "belonging",
+                    },
+                    "limitations": {
+                        "status": "not_found",
+                        "value": "",
+                        "block_id": None,
+                        "quote": None,
+                    },
+                    "relevance_to_research_question": "Relevant",
+                    "confidence": "medium",
+                },
+                "evidence": {
+                    "method": {"block_id": "B1", "quote": "interviews", "page": 2, "ordinal": 1},
+                    "dataset": None,
+                    "task": None,
+                    "main_findings": {
+                        "block_id": "B3",
+                        "quote": "belonging",
+                        "page": 4,
+                        "ordinal": 5,
+                    },
+                    "limitations": None,
+                },
+            }
+        ],
+    }
+
+    app = _run_ui(monkeypatch, [_response(200, completed)])
+
+    df = app.dataframe[0].value
+    assert df.loc[0, "Method"] == "semi-structured interviews (p. 2)"
+    assert df.loc[0, "Dataset"] == "20 adolescents"
+    assert df.loc[0, "Task"] == "not found"
+    assert df.loc[0, "Main Findings"] == "belonging (p. 4)"
+    assert df.loc[0, "Limitations"] == "not found"

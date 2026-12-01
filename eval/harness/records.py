@@ -81,13 +81,25 @@ class Retrieval(BaseModel):
     prompt_version: str = "v1"
 
 
+class EvidenceRecord(BaseModel):
+    """Verified evidence for one extracted field: the cited block, quote, page and ordinal."""
+
+    block_id: str
+    quote: str
+    page: int = Field(ge=1)
+    ordinal: int = Field(ge=0)
+
+
 class FieldRecord(BaseModel):
-    """The extractor's answer for one scored field, reduced to a status and its value text."""
+    """The extractor's answer for one scored field, with optional v2 evidence fields."""
 
     paper_key: str
     field: ScoredField
     status: FieldStatus
     value: str
+    block_id: str | None = None
+    quote: str | None = None
+    evidence: EvidenceRecord | None = None
 
 
 class ExtractionOutput(BaseModel):

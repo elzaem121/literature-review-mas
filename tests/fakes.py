@@ -1,7 +1,11 @@
 """Canned fake-LLM answers for the pipeline's response models, registered by tests/conftest.py."""
 
 from src.llm.fake import Messages, Registry
-from src.pipeline.extraction.schemas import ExtractedPaperInfo, ExtractionConfidence
+from src.pipeline.extraction.schemas import (
+    ExtractedField,
+    ExtractedPaperInfo,
+    ExtractionConfidence,
+)
 from src.pipeline.screening.screening_schemas import PaperScreeningResult, ScreeningDecision
 from src.pipeline.search.schemas import AcademicQueryExpansionSchema
 
@@ -40,11 +44,36 @@ def default_registry() -> Registry:
         PaperScreeningResult: _screen,
         ExtractedPaperInfo: ExtractedPaperInfo(
             paper_type="qualitative interview study",
-            method="semi-structured interviews",
-            dataset="interviews with adolescents",
-            task="how adolescents experience social media",
-            main_findings="Adolescents use social media to negotiate identity and belonging.",
-            limitations="not explicitly specified",
+            method=ExtractedField(
+                status="found",
+                value="semi-structured interviews",
+                block_id="B1",
+                quote="We interviewed twenty adolescents.",
+            ),
+            dataset=ExtractedField(
+                status="found",
+                value="interviews with adolescents",
+                block_id="B1",
+                quote="We interviewed twenty adolescents.",
+            ),
+            task=ExtractedField(
+                status="found",
+                value="how adolescents experience social media",
+                block_id="B1",
+                quote="We interviewed twenty adolescents.",
+            ),
+            main_findings=ExtractedField(
+                status="found",
+                value="Adolescents use social media to negotiate identity and belonging.",
+                block_id="B1",
+                quote="We interviewed twenty adolescents.",
+            ),
+            limitations=ExtractedField(
+                status="not_found",
+                value="",
+                block_id=None,
+                quote=None,
+            ),
             relevance_to_research_question="Directly addresses the research question.",
             confidence=ExtractionConfidence.MEDIUM,
         ),

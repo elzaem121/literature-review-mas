@@ -3,7 +3,6 @@
 This is the only harness module that imports the pipeline from `src`.
 """
 
-import string
 from typing import Any
 
 import openai
@@ -13,9 +12,9 @@ from eval.harness.records import (
     SCORED_FIELDS,
     ContextBlock,
     ContextMode,
+    EvidenceRecord,
     ExtractionOutput,
     FieldRecord,
-    FieldStatus,
     Retrieval,
     RetrievedChunk,
     ScreeningRecord,
@@ -43,22 +42,12 @@ SEARCH_TARGET_OUTPUT_COUNT = 25
 SEARCH_MIN_CITATIONS = 0
 # `screening_node` builds its agent with this limit; the provenance reports it.
 SCREENING_CONCURRENCY = 3
-NOT_FOUND_PREFIXES = ("not specified", "not explicitly specified", "not mentioned", "not stated")
-NOT_FOUND_VALUES = ("no empirical dataset",)
 SCREENING_BUCKETS = {
     "included_papers": "include",
     "excluded_papers": "exclude",
     "uncertain_papers": "uncertain",
 }
 EXTRACTION_ERRORS = (openai.OpenAIError, InstructorError, PromptTruncatedError)
-
-
-def v1_status(value: str) -> FieldStatus:
-    """Read a status out of v1's free text: absence phrases and an empty value are `not_found`."""
-    text = value.strip().lower().rstrip(string.punctuation + string.whitespace)
-    if not text or text.startswith(NOT_FOUND_PREFIXES) or text in NOT_FOUND_VALUES:
-        return "not_found"
-    return "found"
 
 
 async def reported_prompt_tokens(messages: list[dict[str, str]]) -> int:
@@ -198,9 +187,20 @@ class Phase1Adapter:
         except EXTRACTION_ERRORS as exc:
             return ExtractionOutput(error=f"{type(exc).__name__}: {exc}")
         raw = result["rag_extraction"]
+        evidence_by_field = result["evidence"]
         fields = [
             FieldRecord(
-                paper_key=paper_key, field=name, status=v1_status(raw[name]), value=raw[name]
+                paper_key=paper_key,
+                field=name,
+                status=raw[name]["status"],
+                value=raw[name]["value"] or "",
+                block_id=raw[name]["block_id"],
+                quote=raw[name]["quote"],
+                evidence=(
+                    EvidenceRecord.model_validate(evidence_by_field[name])
+                    if evidence_by_field[name] is not None
+                    else None
+                ),
             )
             for name in SCORED_FIELDS
         ]

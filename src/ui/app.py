@@ -66,6 +66,18 @@ with st.sidebar.form("protocol_form", clear_on_submit=False):
 # ---------------------------------------------------------
 # 3. HELPER FUNCTIONS (Formatting & UI)
 # ---------------------------------------------------------
+def format_extracted_field(answer, evidence) -> str:
+    """Format one scored field's value with its verified page number when available."""
+    if isinstance(answer, dict):
+        if answer.get("status") == "not_found":
+            return "not found"
+        value = answer.get("value") or "N/A"
+        if isinstance(evidence, dict) and evidence.get("page") is not None:
+            return f"{value} (p. {evidence['page']})"
+        return value
+    return answer or "N/A"
+
+
 def flatten_papers(raw_papers_list):
     """Flattens nested dicts into flat rows for beautiful dataframes"""
     flat_list = []
@@ -230,16 +242,25 @@ if "results" in st.session_state and st.session_state.results:
         for item in extracted_data:
             paper_info = item.get("paper", {})
             rag_info = item.get("rag_extraction", {})
+            evidence_info = item.get("evidence", {})
 
             table_data.append(
                 {
                     "Titel": paper_info.get("title", "N/A"),
                     "Paper Type": rag_info.get("paper_type", "N/A"),
-                    "Method": rag_info.get("method", "N/A"),
-                    "Dataset": rag_info.get("dataset", "N/A"),
-                    "Task": rag_info.get("task", "N/A"),
-                    "Main Findings": rag_info.get("main_findings", "N/A"),
-                    "Limitations": rag_info.get("limitations", "N/A"),
+                    "Method": format_extracted_field(
+                        rag_info.get("method"), evidence_info.get("method")
+                    ),
+                    "Dataset": format_extracted_field(
+                        rag_info.get("dataset"), evidence_info.get("dataset")
+                    ),
+                    "Task": format_extracted_field(rag_info.get("task"), evidence_info.get("task")),
+                    "Main Findings": format_extracted_field(
+                        rag_info.get("main_findings"), evidence_info.get("main_findings")
+                    ),
+                    "Limitations": format_extracted_field(
+                        rag_info.get("limitations"), evidence_info.get("limitations")
+                    ),
                     "Confidence": rag_info.get("confidence", "N/A"),
                 }
             )

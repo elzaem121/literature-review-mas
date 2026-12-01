@@ -12,15 +12,14 @@ from eval.harness.adapters.phase1 import (
     Phase1Adapter,
     Phase1K2Adapter,
     Phase1K3Adapter,
-    v1_status,
 )
 from eval.harness.gold import load_page_text
 from eval.harness.ollama_check import is_infrastructure_error
-from eval.harness.records import SCORED_FIELDS, ContextBlock
+from eval.harness.records import SCORED_FIELDS, ContextBlock, EvidenceRecord
 from eval.harness.topics import Topic, load_topic
 from src.llm.fake import get_fake_answers, set_fake_answers
 from src.llm.ollama import PromptTruncatedError
-from src.pipeline.extraction.schemas import ExtractedPaperInfo
+from src.pipeline.extraction.schemas import ExtractedField, ExtractedPaperInfo
 from src.pipeline.ingestion.chunking import chunk_pages
 from src.pipeline.retrieval.context import RETRIEVAL_TOP_K
 from src.pipeline.retrieval.queries import FIELD_ORDER, FIELD_QUERIES
@@ -42,55 +41,6 @@ def pages() -> list[str]:
 
 def run[T](coroutine: Any) -> T:
     return asyncio.run(coroutine)
-
-
-@pytest.mark.parametrize(
-    "value",
-    [
-        "not specified",
-        "Not specified",
-        "  NOT SPECIFIED  ",
-        "not specified in the chunks",
-        "not explicitly specified",
-        "Not explicitly specified.",
-        "not mentioned",
-        "not stated",
-        "no empirical dataset",
-        "No empirical dataset",
-        "",
-        "   ",
-    ],
-)
-def test_v1_absence_phrases_and_an_empty_value_are_not_found(value: str):
-    assert v1_status(value) == "not_found"
-
-
-@pytest.mark.parametrize(
-    "value",
-    [
-        "No empirical dataset.",
-        "no empirical dataset!",
-        "No empirical dataset .",
-        "Not specified.",
-        "Not stated;",
-        "...",
-    ],
-)
-def test_trailing_punctuation_does_not_hide_an_absence_phrase(value: str):
-    assert v1_status(value) == "not_found"
-
-
-@pytest.mark.parametrize(
-    "value",
-    [
-        "semi-structured interviews",
-        "Interviews with twenty adolescents",
-        "No empirical dataset was collected, but a corpus of 40 papers was read",
-        "The authors do not state a specific limitation, but note the small sample",
-    ],
-)
-def test_any_other_v1_value_is_found(value: str):
-    assert v1_status(value) == "found"
 
 
 def test_the_retrieval_field_keys_are_exactly_the_pipelines_and_cover_the_scored_fields():
@@ -153,7 +103,7 @@ def test_the_provenance_names_the_models_prompts_and_retrieval_settings(
             "screening": "other-model:1b",
             "extraction": "qwen2.5-coder:7b-ctx16k",
         },
-        "prompt_versions": {"search": "v1", "screening": "v1", "extraction": "v1"},
+        "prompt_versions": {"search": "v1", "screening": "v1", "extraction": "v2"},
         "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
         "chunker_version": "v1",
         "retrieval_top_k": 5,
@@ -230,7 +180,7 @@ def test_retrieve_gives_every_chunk_its_page_ordinal_and_rank(pages: list[str]):
     by_ordinal = {chunk.ordinal: chunk for chunk in chunk_pages(pages)}
     assert {chunk.field for chunk in chunks} == set(SCORED_FIELDS)
     assert retrieved.mode == "fields"
-    assert retrieved.prompt_version == "v1"
+    assert retrieved.prompt_version == "v2"
     for chunk in chunks:
         source = by_ordinal[chunk.ordinal]
         assert (chunk.paper_key, chunk.page, chunk.text) == ("WA1", source.page, source.text)
@@ -258,8 +208,29 @@ def test_retrieve_rejects_a_paper_without_text():
 
 def test_extract_maps_the_scored_fields_and_keeps_the_raw_answer(topic: Topic, pages: list[str]):
     adapter = Phase1Adapter()
+    blocks = adapter.retrieve("WA1", pages).blocks
+    cited = blocks[0]
+    quote = cited.text[:40].strip()
+    answers = get_fake_answers()
+    canned = answers[ExtractedPaperInfo].model_copy(
+        update={
+            "method": ExtractedField(
+                status="found",
+                value="semi-structured interviews",
+                block_id=cited.block_id,
+                quote=quote,
+            ),
+            "dataset": ExtractedField(
+                status="found",
+                value="interviews with adolescents",
+                block_id="B999",
+                quote="unmatched quote",
+            ),
+        }
+    )
+    set_fake_answers({**answers, ExtractedPaperInfo: canned})
 
-    output = run(adapter.extract(PAPER, adapter.retrieve("WA1", pages).blocks, topic))
+    output = run(adapter.extract(PAPER, blocks, topic))
 
     assert output.error is None
     assert [(f.field, f.status) for f in output.fields] == [
@@ -269,9 +240,19 @@ def test_extract_maps_the_scored_fields_and_keeps_the_raw_answer(topic: Topic, p
         ("main_findings", "found"),
         ("limitations", "not_found"),
     ]
-    assert output.fields[0].value == "semi-structured interviews"
-    assert output.fields[0].paper_key == "WA1"
-    assert output.raw["limitations"] == "not explicitly specified"
+    method, dataset, limitations = output.fields[0], output.fields[1], output.fields[4]
+    assert method.value == "semi-structured interviews"
+    assert method.paper_key == "WA1"
+    assert method.block_id == cited.block_id
+    assert method.quote == quote
+    assert method.evidence == EvidenceRecord(
+        block_id=cited.block_id, quote=quote, page=cited.page, ordinal=cited.ordinal
+    )
+    assert dataset.block_id == "B999" and dataset.quote == "unmatched quote"
+    assert dataset.evidence is None
+    assert limitations.value == "" and limitations.block_id is None and limitations.quote is None
+    assert limitations.evidence is None
+    assert output.raw["limitations"]["status"] == "not_found"
     assert output.raw["paper_type"] == "qualitative interview study"
 
 

@@ -14,7 +14,7 @@ src/
     screening/  per-paper include/exclude/uncertain classification
     ingestion/  PDF download (pdf.py), chunking (chunking.py), and the graph node (node.py)
     retrieval/  context builder (context.py), field queries (queries.py), embeddings (embedding.py)
-    extraction/ RAG-based structured extraction (node.py, schemas.py)
+    extraction/ RAG-based structured extraction (node.py, schemas.py, evidence.py)
   db/         SQLAlchemy models, session, repository (all SQL), Alembic migrations
   llm/        settings.py, client.py (get_llm / get_embedder), tracing.py, fake.py, prompts/;
               ollama.py (plain HTTP helpers for Ollama's native API and the prompt guard, no LLM client)
@@ -96,10 +96,13 @@ on process start the lifespan marks unfinished runs `interrupted`. `src/ui/app.p
    dropped, so downstream counts stay consistent.
 
 4. **Extraction** (`src/pipeline/extraction/`) — for each included paper with `context_blocks`, calls
-   `get_llm("extraction")` once per paper using `build_messages` (`src/llm/prompts/extraction.py`) and a heavily
-   anti-hallucination-constrained prompt (must classify `paper_type` first, must write "not specified"
-   rather than invent method/dataset/limitations, self-verification step) to produce `ExtractedPaperInfo`
-   (`schemas.py`). Final state field: `extracted_papers`, a list of `{"paper": {...}, "rag_extraction": {...}}`.
+   `get_llm("extraction")` once per paper using `build_messages` (`src/llm/prompts/extraction.py`, `v2`, rendering each
+   block with its `[Bn p.k]` label) to produce `ExtractedPaperInfo` (`schemas.py`), where each scored field
+   (`method`, `dataset`, `task`, `main_findings`, `limitations`) returns `ExtractedField(status, value, block_id, quote)`
+   and `paper_type`, `relevance_to_research_question`, and `confidence` stay plain values. `has_evidence`
+   (`evidence.py`) checks each `found` field's cited block and quote (split at ellipses only, spanning at most into the
+   next sent block on the same page). Final state field: `extracted_papers`, a list of
+   `{"paper": {...}, "rag_extraction": {...}, "evidence": {...}}`.
 
 ## LLM access pattern
 

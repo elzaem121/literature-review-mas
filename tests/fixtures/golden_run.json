@@ -6,6 +6,13 @@
   ],
   "extracted_papers": [
     {
+      "evidence": {
+        "dataset": null,
+        "limitations": null,
+        "main_findings": null,
+        "method": null,
+        "task": null
+      },
       "paper": {
         "authors": [
           "Alice Example",
@@ -18,16 +25,48 @@
       },
       "rag_extraction": {
         "confidence": "medium",
-        "dataset": "interviews with adolescents",
-        "limitations": "not explicitly specified",
-        "main_findings": "Adolescents use social media to negotiate identity and belonging.",
-        "method": "semi-structured interviews",
+        "dataset": {
+          "block_id": "B1",
+          "quote": "We interviewed twenty adolescents.",
+          "status": "found",
+          "value": "interviews with adolescents"
+        },
+        "limitations": {
+          "block_id": null,
+          "quote": null,
+          "status": "not_found",
+          "value": ""
+        },
+        "main_findings": {
+          "block_id": "B1",
+          "quote": "We interviewed twenty adolescents.",
+          "status": "found",
+          "value": "Adolescents use social media to negotiate identity and belonging."
+        },
+        "method": {
+          "block_id": "B1",
+          "quote": "We interviewed twenty adolescents.",
+          "status": "found",
+          "value": "semi-structured interviews"
+        },
         "paper_type": "qualitative interview study",
         "relevance_to_research_question": "Directly addresses the research question.",
-        "task": "how adolescents experience social media"
+        "task": {
+          "block_id": "B1",
+          "quote": "We interviewed twenty adolescents.",
+          "status": "found",
+          "value": "how adolescents experience social media"
+        }
       }
     },
     {
+      "evidence": {
+        "dataset": null,
+        "limitations": null,
+        "main_findings": null,
+        "method": null,
+        "task": null
+      },
       "paper": {
         "authors": [
           "Alice Example",
@@ -40,13 +79,38 @@
       },
       "rag_extraction": {
         "confidence": "medium",
-        "dataset": "interviews with adolescents",
-        "limitations": "not explicitly specified",
-        "main_findings": "Adolescents use social media to negotiate identity and belonging.",
-        "method": "semi-structured interviews",
+        "dataset": {
+          "block_id": "B1",
+          "quote": "We interviewed twenty adolescents.",
+          "status": "found",
+          "value": "interviews with adolescents"
+        },
+        "limitations": {
+          "block_id": null,
+          "quote": null,
+          "status": "not_found",
+          "value": ""
+        },
+        "main_findings": {
+          "block_id": "B1",
+          "quote": "We interviewed twenty adolescents.",
+          "status": "found",
+          "value": "Adolescents use social media to negotiate identity and belonging."
+        },
+        "method": {
+          "block_id": "B1",
+          "quote": "We interviewed twenty adolescents.",
+          "status": "found",
+          "value": "semi-structured interviews"
+        },
         "paper_type": "qualitative interview study",
         "relevance_to_research_question": "Directly addresses the research question.",
-        "task": "how adolescents experience social media"
+        "task": {
+          "block_id": "B1",
+          "quote": "We interviewed twenty adolescents.",
+          "status": "found",
+          "value": "how adolescents experience social media"
+        }
       }
     }
   ],

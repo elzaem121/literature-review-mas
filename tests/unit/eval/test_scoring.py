@@ -171,7 +171,8 @@ def test_a_chunk_below_the_recall_cutoff_does_not_count(run_dir: Path):
 
 
 def test_extraction_field_status_per_field_and_pooled(run_dir: Path):
-    found = scored(run_dir)["extraction"]["found"]
+    extraction = scored(run_dir)["extraction"]
+    found = extraction["found"]
 
     assert {field: kn(value) for field, value in found["fields"].items()} == {
         "method": (1, 1),
@@ -181,6 +182,45 @@ def test_extraction_field_status_per_field_and_pooled(run_dir: Path):
         "limitations": (0, 2),
     }
     assert kn(found["pooled"]) == (5, 7)
+    assert extraction["evidence"] == "not measured"
+
+
+def test_evidence_share_counts_verified_found_values_pooled_and_per_field(run_dir: Path):
+    edit(
+        run_dir / "provenance.json",
+        lambda p: p["prompt_versions"].update(extraction="v2"),
+    )
+
+    def add_evidence(extraction: dict) -> None:
+        ev = {"block_id": "B1", "quote": "q", "page": 1, "ordinal": 0}
+        # WA1 has 3 found fields: give 2 evidence, leave main_findings without evidence.
+        for record in extraction["WA1"]["fields"]:
+            if record["field"] in {"method", "dataset"}:
+                record["block_id"], record["quote"], record["evidence"] = "B1", "q", ev
+            elif record["field"] == "main_findings":
+                record["block_id"], record["quote"], record["evidence"] = "B9", "bad", None
+        # WB1: give task evidence, and mark non-gold method found with evidence.
+        for record in extraction["WB1"]["fields"]:
+            if record["field"] == "task":
+                record["block_id"], record["quote"], record["evidence"] = "B1", "q", ev
+            elif record["field"] == "method":
+                record["status"] = "found"
+                record["value"] = "theoretical"
+                record["block_id"], record["quote"], record["evidence"] = "B1", "q", ev
+
+    edit(run_dir / "extraction.json", add_evidence)
+
+    evidence = scored(run_dir)["extraction"]["evidence"]
+
+    # 6 reported found values across WA1 + WB1: 4 have verified evidence.
+    assert kn(evidence["pooled"]) == (4, 6)
+    assert {field: kn(value) for field, value in evidence["fields"].items()} == {
+        "method": (2, 2),
+        "dataset": (1, 1),
+        "task": (1, 1),
+        "main_findings": (0, 2),
+        "limitations": (0, 0),
+    }
 
 
 def test_a_failed_extraction_misses_its_gold_fields_and_is_counted(run_dir: Path):
