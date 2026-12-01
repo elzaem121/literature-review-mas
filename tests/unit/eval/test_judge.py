@@ -21,7 +21,14 @@ from eval.harness.judge import (
 from eval.harness.judge import (
     main as judge_main,
 )
-from eval.harness.judge_prompts import CorrectnessVerdict, FaithfulnessVerdict, prompt_sha
+from eval.harness.judge_prompts import (
+    FIELD_DESCRIPTIONS,
+    CorrectnessVerdict,
+    FaithfulnessVerdict,
+    correctness_prompt_sha,
+    faithfulness_prompt_sha,
+    prompt_sha,
+)
 from eval.harness.records import ContextBlock
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "eval"
@@ -67,7 +74,7 @@ def test_judge_reads_chunks_from_context_json_and_refuses_when_missing(run_dir: 
         run(judge_run(run_dir, GOLD_DIR, FakeJudge(), JUDGE_ID))
 
 
-def test_the_faithfulness_input_has_no_gold_quote_and_the_correctness_input_no_chunks(
+def test_the_faithfulness_input_has_no_gold_and_the_correctness_input_has_gold_and_no_chunks(
     run_dir: Path, tmp_path: Path
 ):
     gold_dir = tmp_path / "gold"
@@ -75,6 +82,7 @@ def test_the_faithfulness_input_has_no_gold_quote_and_the_correctness_input_no_c
     gold = json.loads((gold_dir / "extraction.json").read_text("utf-8"))
     for paper in gold:
         for field in paper["fields"]:
+            field["value"] = f"GOLDVAL-{paper['paper_key']}-{field['field']}"
             field["quote"] = f"GOLDMARK-{paper['paper_key']}-{field['field']}"
     (gold_dir / "extraction.json").write_text(json.dumps(gold), encoding="utf-8")
     chunk_texts = [b.text for key in ("WA1", "WB1") for b in blocks(run_dir, key)]
@@ -85,8 +93,9 @@ def test_the_faithfulness_input_has_no_gold_quote_and_the_correctness_input_no_c
     faithfulness = [user for _, user, schema in judge.calls if schema is FaithfulnessVerdict]
     correctness = [user for _, user, schema in judge.calls if schema is CorrectnessVerdict]
     assert faithfulness and correctness
-    assert not any("GOLDMARK" in user for user in faithfulness)
-    assert all("GOLDMARK" in user for user in correctness)
+    assert not any("GOLDMARK" in user or "GOLDVAL" in user for user in faithfulness)
+    assert all("GOLDMARK" in user and "GOLDVAL" in user for user in correctness)
+    assert all(any(desc in user for desc in FIELD_DESCRIPTIONS.values()) for user in correctness)
     assert not any(text in user for user in correctness for text in chunk_texts)
     assert not any("CHUNK" in user for user in correctness)
 
@@ -138,11 +147,17 @@ def test_a_new_prompt_sha_or_identity_changes_every_key():
     same = faithfulness_call(JUDGE_ID, "id-a", "P", "method", "v", ["c"])
     other_identity = faithfulness_call(JUDGE_ID, "id-b", "P", "method", "v", ["c"])
     other_chunks = faithfulness_call(JUDGE_ID, "id-a", "P", "method", "v", ["c", "d"])
+    corr = correctness_call(JUDGE_ID, "id-a", "P", "method", "v", "gv", "q")
+    other_gold = correctness_call(JUDGE_ID, "id-a", "P", "method", "v", "gv2", "q")
 
     assert base.key == same.key
     assert len({base.key, other_identity.key, other_chunks.key}) == 3
-    assert correctness_call(JUDGE_ID, "id-a", "P", "method", "v", "q").key != base.key
+    assert corr.key != base.key
+    assert corr.key != other_gold.key
     assert len(prompt_sha()) == 64
+    assert prompt_sha() == faithfulness_prompt_sha()
+    assert len(correctness_prompt_sha()) == 64
+    assert correctness_prompt_sha() != faithfulness_prompt_sha()
 
 
 def test_a_family_clash_is_refused_before_any_call(run_dir: Path):

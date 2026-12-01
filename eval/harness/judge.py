@@ -41,6 +41,8 @@ from eval.harness.judge_prompts import (
     PROMPT_VERSION,
     CorrectnessVerdict,
     FaithfulnessVerdict,
+    correctness_prompt_sha,
+    faithfulness_prompt_sha,
     prompt_sha,
     render_correctness_user,
     render_faithfulness_user,
@@ -118,17 +120,28 @@ def faithfulness_call(
 
 
 def correctness_call(
-    judge_id: str, identity: str, paper_key: str, field: str, value: str, gold_quote: str
+    judge_id: str,
+    identity: str,
+    paper_key: str,
+    field: str,
+    value: str,
+    gold_value: str,
+    gold_quote: str,
 ) -> Call:
-    """A correctness call; it carries the field, the value and the gold quote, never the chunks."""
-    call_input = {"field": field, "value": value, "gold_quote": gold_quote}
+    """A correctness call; it carries the field, value, gold value and gold quote, never chunks."""
+    call_input = {
+        "field": field,
+        "value": value,
+        "gold_value": gold_value,
+        "gold_quote": gold_quote,
+    }
     return Call(
-        key=call_key(judge_id, identity, prompt_sha(), call_input),
+        key=call_key(judge_id, identity, correctness_prompt_sha(), call_input),
         paper_key=paper_key,
         field=field,
         value=value,
         system=CORRECTNESS_SYSTEM_PROMPT,
-        user=render_correctness_user(field, value, gold_quote),
+        user=render_correctness_user(field, value, gold_value, gold_quote),
         schema=CorrectnessVerdict,
         chunks=[],
     )
@@ -234,6 +247,7 @@ async def judge_run(
     judge_id: str,
     *,
     repeat: bool = False,
+    faithfulness_sha: str | None = None,
 ) -> dict[str, int]:
     """Judge a run's found values for faithfulness and its gold-found values for correctness."""
     provenance = RunProvenance.model_validate_json(
@@ -249,7 +263,13 @@ async def judge_run(
         chunks = [block.text for block in context[paper_key].blocks]
         faithfulness += [
             faithfulness_call(
-                judge_id, judge.identity, paper_key, record.field, record.value, chunks
+                judge_id,
+                judge.identity,
+                paper_key,
+                record.field,
+                record.value,
+                chunks,
+                sha=faithfulness_sha,
             )
             for record in output.fields
             if record.status == "found"
@@ -264,6 +284,7 @@ async def judge_run(
                 gold.paper_key,
                 field.field,
                 reported[field.field].value,
+                field.value,
                 field.quote,
             )
             for field in gold.fields
@@ -368,6 +389,7 @@ async def calibrate(
                 "ollama_version": judge.ollama_version,
                 "prompt_version": PROMPT_VERSION,
                 "prompt_sha": sha,
+                "faithfulness_prompt_sha": sha,
                 "calibration": result.model_dump(mode="json")
                 | {"attempts": count_attempts(calibration_dir)},
             },
@@ -477,7 +499,11 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error("a run id is needed")
             selected = _selected_judge(JUDGE_FILE)
             judge = _ready_judge(selected["model"])
-            if (judge.identity, prompt_sha()) != (selected["identity"], selected["prompt_sha"]):
+            expected_faith_sha = selected.get("faithfulness_prompt_sha", selected["prompt_sha"])
+            if (judge.identity, faithfulness_prompt_sha()) != (
+                selected["identity"],
+                expected_faith_sha,
+            ):
                 raise ValueError(
                     "the judge model or prompt changed since calibration; re-calibrate"
                 )
@@ -488,6 +514,7 @@ def main(argv: list[str] | None = None) -> int:
                     judge,
                     selected["judge_id"],
                     repeat=args.repeat,
+                    faithfulness_sha=selected["prompt_sha"],
                 )
             )
             print(counts)

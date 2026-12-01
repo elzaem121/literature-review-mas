@@ -334,12 +334,16 @@ line-break hyphenation ignored (`quote_in_chunks`, `eval/harness/judge.py`; owne
 the stricter `quote_on_page`. The title and the research question are not given to the judge, so they cannot
 count as support. `not_found` values are not judged.
 
-**Correctness** (report only, uncalibrated). One call per (paper, field) that is gold `found` and reported `found`. The
-call gets the field name, the value and the gold quote. It does not get the chunks, and the faithfulness call does not
-get the gold quote, so neither verdict leaks into the other. It returns `correct` (`yes`, `partial`, `no`); `partial`
-counts as not correct. The correctness judge is the selected cluster or Groq judge. It is never a Claude model,
-because Claude pre-filled the extraction gold; if the Claude CLI becomes the faithfulness judge, correctness is judged
-by the best cluster judge tried and marked so.
+**Correctness** (uncalibrated; guard in Block C, amendment g). One call per (paper, field) that is gold `found` and
+reported `found`. Under prompt `v3` (owner decisions 2026-12-01), the call gets the field name, field description,
+extracted value, `gold_value`, and `gold_quote` (as context). It does not get the chunks, and the faithfulness call
+does not get the gold value or gold quote, so neither verdict leaks into the other. It returns `correct` (`yes` =
+Correct, `partial` = Partially correct, `no` = Incorrect). `yes` and `partial` count as `correctness` (primary metric
+in scoring and `eval-compare`); `yes` alone is reported beside it as `complete` (`correctness.complete` in results JSON
+and report-only in `eval-compare`). Correctness uses its own prompt SHA (`correctness_prompt_sha`) so correctness
+prompt updates do not invalidate faithfulness calibration or cached faithfulness verdicts. The correctness judge is the
+selected cluster or Groq judge. It is never a Claude model, because Claude pre-filled the extraction gold; if the
+Claude CLI becomes the faithfulness judge, correctness is judged by the best cluster judge tried and marked so.
 
 **Which judge.** Tried in this order, one per calibration run. The first that passes the calibration gate is the
 **selected judge**.

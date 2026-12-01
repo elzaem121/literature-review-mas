@@ -384,6 +384,7 @@ def _judgment_sections(
         if (paper.paper_key, field.field) in found
     }
     _require_coverage(correctness, gold_found, "correctness.json")
+    complete = _judged_ratios(correctness, _is_complete)
     return {
         "faithfulness": _judged_ratios(faithfulness, _is_faithful)
         | {
@@ -391,7 +392,11 @@ def _judgment_sections(
             "quote_not_in_context": sum("quote_not_in_context" in j.flags for j in faithfulness),
         },
         "correctness": _judged_ratios(correctness, _is_correct)
-        | {"judge_id": judge_id, "calibrated": False},
+        | {
+            "complete": {"pooled": complete["pooled"], "fields": complete["fields"]},
+            "judge_id": judge_id,
+            "calibrated": False,
+        },
     }
 
 
@@ -416,6 +421,11 @@ def _is_faithful(judgment: Judgment) -> bool:
 
 
 def _is_correct(judgment: Judgment) -> bool:
+    verdict = judgment.verdict
+    return isinstance(verdict, CorrectnessVerdict) and verdict.correct in {"yes", "partial"}
+
+
+def _is_complete(judgment: Judgment) -> bool:
     verdict = judgment.verdict
     return isinstance(verdict, CorrectnessVerdict) and verdict.correct == "yes"
 

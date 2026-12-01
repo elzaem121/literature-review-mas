@@ -5,6 +5,7 @@
   "ollama_version": "0.40.14",
   "prompt_version": "v2",
   "prompt_sha": "2fd3c44039761ec3c83d061697013993d5ca56bfa45e82e1e194dac6bb50166b",
+  "faithfulness_prompt_sha": "14f181aed1a8c8464550fea2dbfceb11ced4ab08bfe9b227cc26efeaa29c7369",
   "calibration": {
     "n": 30,
     "agree": 27,

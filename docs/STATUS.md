@@ -1,22 +1,24 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-01 · state as of commit `26f3153` (a commit cannot name its own hash)
+> Last updated: 2026-12-01 · state as of commit `3126aea` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), and extra diagnostics `D-A` and `D-B` done; `quote_in_chunks` aligned with `evidence.py`'s tolerant ellipsis matcher (correctness judge stays `v1`). Step 5 (`CD2`) not started. Block A is closed.
+- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A` and `D-B`, tolerant `quote_in_chunks` alignment, and correctness judge `v3` fix + re-judging done. Step 5 (`CD2`) not started. Block A is closed.
 - **Reference run:** `eval/results/20261201T070129-phase1-c071bef.json` (CF, accepted 2026-12-01; unchanged; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
 
-- Block C tolerant judge quote matcher (`docs/decisions.md` 2026-12-01; correctness judge kept on `v1`, reference unchanged):
+- Block C correctness judge `v3` and scoring update (`docs/decisions.md` 2026-12-01; no extraction re-runs; reference unchanged):
+  - Updated `eval/harness/judge_prompts.py` and `eval/harness/judge.py` to correctness prompt `v3`: judges extracted value against `gold_value` with `gold_quote` and field description as context (`yes` = Correct, `partial` = Partially correct, `no` = Incorrect). Separated `faithfulness_prompt_sha()` from `correctness_prompt_sha()` (recorded `faithfulness_prompt_sha` in `eval/judge.json`) so correctness updates leave faithfulness calibration and cached faithfulness verdicts untouched.
+  - Updated `eval/harness/scoring.py` and `eval/harness/compare.py`: `correctness` counts `yes` + `partial` as primary metric; `complete` (`yes` only) is reported beside it (`correctness.complete` in results JSON and report-only `complete` row in `eval-compare`).
+  - Re-judged and re-scored Ref (`16/28` correct, `3/28` complete), CD1 (`18/29` correct, `3/29` complete), D-A (`21/29` correct, `2/29` complete), and D-B (`19/26` correct, `5/26` complete) with 0 format failures and 100% faithfulness cache hit. All 10 owner validation cases passed (6 expected Correct/Partially correct, 4 expected Incorrect).
+- Block C tolerant judge quote matcher (commit `3126aea`, `docs/decisions.md` 2026-12-01):
   - Aligned `quote_in_chunks` (`eval/harness/judge.py`) with `src/pipeline/extraction/evidence.py`'s bracketed-ellipsis
     rule (`[...]`, `[…]`) alongside whitespace/hyphen stripping and sentence-end splits (`calibration_v1` unchanged at
     27/30; 0 of 9 `quote_not_in_context` flips removed across Ref, CD1, D-A, D-B).
-  - Kept the `v1` correctness judge and restored the committed results files and v1 correctness judgments for Ref, CD1,
-    D-A, and D-B.
 - Block C extra diagnostics `D-A` and `D-B` (commit `26f3153`; eval-only, rows `D-A` and `D-B` in `docs/experiments_2b.md`; reading rules in
   `docs/decisions.md`; reference unchanged):
   - **D-A** (`ADAPTER=oracle-r1`, `20261201T082026-oracle-r1-b4bb62e`, gold chunk at rank 1, `qwen2.5-coder:7b-ctx16k`):

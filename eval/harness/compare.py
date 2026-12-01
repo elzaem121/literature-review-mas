@@ -47,7 +47,7 @@ GUARD_METRICS = (
     "faithfulness",
     "correctness",
 )
-REPORT_ONLY_METRICS = ("retrieval_recall",)
+REPORT_ONLY_METRICS = ("retrieval_recall", "complete")
 NOT_MEASURED_TILL_BLOCK_B = "not measured until Block B"
 SKIPPED_FORMAT_FAILURE = "judge format failure"
 
@@ -338,6 +338,9 @@ def _metrics(
     results["correctness"] = _judged_metric(
         base_dir, cand_dir, gold_dir, judge_id, "correctness", gold_only=True
     )
+    results["complete"] = _judged_metric(
+        base_dir, cand_dir, gold_dir, judge_id, "correctness", gold_only=True, complete_only=True
+    )
     return results
 
 
@@ -438,6 +441,7 @@ def _judged_metric(
     name: Literal["faithfulness", "correctness"],
     *,
     gold_only: bool,
+    complete_only: bool = False,
 ) -> MetricResult:
     """Wins and losses over the values both runs report found, from the stored judgments."""
     if judge_id is None:
@@ -461,7 +465,14 @@ def _judged_metric(
             if ref.verdict is None or new.verdict is None:
                 skipped += 1
                 continue
-            items.append((paper_key, field_name, _is_good(ref, name), _is_good(new, name)))
+            items.append(
+                (
+                    paper_key,
+                    field_name,
+                    _is_good(ref, name, complete_only=complete_only),
+                    _is_good(new, name, complete_only=complete_only),
+                )
+            )
     note = f"{skipped} values skipped ({SKIPPED_FORMAT_FAILURE})" if skipped else ""
     return replace(_tally(items), note=note)
 
@@ -495,14 +506,16 @@ def _judgment(
     return judged[(paper_key, field_name)]
 
 
-def _is_good(judged: JudgedValue, name: str) -> bool:
+def _is_good(judged: JudgedValue, name: str, *, complete_only: bool = False) -> bool:
     if judged.verdict is None:
         raise ValueError(f"a {name} judgment without a verdict cannot be counted")
     if name == "faithfulness":
         return (
             judged.verdict["verdict"] == "supported" and "quote_not_in_context" not in judged.flags
         )
-    return judged.verdict["correct"] == "yes"
+    if complete_only:
+        return judged.verdict["correct"] == "yes"
+    return judged.verdict["correct"] in {"yes", "partial"}
 
 
 def _gates(

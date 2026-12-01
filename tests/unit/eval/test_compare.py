@@ -403,16 +403,36 @@ def test_a_correctness_loss_of_two_rejects_as_a_guard_and_lists_flipped_fields(
     judge(
         cand,
         "correctness",
-        {**all_found("yes"), ("WA1", "method"): "no", ("WA1", "dataset"): "partial"},
+        {**all_found("yes"), ("WA1", "method"): "no", ("WA1", "dataset"): "no"},
     )
 
     result = run_compare(base, cand, reference_file, judge_id=JUDGE)
 
     assert net(result, "correctness") == (0, 2)
+    assert net(result, "complete") == (0, 2)
     assert result.metrics["correctness"].worse
     assert result.verdict == "reject"
     assert result.metrics["correctness"].loss_fields == (("WA1", "dataset"), ("WA1", "method"))
     assert "Correctness flipped fields (owner review)" in render(result)
+
+
+def test_partial_counts_as_correct_while_complete_is_yes_only_and_report_only(
+    base: Path, cand: Path, reference_file: Path
+):
+    judge(base, "correctness", all_found("yes"))
+    judge(
+        cand,
+        "correctness",
+        {**all_found("yes"), ("WA1", "method"): "partial", ("WA1", "dataset"): "partial"},
+    )
+
+    result = run_compare(base, cand, reference_file, judge_id=JUDGE)
+
+    assert net(result, "correctness") == (0, 0)
+    assert net(result, "complete") == (0, 2)
+    assert result.metrics["complete"].worse
+    assert result.verdict == "no change"
+    assert "| `complete` (report only) | 0 | 2 | -2 | yes |" in render(result)
 
 
 def test_metrics_without_judgments_are_not_measured_and_skipped_as_guards(

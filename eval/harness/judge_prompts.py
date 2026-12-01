@@ -1,4 +1,8 @@
-"""The judge prompts and answer schemas. Changing any of them changes `prompt_sha()`."""
+"""The judge prompts and answer schemas.
+
+Faithfulness and correctness prompt SHAs are computed separately so a correctness prompt update
+never invalidates faithfulness calibration or cached faithfulness verdicts.
+"""
 
 import hashlib
 import json
@@ -7,6 +11,17 @@ from typing import Literal
 from pydantic import BaseModel
 
 PROMPT_VERSION = "v2"
+CORRECTNESS_PROMPT_VERSION = "v3"
+
+FIELD_DESCRIPTIONS: dict[str, str] = {
+    "method": "The research method or study design used in the paper.",
+    "dataset": (
+        "The dataset, corpus, participants, sample, documents, or data source used in the paper."
+    ),
+    "task": "The main research objective, task, or analytical focus of the paper.",
+    "main_findings": "The main findings or conclusions reported by the paper.",
+    "limitations": "Limitations explicitly stated by the authors of the paper.",
+}
 
 # The labelling guideline (owner decision 2026-11-29). The owner labels by it and the judge prompt
 # repeats it word for word, so both apply the same line between supported and partial.
@@ -40,13 +55,20 @@ Answer in JSON only, with the keys "verdict", "support_quote" and "reason".
 """
 
 CORRECTNESS_SYSTEM_PROMPT = """\
-You compare an extracted value with a reference quote from the paper.
+You judge whether an extracted value for one paper field is correct against a gold reference value.
+The gold quote and field description are given as context.
 
 Rules:
-- Compare the value with the quote only. Do not use your own knowledge.
-- "yes": the value has the same meaning as the quote.
-- "partial": the value is incomplete, or partly wrong.
-- "no": the value does not match the quote.
+- Judge the extracted value primarily against the gold value, using the gold quote and field \
+description only as context. Do not use your own outside knowledge.
+- "yes" (Correct): the extracted value has the same meaning as the gold value. Paraphrasing and \
+extra non-contradictory detail are fine.
+- "partial" (Partially correct): the extracted value matches part of the gold value (for example \
+one of several items, or the core design without secondary details), but misses a key element, \
+without contradicting the gold value.
+- "no" (Incorrect): the extracted value names a different entity, gives a conflicting number or \
+fact, makes a different claim, or contradicts the gold value. A different entity or conflicting \
+number is "no", not "partial".
 - "reason" is one sentence.
 
 Answer in JSON only, with the keys "correct" and "reason".
@@ -64,22 +86,41 @@ class FaithfulnessVerdict(BaseModel):
 
 
 class CorrectnessVerdict(BaseModel):
-    """Whether one extracted value matches the gold quote; `partial` counts as not correct."""
+    """Whether one extracted value matches the gold value; `yes` and `partial` count as correct."""
 
     correct: Literal["yes", "partial", "no"]
     reason: str
 
 
-def prompt_sha() -> str:
-    """SHA-256 over both system prompts and both answer schemas; recorded in `eval/judge.json`."""
-    material = {
-        "faithfulness_system": FAITHFULNESS_SYSTEM_PROMPT,
-        "correctness_system": CORRECTNESS_SYSTEM_PROMPT,
-        "faithfulness_schema": FaithfulnessVerdict.model_json_schema(),
-        "correctness_schema": CorrectnessVerdict.model_json_schema(),
-    }
+def _sha_json(material: dict[str, object]) -> str:
     canonical = json.dumps(material, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def faithfulness_prompt_sha() -> str:
+    """SHA-256 over the faithfulness system prompt and answer schema."""
+    return _sha_json(
+        {
+            "faithfulness_system": FAITHFULNESS_SYSTEM_PROMPT,
+            "faithfulness_schema": FaithfulnessVerdict.model_json_schema(),
+        }
+    )
+
+
+def correctness_prompt_sha() -> str:
+    """SHA-256 over the correctness system prompt, answer schema and field descriptions."""
+    return _sha_json(
+        {
+            "correctness_system": CORRECTNESS_SYSTEM_PROMPT,
+            "correctness_schema": CorrectnessVerdict.model_json_schema(),
+            "field_descriptions": FIELD_DESCRIPTIONS,
+        }
+    )
+
+
+def prompt_sha() -> str:
+    """SHA-256 of the calibrated faithfulness prompt; recorded in `eval/judge.json`."""
+    return faithfulness_prompt_sha()
 
 
 def render_faithfulness_user(field: str, value: str, chunks: list[str]) -> str:
@@ -91,6 +132,13 @@ def render_faithfulness_user(field: str, value: str, chunks: list[str]) -> str:
     return f"Field: {field}\nExtracted value: {value}\n\nChunks:\n\n{blocks}"
 
 
-def render_correctness_user(field: str, value: str, gold_quote: str) -> str:
-    """The user message of a correctness call: the field, the value and the gold quote."""
-    return f"Field: {field}\nExtracted value: {value}\nReference quote: {gold_quote}"
+def render_correctness_user(field: str, value: str, gold_value: str, gold_quote: str) -> str:
+    """The user message of a correctness call: field, description, value, gold value and quote."""
+    description = FIELD_DESCRIPTIONS[field]
+    return (
+        f"Field: {field}\n"
+        f"Field description: {description}\n"
+        f"Extracted value: {value}\n"
+        f"Gold value: {gold_value}\n"
+        f"Gold quote (context): {gold_quote}"
+    )

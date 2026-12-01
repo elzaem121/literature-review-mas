@@ -414,38 +414,72 @@
   },
   "correctness": {
     "pooled": {
-      "k": 7,
+      "k": 19,
       "n": 26,
-      "rate": 0.2692307692307692
+      "rate": 0.7307692307692307
     },
     "fields": {
       "method": {
-        "k": 3,
+        "k": 6,
         "n": 6,
-        "rate": 0.5
+        "rate": 1.0
       },
       "dataset": {
-        "k": 0,
-        "n": 5,
-        "rate": 0.0
-      },
-      "task": {
-        "k": 1,
-        "n": 6,
-        "rate": 0.16666666666666666
-      },
-      "main_findings": {
         "k": 2,
         "n": 5,
         "rate": 0.4
       },
+      "task": {
+        "k": 4,
+        "n": 6,
+        "rate": 0.6666666666666666
+      },
+      "main_findings": {
+        "k": 4,
+        "n": 5,
+        "rate": 0.8
+      },
       "limitations": {
-        "k": 1,
+        "k": 3,
         "n": 4,
-        "rate": 0.25
+        "rate": 0.75
       }
     },
     "format_failures": 0,
+    "complete": {
+      "pooled": {
+        "k": 5,
+        "n": 26,
+        "rate": 0.19230769230769232
+      },
+      "fields": {
+        "method": {
+          "k": 3,
+          "n": 6,
+          "rate": 0.5
+        },
+        "dataset": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "task": {
+          "k": 0,
+          "n": 6,
+          "rate": 0.0
+        },
+        "main_findings": {
+          "k": 2,
+          "n": 5,
+          "rate": 0.4
+        },
+        "limitations": {
+          "k": 0,
+          "n": 4,
+          "rate": 0.0
+        }
+      }
+    },
     "judge_id": "gpt-oss-20b-ctx16k",
     "calibrated": false
   },

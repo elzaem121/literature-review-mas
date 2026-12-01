@@ -344,11 +344,12 @@ def test_faithfulness_is_the_share_of_found_values_the_judge_supports(
     verdicts = [supported(), supported(), unsupported(), supported(), unsupported()]
     write_judgments(run_dir, "faithfulness.json", [(p, f, v) for (p, f), v in zip(FOUND, verdicts)])
     correct = {"correct": "yes", "reason": "r"}
-    wrong = {"correct": "partial", "reason": "r"}
+    partial = {"correct": "partial", "reason": "r"}
+    wrong = {"correct": "no", "reason": "r"}
     write_judgments(
         run_dir,
         "correctness.json",
-        [(p, f, v) for (p, f), v in zip(FOUND, [correct, correct, wrong, correct, wrong])],
+        [(p, f, v) for (p, f), v in zip(FOUND, [correct, partial, wrong, correct, partial])],
     )
 
     results = scored_with(run_dir, judge_file)
@@ -360,7 +361,10 @@ def test_faithfulness_is_the_share_of_found_values_the_judge_supports(
     assert kn(faithfulness["fields"]["method"]) == (1, 1)
     assert kn(faithfulness["fields"]["limitations"]) == (0, 0)
     assert faithfulness["quote_not_in_context"] == 0
-    assert kn(results["correctness"]["pooled"]) == (3, 5)
+    assert kn(results["correctness"]["pooled"]) == (4, 5)
+    assert kn(results["correctness"]["complete"]["pooled"]) == (2, 5)
+    assert kn(results["correctness"]["fields"]["dataset"]) == (1, 1)
+    assert kn(results["correctness"]["complete"]["fields"]["dataset"]) == (0, 1)
     assert results["correctness"]["calibrated"] is False
 
 

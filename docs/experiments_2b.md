@@ -118,3 +118,16 @@ Against CD1 `20261201T075035-oracle-1f23efa`:
 | `correctness` | 4 | 4 | +0 | no |
 
 Reading-rule outcome (`docs/decisions.md`, 2026-12-01): absolute correctness 7/29 (7/26 judged; `+1` vs ref, `+0` vs CD1; `< +4` bar); faithfulness 21/26 (`-2` paired vs ref, `-4` paired vs CD1). Per-field inspection reveals that `qwen3:14b-ctx16k` actually cited the rank-5 gold chunk on 17/26 found fields (vs 10/29 in CD1) and achieved 76.9% verified evidence (vs 58.6% in CD1), but (a) the uncalibrated correctness judge penalized 6–8 accurate or fuller 14B answers for adding true paper details beyond the 1-sentence `gold_quote` or paraphrasing (`W4414975314:task/main_findings`, `W4416729275:method/dataset/main_findings/limitations`, `W7162423762:method/limitations`), (b) 4 of 5 faithfulness losses were `supported` verdicts flipped only by `quote_not_in_context` (only 1 of 26 was judged `partial`), and (c) 2 of 3 `not_found` drops were on protocol paper `W4393202030` (`dataset`, `main_findings`).
+
+### Correctness judge `v3` re-judging (2026-12-01; no extraction re-runs, reference unchanged)
+
+Re-judged Ref, CD1, D-A, and D-B with correctness prompt `v3` (`gold_value` primary, `gold_quote` and field description as context; `correctness` = `yes` + `partial`, `complete` = `yes` only; `docs/decisions.md` 2026-12-01). Faithfulness judgments were served 100% from cache and did not change; 0 format failures; all 10 owner validation checks passed.
+
+| Run | Run ID | v1 `correctness` (`yes+partial` / old `yes`) | v1 `complete` (`yes`) | v3 `correctness` (`yes+partial`) | v3 `complete` (`yes`) | v3 paired vs Ref (`correctness` / `complete`) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Reference (CF) | `20261201T070129-phase1-c071bef` | 10/28 (old 6/28) | 6/28 | 16/28 (57.1%) | 3/28 (10.7%) | — |
+| CD1 (oracle rank-5, 7B) | `20261201T075035-oracle-1f23efa` | 11/29 (old 7/29) | 7/29 | 18/29 (62.1%) | 3/29 (10.3%) | +1 (6W/5L) / -1 (1W/2L) |
+| D-A (oracle rank-1, 7B) | `20261201T082026-oracle-r1-b4bb62e` | 12/29 (old 9/29) | 9/29 | 21/29 (72.4%) | 2/29 (6.9%) | +4 (6W/2L) / -1 (1W/2L) |
+| D-B (oracle rank-5, 14B) | `20261201T084937-oracle-nothink-b4bb62e` | 14/26 (old 7/26) | 7/26 | 19/26 (73.1%) | 5/26 (19.2%) | +4 (6W/2L) / +2 (3W/1L) |
+
+Paired against CD1 under `v3`: D-A `correctness` +3 (4W/1L), `complete` -1 (1W/2L); D-B `correctness` +3 (5W/2L), `complete` +3 (4W/1L).
