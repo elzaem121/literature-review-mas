@@ -2,6 +2,7 @@
 
 from typing import Any, Protocol
 
+from eval.harness.adapters.oracle import OracleAdapter
 from eval.harness.adapters.phase1 import Phase1Adapter, Phase1K2Adapter, Phase1K3Adapter
 from eval.harness.records import (
     ContextBlock,
@@ -62,6 +63,7 @@ ADAPTERS: dict[str, type[Adapter]] = {
     Phase1Adapter.name: Phase1Adapter,
     Phase1K2Adapter.name: Phase1K2Adapter,
     Phase1K3Adapter.name: Phase1K3Adapter,
+    OracleAdapter.name: OracleAdapter,
 }
 
 

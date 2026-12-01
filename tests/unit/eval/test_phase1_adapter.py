@@ -8,6 +8,7 @@ import openai
 import pytest
 
 from eval.harness.adapters import ADAPTERS, get_adapter, phase1
+from eval.harness.adapters.oracle import OracleAdapter
 from eval.harness.adapters.phase1 import (
     Phase1Adapter,
     Phase1K2Adapter,
@@ -49,12 +50,16 @@ def test_the_retrieval_field_keys_are_exactly_the_pipelines_and_cover_the_scored
 
 
 def test_the_registry_returns_a_fresh_adapter_and_rejects_other_names():
-    assert list(ADAPTERS) == ["phase1", "phase1-k2", "phase1-k3"]
+    assert list(ADAPTERS) == ["phase1", "phase1-k2", "phase1-k3", "oracle"]
     assert isinstance(get_adapter("phase1"), Phase1Adapter)
     assert isinstance(get_adapter("phase1-k2"), Phase1K2Adapter)
+    assert isinstance(get_adapter("oracle"), OracleAdapter)
     with pytest.raises(
         ValueError,
-        match="Unknown adapter 'phase9'; expected one of \\['phase1', 'phase1-k2', 'phase1-k3'\\]",
+        match=(
+            "Unknown adapter 'phase9'; expected one of "
+            "\\['oracle', 'phase1', 'phase1-k2', 'phase1-k3'\\]"
+        ),
     ):
         get_adapter("phase9")
 

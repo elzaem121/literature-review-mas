@@ -25,7 +25,7 @@ eval/
   gold/v0/      frozen search, candidate pools, gold labels, labeling prompts, provenance (committed)
   results/      one results file per eval run (committed)
   reports/      one written report per eval phase (2a_baseline.md: baseline numbers and error analysis)
-  harness/      records, scoring, gold validation, run/score/sync/compare commands; adapters/ wraps a pipeline version;
+  harness/      records, scoring, gold validation, run/score/sync/compare commands; adapters/ wraps a pipeline version (`phase1.py`, eval-only `oracle.py`);
                 context loading (`context.py`), backfill/compare tools (`context_tools.py`), token counting (`tokens.py`);
                 judge step (judge.py, judge_clients.py, judge_prompts.py, calibration.py, families.py; eval-only)
   gold_build/   the gold-set build commands (`python -m eval.gold_build <step>`)
