@@ -1,17 +1,21 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-01 · state as of commit `3126aea` (a commit cannot name its own hash)
+> Last updated: 2026-12-01 · state as of commit `2b6318f` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A` and `D-B`, tolerant `quote_in_chunks` alignment, and correctness judge `v3` fix + re-judging done. Step 5 (`CD2`) not started. Block A is closed.
+- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A` and `D-B`, tolerant `quote_in_chunks` alignment, correctness judge `v3` fix + re-judging, and correctness judge `v3` blind audit done. Step 5 (`CD2`) not started. Block A is closed.
 - **Reference run:** `eval/results/20261201T070129-phase1-c071bef.json` (CF, accepted 2026-12-01; unchanged; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
 
-- Block C correctness judge `v3` and scoring update (`docs/decisions.md` 2026-12-01; no extraction re-runs; reference unchanged):
+- Block C correctness judge `v3` blind audit (`eval/audits/2b_block_c_v3_audit.json`, `docs/decisions.md` 2026-12-01; no judge or scoring code changed; reference unchanged):
+  - Audited all 54 scored fields across Ref (`20261201T070129-phase1-c071bef`, 28 fields) and D-B (`20261201T084937-oracle-nothink-b4bb62e`, 26 fields) blindly under the `v3` rubric before loading `gpt-oss-20b-ctx16k` verdicts.
+  - Agreement on `Correct+Partial` vs `Incorrect`: `48/54` (88.9%) pooled — Ref `25/28` (89.3%), D-B `23/26` (88.5%). Agreement on all three levels (`Correct` / `Partially correct` / `Incorrect`): `41/54` (75.9%) pooled — Ref `22/28` (78.6%), D-B `19/26` (73.1%).
+  - `Partially correct` is not too lenient: the judge skews slightly stricter at the binary boundary (`5` judge-`no` / audit-`partial` vs `1` judge-`partial` / audit-`no`, `W4414975314/main_findings` in Ref), catching all `14` wrong-entity/number/finding cases as `no`.
+- Block C correctness judge `v3` and scoring update (commit `2b6318f`, `docs/decisions.md` 2026-12-01; no extraction re-runs; reference unchanged):
   - Updated `eval/harness/judge_prompts.py` and `eval/harness/judge.py` to correctness prompt `v3`: judges extracted value against `gold_value` with `gold_quote` and field description as context (`yes` = Correct, `partial` = Partially correct, `no` = Incorrect). Separated `faithfulness_prompt_sha()` from `correctness_prompt_sha()` (recorded `faithfulness_prompt_sha` in `eval/judge.json`) so correctness updates leave faithfulness calibration and cached faithfulness verdicts untouched.
   - Updated `eval/harness/scoring.py` and `eval/harness/compare.py`: `correctness` counts `yes` + `partial` as primary metric; `complete` (`yes` only) is reported beside it (`correctness.complete` in results JSON and report-only `complete` row in `eval-compare`).
   - Re-judged and re-scored Ref (`16/28` correct, `3/28` complete), CD1 (`18/29` correct, `3/29` complete), D-A (`21/29` correct, `2/29` complete), and D-B (`19/26` correct, `5/26` complete) with 0 format failures and 100% faithfulness cache hit. All 10 owner validation cases passed (6 expected Correct/Partially correct, 4 expected Incorrect).
