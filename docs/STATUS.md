@@ -1,16 +1,19 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-01 · state as of commit `9f360a7` (a commit cannot name its own hash)
+> Last updated: 2026-12-02 · state as of commit `f8aea74` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A`, `D-B`, `D-C`, and `D-D`, tolerant `quote_in_chunks` alignment, correctness judge `v3` fix + re-judging, and correctness judge `v3` blind audit done. Step 5 (`CD2`) not started. Block A is closed.
+- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A`, `D-B`, `D-C`, and `D-D`, tolerant `quote_in_chunks` alignment, correctness judge `v3` fix + re-judging + blind audit, and **Block C extraction redesign brainstorm + offline PDF sanity check** done. Original Step 5 (`CD2` on 7B) superseded by the 2026-12-02 redesign decisions. Block A is closed.
 - **Reference run:** `eval/results/20261201T070129-phase1-c071bef.json` (CF, accepted 2026-12-01; unchanged; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
 
+- Block C extraction redesign brainstorm & offline PDF sanity check (`docs/reviews/2b_block_c_redesign_concepts_brief.md`, `eval/gold_build/check_sections_tokens.py`, 7 owner decisions `1a`–`7a` recorded in `docs/decisions.md`, 2026-12-02):
+  - Offline PyMuPDF ToC + font/bold check across all 6 extraction-gold PDFs verified **6/6 papers fit 32k** (`5/6` under `11.7k` prompt tokens; `W4414975314` shrinks `42.8k → 10.0k` via Tier 2 body-only, `W7127576860` `31.2k → 25.1k` via Tier 1 no-refs) and **29/29 gold quotes match (`100%`)**, with Tier 1 preserving `W4405090304`'s page 10 gold `dataset` quote after References and `chars / 3.2 <= 27,500` fixing table-density over-estimation on `W7127576860`.
+  - Owner approved `(a)` on all 7 redesign decisions: adopt fast extraction model inside Block C (test `qwen3.6:27b` thinking OFF + fast Qwen MoE thinking OFF/lightly capped ON), PyMuPDF ToC+font section detection (`CHUNKER_VERSION="v2"`, migration `0002`), 3-tier subtractive 32k context, 1 call/paper with fuller `v3` prompt, skip `CD2` on 7B and screen retrieval offline (`RETRIEVAL_ONLY=1`), target ~15–30 s/paper quality-first in Block C and revisit the `174.48 s` budget in Block D.
 - Block C extra diagnostics `D-C` and `D-D` with `qwen3.6:27b` (`bcbdbd4bcf86`, thinking ON, `max_tokens=6144`, 180 s/paper time guard; eval-only, reading rules in `docs/decisions.md` before each run, rows `D-C` and `D-D` in `docs/experiments_2b.md`; reference unchanged; judged with correctness judge `v3` `gpt-oss-20b-ctx16k`, 0 format failures):
   - Added eval-only adapters `oracle-think` (`eval/harness/adapters/oracle.py`) and `full-think` (`eval/harness/adapters/full_paper.py`), `--correctness-only` judging (`eval/harness/judge.py` + independent scoring in `eval/harness/scoring.py`), `--max-extraction-s` per-paper time guard and extraction-model warm-up (`eval/harness/run.py`), derived Modelfiles (`eval/ollama/Modelfile.qwen3.6-27b-ctx16k`, `Modelfile.qwen3.6-27b-ctx32k`), and unit tests (613 passed, ruff clean).
   - **D-C** (`20261201T220840-oracle-think-9f360a7`, `qwen3.6:27b-ctx16k`, CD1 rank-5 oracle, 100% GPU): on the 4 papers fitting 16k (`20` fields), `correctness` **18/20 (90.0%)**, `complete` **8/20 (40.0%)** (`+7` paired vs Ref, `+6` vs CD1, `+7` vs D-A, `+4` vs D-B), `evidence` **20/20 (100%)**, `faithfulness` **16/20** (3 `quote_not_in_context` flags). `W4405090304` (`10,232+6,144`) and `W7127576860` (`10,641+5,505`) tripped the 16k `PromptTruncatedError` guard (9 fields lost); extraction times 94.1–155.6 s/paper (mean 122.9 s, all < 180 s guard).
@@ -66,7 +69,7 @@
 
 ## Next step
 
-- Review the D-C / D-D ceiling results and 5-cause error breakdown before deciding the next Block C step (CD2/CD3, retrieval candidates CX1–CX5 for oversized papers, and Block D model/context-size choices).
+- Draft the Block C redesign addendum in `docs/designs/phase2b.md` and run the consolidated EGM design review (`docs/reviews/2b_block_c_redesign_consolidated_review_report.md`).
 - The owner runs `make eval-sync` to back up the diagnostic outputs and judgments in `EVAL_DATA_DIR`.
 
 ## Open decisions
