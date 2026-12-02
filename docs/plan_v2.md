@@ -272,27 +272,28 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 - [ ] Drift check and explanation notes
 
 #### Block C — Paper reading
-*(Runs before Block B; full EGM cycle with all review stages, questions batched in one list, 4 to 5 experiments chosen after the diagnostics. Design: `docs/designs/phase2b.md` Part 3; decisions 2026-11-29, 2026-11-30 and 2026-12-01.)*
-**Goal:** `prompt_recall` (gold quote anywhere in the extraction prompt) above 10/29 and more than 7 of the 29 gold fields correct (uncalibrated judge, flipped fields reviewed by the owner); faithfulness above the baseline; every `found` field with evidence. *(Latency is report-only in Block C with no reject rule; latency optimisation and goal CG6 move to Block D, decision 2026-12-01.)*
+*(Runs before Block B; full EGM cycle with all review stages, questions batched in one list. Design: `docs/designs/phase2b.md` Part 3 + Part 3 Addendum; decisions 2026-11-29, 2026-11-30, 2026-12-01, and 2026-12-02.)*
+**Goal:** `prompt_recall` (gold quote anywhere in the extraction prompt) above 10/29; beats `CF` under correctness judge `v3` (`> 16/29` correct and `> 3/29` complete, reporting against `≥ 22/29` correct and `≥ 10/29` complete as a reference bar; flipped fields reviewed by the owner, amendment g); faithfulness above the re-judged frozen baseline; every `found` field with evidence; section-labelled chunks (`CHUNKER_VERSION="v2"`) ready for Phase 3 chat. *(Latency is report-only in Block C targeting ~15–30 s/paper quality-first; end-to-end latency optimisation and budget review move to Block D, decisions 2026-12-01 and 2026-12-02.)*
 - [x] Brainstorm (agent review) and design section (draft, `docs/designs/phase2b.md` Part 3)
 - [x] Design review (`/egm:egm-review`, all stages; owner decisions 2026-11-30 applied)
 - [x] Scaffolding: context builder in `src` (replaces `retrieve_field_chunks`), `context.json` per paper, `prompt_recall`, retrieval-only runs, the S1 amendments in `eval-compare`; reproduces 10/29 and the reference's blocks
 - [x] Evidence fix: field status, evidence block and quote per field, evidence share reported (accepted as `accept fix`, run `20261201T070129-phase1-c071bef`)
-- [ ] Diagnostics: oracle run; full paper where it fits in 32k (32k judge calibrated after a GPU-memory check)
-- [ ] Placebo run; keep threshold and guard tripwire set from it
-- [ ] Experiments, chosen after the diagnostics from: pages 1–2 pinned; cross-field dedup; field queries as questions; BM25 plus vector search (RRF); embedder `bge-small-en-v1.5`; full paper when it fits
-- [ ] Evidence enforcement, decided offline on the reference's saved outputs
+- [x] Redesign brainstorm, offline PDF check (`29/29` quotes, `6/6` 32k fit), addendum (`docs/designs/phase2b.md` Part 3 Addendum), and consolidated EGM review (`docs/reviews/2b_block_c_redesign_consolidated_review_report.md`; 2026-12-02 decisions applied)
+- [ ] Section-aware ingestion (`CHUNKER_VERSION="v2"`, migration `0003_chunk_sections.py`), 3-tier subtractive 32k builder, `includes_text.py` fit-rate check, and offline retrieval screen for Tier-3 fallback + Phase 3 RAG (`CR-R1`, conditional `CR-R2`/`CR-R3`)
+- [ ] Diagnostics: calibrate `gpt-oss:20b-ctx32k` (`NO_SELECT=1`), run fast model/thinking diagnostics (`D-E`, `D-F1`, `D-F2`; `--correctness-only` first, then 32k faithfulness on top 1–2)
+- [ ] S1 experiments & non-destructive placebo: paired `CX-M+FB` (`TARGET=correctness`), `CD3` placebo before `CX-P3`, fuller `v3` prompt `CX-P3` (`TARGET=complete`), conditional `CX-PF`
+- [ ] Evidence enforcement, decided offline on the reference's saved outputs (`CX7`)
 - [ ] Loop 2 for `missing` fields, only if 3 or more gold fields stay missing with their passage in the prompt
-- [ ] Faithfulness check on 5 unseen papers
+- [ ] Faithfulness check on 5 unseen papers (with saved PDFs for PyMuPDF `v2` parsing)
 - [ ] Last step of the block: confirm the final faithfulness numbers (baseline against final) once with Claude Sonnet through the CLI, one call per paper (decision 2026-11-29); the chunks leave the machine, so the owner approves it first; confirmed at 80% agreement on the final reference's `found` values
 - [ ] Drift check and explanation notes
 
 #### Block D — Models and close
-**Goal:** the model for each role is justified by numbers; latency optimised with one cluster run within the 174.48 s latency budget (CG6, moved from Block C, decision 2026-12-01).
+**Goal:** the model for each role is justified by numbers; end-to-end latency optimised alongside parallel extraction (revisiting the 7B-derived 174.48 s budget if quality justifies it; CG6 moved from Block C, decisions 2026-12-01 and 2026-12-02).
 - [ ] Brainstorm (agent review) and design section
-- [ ] Experiment: benchmark candidate local models for screening, extraction and embedding under the decision rule (`docs/designs/phase2b.md` S1). Models are compared on one pipeline version, separately from logic changes, so each delta has one cause. Search models are not benchmarked; router models are benchmarked in Phase 3.
+- [ ] Experiment: benchmark candidate local models across families for screening, extraction (beyond Block C's fast Qwen pick) and embedding (including `bge-small-en-v1.5`, deferred from Block C) under the decision rule (`docs/designs/phase2b.md` S1). Search models are not benchmarked; router models are benchmarked in Phase 3.
 - [ ] Decision record for the model per role; switch the defaults; update model references in READMEs (backlog #6). If the embedding model changes: migrate the vector column, re-embed the stored chunks, check that all `chunks` share one `embedding_model`.
-- [ ] Latency optimisation and budget check (CG6, moved from Block C, decision 2026-12-01): one cluster eval run within the 174.48 s latency budget (section 11)
+- [ ] Latency optimisation and budget check (CG6, decisions 2026-12-01 and 2026-12-02): revisit/verify the 174.48 s end-to-end budget alongside parallel extraction (section 11)
 - [ ] End-to-end run
 - [ ] Parallel extraction (moved from Block C, decision 2026-11-30): papers extracted concurrently, run time reported from the end-to-end run, no gate
 - [ ] Small held-out topic, measured and reported
