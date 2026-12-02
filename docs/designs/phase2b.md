@@ -2,8 +2,8 @@
 
 *   **Owner and author:** Mohamed Elsayed ("the owner" below)
 *   **Status:** Block A implemented and closed 2026-11-29 (G5 met with caveats, see [the report](../../eval/reports/2b_block_a.md));
-    Block C (Part 3) reviewed 2026-11-30 and revised with the owner's review decisions
-*   **Date:** 2026-11-28
+    Block C (Part 3) reviewed 2026-11-30; **Part 3 Addendum (Block C Extraction Redesign)** drafted 2026-12-02 for consolidated EGM review
+*   **Date:** 2026-11-28 (Part 3 Addendum: 2026-12-02)
 *   **Predecessor:** [Block A concepts brief](../reviews/2b_block_a_concepts_brief.md); owner decisions in
     [decisions.md](../decisions.md) (2026-11-28 rows)
 *   **Review:** [consolidated review report](../reviews/2b_block_a_consolidated_review_report.md); this revision
@@ -1744,6 +1744,108 @@ For each chosen candidate:
 ### Open Questions
 
 None. The owner answered the review's ten decisions on 2026-11-30; they are recorded in `docs/decisions.md`.
+
+--------------------------------------------------------------------------------
+
+## Part 3 Addendum — Block C Extraction Redesign (2026-12-02)
+
+*   **Status:** Drafted 2026-12-02 for consolidated EGM review (`docs/reviews/2b_block_c_redesign_consolidated_review_report.md`)
+*   **Predecessors:** [Redesign concepts brief](../reviews/2b_block_c_redesign_concepts_brief.md), owner decisions `1a`–`7a` (2026-12-02) in [decisions.md](../decisions.md), diagnostics `CF`–`D-D` in [experiments_2b.md](../experiments_2b.md), offline check (`eval/gold_build/check_sections_tokens.py`)
+
+This addendum amends Part 3 after `CD1` and `D-A`–`D-D` showed that `qwen2.5-coder:7b` hits a synthesis ceiling (`2–3/29` complete even with oracle chunks) while `qwen3.6:27b` full-paper thinking (`D-D`) reaches `15/15` correct and `7/15` complete on shared full papers at `125.9 s/paper` (~95% thinking decode, only +3 s from full-paper prefill) and loses `5/10` fields on the 2 oversized fallback papers.
+
+**What stays unchanged from Part 3:** shared rules [S1–S3](#part-1--shared-rules-all-blocks), completed Steps 1–4 (`CS`, `CF`, `CD1`), offline evidence enforcement (`C6` / `CX7`), unseen-paper and Sonnet checks (`C7`), Loop 2 trigger (`C8`), and block-end clean-up (`C9`).
+**What this addendum replaces:** original Steps 5–8 (`CD2` on 7B, `CD3` on 7B, `CX1–CX6` cluster queue on 7B, and the 2026-11-30 cut of section-aware PDF parsing).
+**S1 amendment i (extended):** `correctness` (`yes + partial`, with `complete` reported beside it) is the target metric for Block C's extraction experiments (`CX-M`, `CX-FB`, `CX-P3`, and conditional `CX-PF`), with `faithfulness` as a guard and owner review of flipped verdicts (amendment g).
+
+### CR1. Section-Aware Ingestion (`CHUNKER_VERSION="v2"`, Migration `0003`)
+
+*   **PDF parser (`src/pipeline/ingestion/pdf.py`):** add `StructuredLine` / `StructuredPage` and `extract_structured_pages(pdf_path)` using PyMuPDF `doc.get_toc()` + `page.get_text("dict")` (mode body font size weighted by char count; exact normalized ToC match on target page; bold + canonical heading fallback; filters out trailing sentence punctuation, citation years, and page-1 title/affiliation blocks). Track `seen_references` once `References`/`Bibliography` appears: subsequent headings default to `appendix` except explicit `limitations` / `threats to validity` / `ethics` / `broader impact`, which stay `limitations`.
+*   **Chunker (`src/pipeline/ingestion/chunking.py`):** bump `CHUNKER_VERSION = "v2"`. `PageChunk` gains optional `section_title: str | None = None` and `section_role: SectionRole | None = None` (`front_matter | body | limitations | references | acknowledgements | appendix`). Add `chunk_structured_pages(structured_pages)` producing `CHUNK_SIZE = 1200`-char windows per page without overlap so the page-partition invariant (`quote_on_page`, `joined_runs`, `has_evidence`) holds identically; each chunk carries the active `(section_title, section_role)` at its start (and if a heading switches mid-chunk, split cleanly at the heading line so a chunk never mixes `body` and `references`). Keep `chunk_pages(pages)` with a lightweight text-heuristic fallback for plain `list[str]` callers and existing unit tests.
+*   **Storage (`src/db/models.py`, `records.py`, `repository.py`, `memory_repository.py`, `src/db/migrations/versions/0003_chunk_sections.py`):** add nullable `section_title: Text` and `section_role: Text` columns to `chunks` (`0003_chunk_sections.py`; `0001` and `0002` already exist). Propagate both fields through `NewChunk` and `StoredChunk`. Never discard `references` or `appendix` chunks at ingest; add optional `exclude_roles: Sequence[str] = ()` to `rank_chunks` so both Tier-3 fallback and Phase 3 Library QA can exclude `references`/`acknowledgements` by default while preserving full section provenance.
+*   **Eval alignment (`eval/harness/adapters/phase1.py`, `eval/harness/run.py`):** add optional `pdf_path: Path | None = None` to `Phase1Adapter.retrieve(paper_key, pages, *, pdf_path=None)`. In `run.py`, when `EVAL_DATA_DIR/pdfs/<paper_key>.pdf` exists, verify its SHA-256 against `paper.pdf_sha256` and pass it to `retrieve`; otherwise fall back to `pages` so existing dry-run tests and fixtures continue to pass untouched. Offline check (`eval/gold_build/check_sections_tokens.py`) already verified `29/29` gold quotes across all 6 gold PDFs.
+
+### CR2. Subtractive 3-Tier 32k Context Builder & Pipeline Plumbing
+
+*   **Settings (`src/llm/settings.py`):** add `context_full_body: bool = False`, `full_body_max_tokens: int = 27_500`, `full_body_chars_per_token: float = 3.2`, `extraction_reasoning_effort: str | None = None`, and `extraction_max_tokens: int | None = None`. All default off/`None` until kept, and `context_settings()` records active values in run provenance.
+*   **3-tier subtractive selection (`src/pipeline/retrieval/context.py`):** when `context_full_body` is true, read all chunks in reading order via `repository.list_chunks(paper_id)` and apply:
+    1.  **Tier 1 (`no_refs`):** drop `references` and `acknowledgements` (retaining `appendix`/post-references sections; preserves `W4405090304` p.10 `Experimental Setup` gold `dataset` quote). Use if `chars / full_body_chars_per_token <= full_body_max_tokens`.
+    2.  **Tier 2 (`body_only`):** also drop `appendix`, always retaining `limitations`. Use if `chars / full_body_chars_per_token <= full_body_max_tokens` (shrinks `W4414975314` from `42.8k` to `10.0k` tokens).
+    3.  **Tier 3 (`fields` fallback):** if Tier 2 still exceeds budget, fall back to the `fields` retrieval path (CR5).
+    `BuiltContext` records `mode = "full"` for Tiers 1–2 (and `tier: Literal["no_refs", "body_only", "fields"]` for provenance/reporting) and `mode = "fields"` for Tier 3. The `PromptTruncatedError` guard (`A1`) stays as backstop.
+*   **Rendering (`src/llm/prompts/extraction.py`):** `ContextBlock` gains optional `section_title: str | None` and `section_role: str | None` (NotRequired / optional in `eval/harness/records.py` so old `context.json` files still load). `format_block` renders `[Bn p.k | <section_title>]` when `section_title` is non-empty and `[Bn p.k]` otherwise. `build_messages(..., mode="full")` renders `FULL_USER_PROMPT_TEMPLATE` (`v2-full`, promoted from `eval/harness/adapters/full_paper.py` into `src/`, one reading-order section, no limitations-only rule).
+*   **Graph plumbing (`src/pipeline/ingestion/node.py`, `src/pipeline/extraction/node.py`):** `document_processing_node` stores `context_mode = built.mode` beside `context_blocks` on both paper dicts; `extraction_node` passes `mode=paper.get("context_mode", "fields")` and forwards `reasoning_effort` / `max_tokens` to `get_llm("extraction").chat.completions.create(...)` only when configured (`FakeLLM` already accepts `**kwargs`).
+
+### CR3. 32k Judge Calibration & Fast Thinking-OFF / MoE Diagnostics (Eval-Only)
+
+Diagnostics never move `eval/reference.json`; each gets a pre-registered reading rule in `docs/decisions.md` before running and uses the 180 s/paper time guard.
+
+1.  **32k Judge (`gpt-oss:20b-ctx32k`):** check free GPU memory (`nvidia-smi` / `ollama ps`), create `eval/ollama/Modelfile.gpt-oss-20b-ctx32k` (pinned digest `f38aa0c53da5`), add to `CLUSTER_JUDGES` and `REASONING_EFFORT` (`low`) in `eval/harness/judge_clients.py`, and calibrate with `NO_SELECT=1` on `calibration_v1` (30 calls, S3 gate). Add `--judge` and `--no-select` support in `eval/harness/judge.py` and `Makefile` (from original Step 5).
+2.  **Candidate models (judge family rule preserved — all `qwen`):** verify available fast Qwen MoE tag on cluster Ollama `0.40.14` (e.g., `qwen3:30b-a3b` or `qwen3.5/3.6` 35B-A3B), pin base digest in `eval/ollama/models.txt`, create `-ctx32k` Modelfile, and confirm 100% GPU via `ollama ps` (backlog #44).
+3.  **Diagnostic runs** on identical 3-tier subtractive full-body context (`CONTEXT_FULL_BODY=true`, prompt `v2-full`, judged with `gpt-oss:20b-ctx32k` on **both** `correctness` + `complete` and `faithfulness`):
+    *   **D-E:** `qwen3.6:27b-ctx32k`, thinking OFF (`EXTRACTION_REASONING_EFFORT=none`).
+    *   **D-F1:** Fast Qwen MoE (`-ctx32k`), thinking OFF (`EXTRACTION_REASONING_EFFORT=none`).
+    *   **D-F2:** Fast Qwen MoE (`-ctx32k`), lightly capped thinking ON (`EXTRACTION_MAX_TOKENS=3072`).
+    *   *(Optional **D-G**: `qwen3:14b-ctx32k`, thinking OFF, only if D-E and D-F fail quality, ~15–30 s/paper speed target, or GPU fit.)*
+4.  **Winner selection:** pick the best Pareto candidate balancing `correctness` + `complete` without faithfulness regression at practical speed (~15–30 s/paper, no hard cap; decision `7a`).
+
+### CR4. Strictly S1-Isolated Experiments & Fuller Prompt `v3`
+
+Before Experiment 1, promote `gpt-oss:20b-ctx32k` to `eval/judge.json` (`REPEAT=1` to record `repeat_diff`), and re-judge the current reference (`CF`) and frozen baseline so every S1 comparison guards faithfulness with one 32k judge. Each experiment changes one lever, runs on the cluster via `phase1` adapter, and moves `eval/reference.json` + defaults in `src/llm/settings.py` only on S1 `keep`:
+
+| ID | Single Change | Target & Guards | Notes |
+| --- | --- | --- | --- |
+| **CX-M** | Switch `EXTRACTION_MODEL` (+ thinking setting) to CR3 winner on current `fields` context (`v2` prompt) | Target: `correctness`; guards: `faithfulness`, `extraction_found`, `prompt_recall` | **Deadlock rule:** if `CX-M` scores `no change` (0 worse guards) solely because `fields` mode has `10/29` recall, pair `CX-M + CX-FB` as one documented two-setting S1 experiment (same precedent as original `CX6`), reporting `CX-M` alone beside it |
+| **CX-FB** | `CONTEXT_FULL_BODY=true` (3-tier subtractive 32k + `[Bn p.k \| Section]` headings, `v2-full` prompt) | Target: `correctness`; guards: `faithfulness`, `extraction_found`, `prompt_recall` | Expects `prompt_recall` `29/29` (`6/6` gold papers fit 32k) |
+| **CX-P3** | Extraction prompt `v3` (`v3` / `v3-full`, fuller multi-aspect synthesis) | Target: `correctness` (report `complete` & `quote_not_in_context` beside it); guards: `faithfulness`, `extraction_found` | Replaces `extraction.py:36` ("concise answer supported strictly by that quote and block") with a 1–3 sentence synthesis grounded across all provided blocks, field-specific detail checklists, and explicit exclusion of prior-work gaps under `limitations`; keeps `ExtractedField` (`block_id` + primary verbatim `quote`) and `has_evidence` unchanged |
+| **CX-PF** *(conditional)* | 1 call per scored field (5 calls/paper, stable paper prefix first for Ollama KV cache) | Target: `correctness`; guards: `faithfulness`, `extraction_found` | **Triggered only if** `CX-P3` leaves `complete < 10/29` or shows `≥ 2` cross-field synthesis misses |
+
+### CR5. Offline Retrieval Screen for Tier-3 Oversized Fallback & Phase 3 Chat
+
+Because `6/6` gold papers fit Tiers 1–2 at 32k, Tier-3 fallback is rarely triggered on the gold set — yet both genuinely >32k monographs and **Phase 3 Library QA** depend on strong section-aware RAG. Screen candidates offline (`CONTEXT_FULL_BODY=false`, `make eval-run RETRIEVAL_ONLY=1`, `context_tools compare` against `CF`'s `10/29` `prompt_recall`):
+
+1.  **CR-R1 (`RETRIEVAL_EXCLUDE_REFERENCES=true`):** exclude `references` and `acknowledgements` in `rank_chunks` by default.
+2.  **CR-R2 (`CONTEXT_PIN_PAGES=2` + `CONTEXT_DEDUP=true`):** pin `front_matter` / pages 1–2 and deduplicate chunks across field sections with backfill to 5 (original `CX1` + `CX2`).
+3.  **CR-R3 (`RETRIEVAL_MODE=hybrid` / `FIELD_QUERY_STYLE=questions`):** BM25 (`rank_bm25.BM25Okapi`, RRF `k=60`) and/or owner-written question queries (`CX4`, `CX3`).
+4.  **CR-R4 (`EMBEDDING_MODEL=BAAI/bge-small-en-v1.5`):** 384-dim, 512-token window (`CX5`; time 406 chunks on CPU first; library re-embedding stays in Block D).
+
+Keep only candidates that improve offline `prompt_recall` cleanly (`net >= +2` from `>= 2` papers, reasonable CPU time) as the Tier-3 fallback stack and Phase 3 RAG baseline; delete rejected candidate settings before block close (`C9`). Also build `eval/gold_build/includes_text.py` (from original Step 5) to download/freeze the screening-set gold includes, report their real-world Tier 1 / Tier 2 / Tier 3 fit split, and write `unseen.json` (`C7`).
+
+### CR6. Block C Closing Checks on the Redesigned Pipeline
+
+Run all Block C verification gates on the final redesigned reference (decision `6a`):
+*   **CD3 (Placebo):** reverse block order inside the prompt (or per-section block order in `full` mode) to measure guard stability and `keep_threshold` tripwire.
+*   **CX7 (Offline evidence enforcement):** `eval/harness/enforce.py` per `C6`.
+*   **Loop 2 check (`C8`), Unseen 5-paper run (`C7` — reporting Tier 1/2/3 split, `found`, `evidence`, `faithfulness`, extraction time), Claude Sonnet CLI confirmation (`C7`, `>= 80%`, owner-approved), Clean-up (`C9` — delete `oracle*` / `full-think` / `placebo` diagnostic adapters and rejected settings), `eval/reports/2b_block_c.md`, drift check, and explanation notes.**
+
+### Redesign Risks & Mitigations
+
+| Risk | Effect | Mitigation |
+| --- | --- | --- |
+| Heading heuristic misclassifies a body section as `references` or `appendix` | Valid facts silently stripped in Tiers 1–2 | Exact ToC match + font prominence + `seen_references` guard; Tier 1 keeps appendices unless over budget; `limitations`/`ethics` always kept; `29/29` gold-quote test + unit tests on edge layouts |
+| `gpt-oss:20b-ctx32k` fails `calibration_v1` or triggers excess `quote_not_in_context` on fuller `v3` values | Faithfulness guard blocked or noisy | Check VRAM first; if 32k judge fails calibration, fall back to `phi4:14b-ctx32k` (S3 order) or report caveat; inspect every `quote_not_in_context` flip in `CX-P3` |
+| No fast Qwen MoE fits 40 GB at 32k on Ollama `0.40.14`, or thinking OFF drops `complete` sharply | Slower extraction or lower `complete` | `D-E` (`qwen3.6:27b` nothink, already fits at `20.1 GiB`), `D-F2` (capped MoE thinking), `D-G` (`qwen3:14b`), or conditional `CX-PF` cover every branch |
+| `CX-M` alone on `fields` (`10/29` recall) yields `no change` | Blocks isolated model swap before `CX-FB` | Explicit CR4 deadlock rule pairs `CX-M + CX-FB` with `CX-M` reported beside it |
+
+### Detailed Implementation Plan (Redesign Steps R1–R6)
+
+Each step ends with `make test`, `ruff check src tests eval`, `ruff format --check src tests eval`, and `docs/STATUS.md` + `docs/experiments_2b.md` updates. No code tour; explain only at the learning points marked below.
+
+*   **Step R1 — Section-aware ingestion (`v2`), migration `0003`, & 3-tier builder:** implement CR1 (`pdf.py`, `chunking.py`, `models.py`, `records.py`, `repository.py`, `memory_repository.py`, `0003_chunk_sections.py`, `phase1.py`, `run.py`) and CR2 (`settings.py`, `context.py`, `extraction.py`, `ingestion/node.py`, `extraction/node.py`), plus `eval/gold_build/includes_text.py` (fit-rate report + `unseen.json`). Keep all new settings defaulted off so `make test`, `make integration`, and `CS`/`CF` reproduction stay green; regenerate `golden_run.json` only when chunker `v2` metadata changes the fake run.
+    *   *Tests:* PyMuPDF ToC/font/fallback heading tests (including `seen_references`, late `Limitations`, citation-year non-match, mid-page split), `0003` integration migration test, 3-tier budget selection (`Tier 1`, `Tier 2`, `Tier 3`), `context_mode` + thinking-option plumbing, `29/29` offline gold-quote check.
+    *   *Learning point:* why 3-tier subtractive context beats unconditional appendix stripping (`W4405090304` p.10) and raw `chars/3` (`W7127576860` tables).
+*   **Step R2 — 32k Judge calibration & fast model diagnostics (`D-E`, `D-F1`, `D-F2`, optional `D-G`):** implement `gpt-oss:20b-ctx32k` Modelfile + `--judge` / `--no-select` in `judge.py`/`scoring.py`/`compare.py`/`Makefile`, calibrate on `calibration_v1`, verify MoE tag + 100% GPU via `ollama ps`, record pre-registered reading rules in `docs/decisions.md`, and run diagnostics on the cluster.
+*   **Step R3 — S1-isolated experiments (`CX-M`, `CX-FB`, `CX-P3`, conditional `CX-PF`):** promote `gpt-oss:20b-ctx32k` to `eval/judge.json` (`REPEAT=1`), re-judge `CF` and frozen baseline, then run `CX-M`, `CX-FB`, `CX-P3` (and `CX-PF` only if triggered) one change at a time, flipping defaults and `eval/reference.json` on each `keep`.
+    *   *Learning point:* how `v3` fuller-answer synthesis moves `complete` vs `faithfulness` and `quote_not_in_context`.
+*   **Step R4 — Offline retrieval screen (`CR-R1`–`CR-R4`):** screen Tier-3 fallback / Phase 3 retrieval improvements with `RETRIEVAL_ONLY=1` (`[owner]` writes `FIELD_QUESTIONS` in `src/pipeline/retrieval/queries.py` if `CR-R3` questions are screened); keep winners, delete rejected settings, add unit tests.
+*   **Step R5 — Block C closing checks:** run `CD3` placebo, `CX7` offline evidence enforcement, Loop 2 check, `PAPERS=unseen` 5-paper run, and owner-approved Claude Sonnet confirmation (`eval/harness/confirm.py`).
+*   **Step R6 — Clean-up & block report:** execute `C9`, write `eval/reports/2b_block_c.md`, `docs/reviews/2b_block_c_drift_check.md`, `docs/notes/phase2b_explanations.md`, update `docs/findings.md` and `docs/plan_v2.md` checkboxes.
+
+### Verification Plan (Redesign)
+
+*   **Unit & integration:** `make test`, `make integration` (including `0003_chunk_sections.py` and `rank_chunks(exclude_roles=...)`), `ruff check` + `ruff format --check`.
+*   **Offline PDF check:** `python -m eval.gold_build.check_sections_tokens` passes `29/29` quotes and `6/6` 32k fits; `includes_text.py` reports Tier 1/2/3 split on screening-set gold includes.
+*   **Cluster & S1:** every experiment run `complete` with 100% GPU (`ollama ps`), 0 failed calls, `gpt-oss:20b-ctx32k` faithfulness guard active, owner review of flipped correctness verdicts (amendment g), and `eval/reports/2b_block_c.md` checking `CG2`–`CG5` and `CG7`.
 
 --------------------------------------------------------------------------------
 

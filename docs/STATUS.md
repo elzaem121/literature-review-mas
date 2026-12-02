@@ -1,16 +1,19 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-02 · state as of commit `f8aea74` (a commit cannot name its own hash)
+> Last updated: 2026-12-02 · state as of commit `991997e` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A`, `D-B`, `D-C`, and `D-D`, tolerant `quote_in_chunks` alignment, correctness judge `v3` fix + re-judging + blind audit, and **Block C extraction redesign brainstorm + offline PDF sanity check** done. Original Step 5 (`CD2` on 7B) superseded by the 2026-12-02 redesign decisions. Block A is closed.
+- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A`, `D-B`, `D-C`, and `D-D`, tolerant `quote_in_chunks` alignment, correctness judge `v3` fix + re-judging + blind audit, Block C extraction redesign brainstorm + offline PDF sanity check, and **Block C redesign design addendum + consolidated EGM Goldfish review (Stages 5–9)** done. Awaiting owner's 6 review decisions before applying review fixes and starting Step R1. Block A is closed.
 - **Reference run:** `eval/results/20261201T070129-phase1-c071bef.json` (CF, accepted 2026-12-01; unchanged; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
 
+- Block C extraction redesign addendum & consolidated EGM Goldfish review (`docs/designs/phase2b.md` Part 3 Addendum, `docs/reviews/2b_block_c_redesign_consolidated_review_report.md`, 2026-12-02):
+  - Drafted the concise Part 3 Addendum (`CR1`–`CR6`, Steps `R1`–`R6`) specifying PyMuPDF ToC+font section-aware ingestion (`CHUNKER_VERSION="v2"`, migration `0003_chunk_sections.py`), 3-tier subtractive 32k context builder, `gpt-oss:20b-ctx32k` calibration + fast thinking-OFF / MoE diagnostics (`D-E`, `D-F1`, `D-F2`), S1-isolated experiments (`CX-M`, `CX-FB`, `CX-P3`, conditional `CX-PF`), offline retrieval screen (`CR-R1`–`CR-R4`), and Block C closing checks.
+  - Ran all 5 EGM review stages (Stages 5–9) via 3 independent fresh-context Goldfish reviewers in consolidated mode: **8 Blockers**, **10 Majors**, and **7 Nits** deduplicated in `docs/reviews/2b_block_c_redesign_consolidated_review_report.md`, with **6 batched owner decisions** (`B1`, `B2`, `M1+B3`, `B8`, `M2`, `M3`) to settle before applying review fixes and starting Step R1.
 - Block C extraction redesign brainstorm & offline PDF sanity check (`docs/reviews/2b_block_c_redesign_concepts_brief.md`, `eval/gold_build/check_sections_tokens.py`, 7 owner decisions `1a`–`7a` recorded in `docs/decisions.md`, 2026-12-02):
   - Offline PyMuPDF ToC + font/bold check across all 6 extraction-gold PDFs verified **6/6 papers fit 32k** (`5/6` under `11.7k` prompt tokens; `W4414975314` shrinks `42.8k → 10.0k` via Tier 2 body-only, `W7127576860` `31.2k → 25.1k` via Tier 1 no-refs) and **29/29 gold quotes match (`100%`)**, with Tier 1 preserving `W4405090304`'s page 10 gold `dataset` quote after References and `chars / 3.2 <= 27,500` fixing table-density over-estimation on `W7127576860`.
   - Owner approved `(a)` on all 7 redesign decisions: adopt fast extraction model inside Block C (test `qwen3.6:27b` thinking OFF + fast Qwen MoE thinking OFF/lightly capped ON), PyMuPDF ToC+font section detection (`CHUNKER_VERSION="v2"`, migration `0002`), 3-tier subtractive 32k context, 1 call/paper with fuller `v3` prompt, skip `CD2` on 7B and screen retrieval offline (`RETRIEVAL_ONLY=1`), target ~15–30 s/paper quality-first in Block C and revisit the `174.48 s` budget in Block D.
@@ -69,13 +72,13 @@
 
 ## Next step
 
-- Draft the Block C redesign addendum in `docs/designs/phase2b.md` and run the consolidated EGM design review (`docs/reviews/2b_block_c_redesign_consolidated_review_report.md`).
+- Owner settles the 6 batched review decisions in `docs/reviews/2b_block_c_redesign_consolidated_review_report.md`, then apply all review action items (`B1`–`B8`, `M1`–`M10`, `N1`–`N7`) to `docs/designs/phase2b.md` + `docs/decisions.md` and start Step R1.
 - The owner runs `make eval-sync` to back up the diagnostic outputs and judgments in `EVAL_DATA_DIR`.
 
 ## Open decisions
 
-- None open for Block C's design. The Sonnet confirmation sends chunks off the machine; the owner approves it when it
-  runs. Optional: label `calibration_v2` (backlog #48).
+- 6 batched owner decisions from `docs/reviews/2b_block_c_redesign_consolidated_review_report.md` (2026-12-02): (1) `TARGET=complete` for `CX-P3`/`CX-PF`, (2) `CD3` placebo timing & non-destructive `full`-mode perturbation, (3) collapsing `CX-M+FB` vs separate runs, (4) ratifying S1 amendment i & updating `CG3` bar under `v3`, (5) deferring `bge-small-en-v1.5` (`CR-R4`) to Block D & ratifying offline Tier-3 keep rule, (6) `v3` prompt authorship & `quote_not_in_context` handling.
+- The Sonnet confirmation sends chunks off the machine; the owner approves it when it runs. Optional: label `calibration_v2` (backlog #48).
 
 ## Blockers
 
