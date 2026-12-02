@@ -12,21 +12,25 @@ DOI_PREFIX = re.compile(r"^https?://(dx\.)?doi\.org/")
 
 @dataclass(frozen=True)
 class NewChunk:
-    """A chunk to store: one text window of a page with its embedding."""
+    """A chunk to store: one text window of a page with its embedding and optional section."""
 
     page: int
     ordinal: int
     text: str
     embedding: list[float]
+    section_title: str | None = None
+    section_role: str | None = None
 
 
 @dataclass(frozen=True)
 class StoredChunk:
-    """One chunk read from the library: its page, reading-order ordinal and text."""
+    """One chunk read from the library: page, reading-order ordinal, text, and optional section."""
 
     page: int
     ordinal: int
     text: str
+    section_title: str | None = None
+    section_role: str | None = None
 
 
 def normalize_doi(doi: str | None) -> str | None:

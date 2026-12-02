@@ -26,6 +26,19 @@ def _verify_evidence(
     return evidence
 
 
+def _extraction_llm_kwargs() -> dict[str, Any]:
+    """Optional thinking/token kwargs for the extraction LLM call, omitted when unset."""
+    settings = get_settings()
+    kwargs: dict[str, Any] = {}
+    if settings.extraction_reasoning_effort is not None:
+        kwargs["reasoning_effort"] = settings.extraction_reasoning_effort
+    if settings.extraction_max_tokens is not None:
+        kwargs["max_tokens"] = settings.extraction_max_tokens
+    if settings.extraction_thinking is not None:
+        kwargs["extra_body"] = {"think": settings.extraction_thinking}
+    return kwargs
+
+
 async def extract_from_retrieved_chunks(
     paper: dict, research_question: str, mode: ContextMode = "fields"
 ) -> dict:
@@ -43,6 +56,7 @@ async def extract_from_retrieved_chunks(
             mode=mode,
         ),
         temperature=0,
+        **_extraction_llm_kwargs(),
     )
 
     return {
@@ -90,9 +104,11 @@ async def extraction_node(state: dict) -> dict:
 
         print(f"[RAG EXTRACTION] {paper_info.get('title')}")
 
+        mode: ContextMode = paper.get("context_mode") or paper_info.get("context_mode") or "fields"
         extraction = await extract_from_retrieved_chunks(
             paper=paper,
             research_question=research_question,
+            mode=mode,
         )
 
         results.append(extraction)

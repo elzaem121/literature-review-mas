@@ -199,7 +199,7 @@ def test_the_provenance_records_the_system_and_the_frozen_inputs(
         "tb_mini": "2026-11-23T10:00:00Z",
     }
     assert provenance["git_commit"] == summary.run_id.rsplit("-", 1)[1]
-    assert (provenance["chunker_version"], provenance["retrieval_top_k"]) == ("v1", 5)
+    assert (provenance["chunker_version"], provenance["retrieval_top_k"]) == ("v2", 5)
 
 
 def test_the_run_prints_its_progress_per_stage(
@@ -490,3 +490,51 @@ def test_extraction_model_warms_up_after_screening_when_it_differs(
         ["other-extractor:27b"],
         ["other-extractor:27b", "qwen2.5-coder:7b-ctx16k"],
     ]
+
+
+def test_verified_pdf_returns_none_when_absent_path_on_match_and_raises_on_mismatch(
+    tmp_path: Path,
+):
+    import hashlib
+    from types import SimpleNamespace
+
+    from eval.harness.run import verified_pdf
+
+    content = b"%PDF-1.4 fake bytes"
+    good_hash = hashlib.sha256(content).hexdigest()
+    paper = SimpleNamespace(paper_key="W1", pdf_sha256=good_hash)
+
+    assert verified_pdf(tmp_path, paper) is None
+
+    pdf_file = tmp_path / "pdfs" / "W1.pdf"
+    pdf_file.parent.mkdir(parents=True)
+    pdf_file.write_bytes(content)
+    assert verified_pdf(tmp_path, paper) == pdf_file
+
+    bad_paper = SimpleNamespace(paper_key="W1", pdf_sha256="0" * 64)
+    with pytest.raises(ValueError, match="PDF of W1 is from another file"):
+        verified_pdf(tmp_path, bad_paper)
+
+
+def test_run_eval_requires_32k_for_extraction_model_when_context_full_body_is_true(
+    workspace: Path, ollama: list[list[str]], monkeypatch: pytest.MonkeyPatch
+):
+    seen: dict[str, Any] = {}
+
+    def capture_ctx(models, base_url, minimum, *, model_minimums=None):
+        seen.update(models=models, minimum=minimum, model_minimums=model_minimums)
+        return dict.fromkeys(models, 32768)
+
+    monkeypatch.setattr(run_module, "check_context_lengths", capture_ctx)
+    monkeypatch.setenv("CONTEXT_FULL_BODY", "true")
+    monkeypatch.setenv("EXTRACTION_MODEL", "qwen3.6:27b-ctx32k")
+    get_settings.cache_clear()
+
+    summary = run(workspace)
+
+    assert summary.status == "complete"
+    assert seen["minimum"] == 16384
+    assert seen["model_minimums"] == {"qwen3.6:27b-ctx32k": 32768}
+    context = read(workspace / "data" / "outputs" / summary.run_id / "context.json")
+    assert context["WA1"]["mode"] == "full"
+    assert context["WA1"]["tier"] == "no_refs"

@@ -192,6 +192,8 @@ class PostgresRepository:
                     embedding=chunk.embedding,
                     embedding_model=embedding_model,
                     chunker_version=chunker_version,
+                    section_title=chunk.section_title,
+                    section_role=chunk.section_role,
                 )
                 for chunk in chunks
             )
@@ -205,24 +207,50 @@ class PostgresRepository:
         """Return every chunk of a paper in reading order."""
         with self._sessions() as session:
             rows = session.execute(
-                select(Chunk.page, Chunk.ordinal, Chunk.text)
+                select(
+                    Chunk.page,
+                    Chunk.ordinal,
+                    Chunk.text,
+                    Chunk.section_title,
+                    Chunk.section_role,
+                )
                 .where(Chunk.paper_id == paper_id)
                 .order_by(Chunk.ordinal)
             )
-            return [StoredChunk(page, ordinal, text) for page, ordinal, text in rows]
+            return [
+                StoredChunk(page, ordinal, text, section_title, section_role)
+                for page, ordinal, text, section_title, section_role in rows
+            ]
 
     def rank_chunks(
-        self, paper_id: int, query_embedding: list[float], limit: int
+        self,
+        paper_id: int,
+        query_embedding: list[float],
+        limit: int,
+        *,
+        exclude_roles: Sequence[str] = (),
     ) -> list[StoredChunk]:
         """Return a paper's `limit` chunks closest to the query by cosine distance."""
-        with self._sessions() as session:
-            rows = session.execute(
-                select(Chunk.page, Chunk.ordinal, Chunk.text)
-                .where(Chunk.paper_id == paper_id)
-                .order_by(Chunk.embedding.cosine_distance(query_embedding), Chunk.ordinal)
-                .limit(limit)
+        stmt = select(
+            Chunk.page,
+            Chunk.ordinal,
+            Chunk.text,
+            Chunk.section_title,
+            Chunk.section_role,
+        ).where(Chunk.paper_id == paper_id)
+        if exclude_roles:
+            stmt = stmt.where(
+                or_(Chunk.section_role.is_(None), Chunk.section_role.notin_(exclude_roles))
             )
-            return [StoredChunk(page, ordinal, text) for page, ordinal, text in rows]
+        stmt = stmt.order_by(Chunk.embedding.cosine_distance(query_embedding), Chunk.ordinal).limit(
+            limit
+        )
+        with self._sessions() as session:
+            rows = session.execute(stmt)
+            return [
+                StoredChunk(page, ordinal, text, section_title, section_role)
+                for page, ordinal, text, section_title, section_role in rows
+            ]
 
 
 Repository = PostgresRepository | InMemoryRepository

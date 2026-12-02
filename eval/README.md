@@ -62,6 +62,8 @@ make eval-compare CAND=<run_id> TARGET=<metric> [BASE=<run_id>]   # decision rul
 make eval-compare CAND=<run_id> FIX=1 [BASE=<run_id>]             # guarded fix verdict (accept fix / reject)
 python -m eval.harness.context_tools backfill <run_id> [...]      # write context.json from retrieval.json for older v1 runs
 python -m eval.harness.context_tools compare <run_id> [--base <run_id>]   # offline prompt_recall, block equality and tokens
+python -m eval.gold_build.check_sections_tokens [--verbose]               # offline v2 section parsing, 3-tier 32k fit, strict 29/29 prompt_hit
+python -m eval.gold_build.includes_text [--no-write-unseen]               # freeze screening-set gold includes, Tier 1/2/3 fit report, write unseen.json
 make eval-judge RUN=<run_id>                # judge a run's saved outputs with the selected judge (cluster port-forward needed; cached)
 make eval-sync
 ```

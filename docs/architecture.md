@@ -86,22 +86,27 @@ on process start the lifespan marks unfinished runs `interrupted`. `src/ui/app.p
 3. **Document processing** (`src/pipeline/ingestion/`) — `node.py` mutates
    `screening_results["included_papers"]` in place. Per paper: upserts it into `papers` (merged by OpenAlex
    id or normalized DOI), downloads its PDF to `settings.pdf_dir/{paper_id}.pdf` (`pdf.py`: cached file with
-   `%PDF` header, else the stored search-time `pdf_url`, else the OpenAlex DOI lookup), extracts text per page
-   with PyMuPDF, chunks it page-aware without overlap (`chunking.py`), embeds the chunks with `get_embedder()`
-   and stores them in `chunks`. A paper already `chunked` with the current `embedding_model` and
-   `CHUNKER_VERSION` is not downloaded or chunked again. Then the context builder
-   (`src/pipeline/retrieval/context.py::build_context`) ranks chunks per field via `rank_chunks`
-   (`FIELD_QUERIES` in `src/pipeline/retrieval/queries.py`) and builds ordered `context_blocks`
-   (`B1`, `B2`, …). Papers without a retrievable PDF are flagged via `pdf_status` rather than
-   dropped, so downstream counts stay consistent.
+   `%PDF` header, else the stored search-time `pdf_url`, else the OpenAlex DOI lookup), extracts section-tagged
+   lines with PyMuPDF (`extract_structured_pages` using PDF ToC + font prominence/bold heuristics), chunks them
+   page-aware (`chunk_structured_pages`, `CHUNKER_VERSION="v2"`, splitting mid-page only on `section_role`
+   change with `\n` preserved), embeds the chunks with `get_embedder()` and stores them (with `section_title`
+   and `section_role`, migration `0003_chunk_sections.py`) in `chunks`. A paper already `chunked` with the
+   current `embedding_model` and `CHUNKER_VERSION` is not downloaded or chunked again. Then the context builder
+   (`src/pipeline/retrieval/context.py::build_context`) either selects a subtractive 3-tier full-body context
+   (`no_refs` → `body_only` → `fields` fallback) when `CONTEXT_FULL_BODY=true`, or ranks chunks per field via
+   `rank_chunks(..., exclude_roles=...)` (`FIELD_QUERIES` in `src/pipeline/retrieval/queries.py`), and stores
+   ordered `context_blocks` (`B1`, `B2`, …) alongside `context_mode` (`fields` or `full`). Papers without a
+   retrievable PDF are flagged via `pdf_status` rather than dropped, so downstream counts stay consistent.
 
 4. **Extraction** (`src/pipeline/extraction/`) — for each included paper with `context_blocks`, calls
-   `get_llm("extraction")` once per paper using `build_messages` (`src/llm/prompts/extraction.py`, `v2`, rendering each
-   block with its `[Bn p.k]` label) to produce `ExtractedPaperInfo` (`schemas.py`), where each scored field
-   (`method`, `dataset`, `task`, `main_findings`, `limitations`) returns `ExtractedField(status, value, block_id, quote)`
-   and `paper_type`, `relevance_to_research_question`, and `confidence` stay plain values. `has_evidence`
-   (`evidence.py`) checks each `found` field's cited block and quote (split at ellipses only, spanning at most into the
-   next sent block on the same page). Final state field: `extracted_papers`, a list of
+   `get_llm("extraction")` once per paper using `build_messages` (`src/llm/prompts/extraction.py`, `v2` /
+   `v2-full`, rendering `[Bn p.k]` in `fields` mode and `[Bn p.k | <section_title>]` in `full` mode; optional
+   `reasoning_effort`, `max_tokens`, and `extra_body={"think": ...}` forwarded when configured) to produce
+   `ExtractedPaperInfo` (`schemas.py`), where each scored field (`method`, `dataset`, `task`, `main_findings`,
+   `limitations`) returns `ExtractedField(status, value, block_id, quote)` and `paper_type`,
+   `relevance_to_research_question`, and `confidence` stay plain values. `has_evidence` (`evidence.py`) checks
+   each `found` field's cited block and quote (split at ellipses only, spanning at most into the next sent
+   block on the same page). Final state field: `extracted_papers`, a list of
    `{"paper": {...}, "rag_extraction": {...}, "evidence": {...}}`.
 
 ## LLM access pattern

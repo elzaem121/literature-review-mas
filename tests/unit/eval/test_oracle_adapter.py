@@ -128,7 +128,7 @@ def test_swap_happens_even_when_quote_is_in_another_section(tmp_path: Path, monk
         for i, c in enumerate(chunks[:5], start=1)
     ]
     base = Retrieval(blocks=method_blocks + dataset_blocks, ranking=[])
-    monkeypatch.setattr(Phase1Adapter, "retrieve", lambda self, pk, pg: base)
+    monkeypatch.setattr(Phase1Adapter, "retrieve", lambda self, pk, pg, *, pdf_path=None: base)
 
     gold_dir = _write_gold(
         tmp_path, [_gold_paper("W1", [_field_gold("dataset", 10, "unique token_10")])]
@@ -174,7 +174,7 @@ def test_two_chunk_quote_on_same_page_replaces_rank_5_with_both_giving_6_blocks(
         for i, c in enumerate(other_chunks, start=1)
     ]
     base = Retrieval(blocks=method_blocks + task_blocks, ranking=[])
-    monkeypatch.setattr(Phase1Adapter, "retrieve", lambda self, pk, pg: base)
+    monkeypatch.setattr(Phase1Adapter, "retrieve", lambda self, pk, pg, *, pdf_path=None: base)
 
     gold_dir = _write_gold(
         tmp_path, [_gold_paper("W1", [_field_gold("method", 2, boundary_quote)])]
@@ -205,7 +205,7 @@ def test_section_with_fewer_than_five_blocks_gets_gold_chunk_added(tmp_path: Pat
         for i, c in enumerate(chunks[:3], start=1)
     ]
     base = Retrieval(blocks=method_blocks, ranking=[])
-    monkeypatch.setattr(Phase1Adapter, "retrieve", lambda self, pk, pg: base)
+    monkeypatch.setattr(Phase1Adapter, "retrieve", lambda self, pk, pg, *, pdf_path=None: base)
 
     gold_dir = _write_gold(
         tmp_path, [_gold_paper("W1", [_field_gold("method", 4, "Gold target sentence.")])]
@@ -239,7 +239,7 @@ def test_page_crossing_quote_is_not_swapped(tmp_path: Path, monkeypatch):
         for i, c in enumerate(chunks[:5], start=1)
     ]
     base = Retrieval(blocks=method_blocks, ranking=[])
-    monkeypatch.setattr(Phase1Adapter, "retrieve", lambda self, pk, pg: base)
+    monkeypatch.setattr(Phase1Adapter, "retrieve", lambda self, pk, pg, *, pdf_path=None: base)
 
     cross_page_quote = "quote starts here and finishes on page seven."
     assert find_gold_chunks(chunks, cross_page_quote, page=6) is None
@@ -362,7 +362,7 @@ def test_oracle_rank1_two_chunk_quote_goes_to_ranks_1_and_2(tmp_path: Path, monk
         for i, c in enumerate(other_chunks, start=1)
     ]
     base = Retrieval(blocks=method_blocks, ranking=[])
-    monkeypatch.setattr(Phase1Adapter, "retrieve", lambda self, pk, pg: base)
+    monkeypatch.setattr(Phase1Adapter, "retrieve", lambda self, pk, pg, *, pdf_path=None: base)
 
     gold_dir = _write_gold(
         tmp_path, [_gold_paper("W1", [_field_gold("method", 2, boundary_quote)])]
@@ -427,7 +427,10 @@ def test_full_paper_adapter_sends_all_chunks_when_paper_fits_and_falls_back_when
         {"title": "Short", "openalex_id": "W_SHORT"}, full.blocks, topic, mode="full"
     )
     user_text = messages[1]["content"]
-    assert "Paper blocks (each starts with `[block_id page]`, in reading order):" in user_text
+    assert (
+        "Paper blocks (each starts with `[block_id page | section]` or `[block_id page]`,"
+        in user_text
+    )
     assert "use only the limitations-related chunks" not in user_text
     assert "[B1 p.1]" in user_text and "[B2 p.2]" in user_text
 

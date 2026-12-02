@@ -60,6 +60,15 @@ class ExtractionGold(BaseModel):
     fields: list[ExtractionFieldGold]
 
 
+class UnseenPaper(BaseModel):
+    """One unseen gold include frozen for the end-of-block faithfulness check."""
+
+    paper_key: str
+    topic_id: str
+    pdf_url: str
+    pdf_sha256: str
+
+
 class PoolPaper(BaseModel):
     """A paper considered for the gold set, with the metadata the screener sees."""
 
@@ -135,6 +144,12 @@ def load_extraction_gold(gold_dir: Path = DEFAULT_GOLD_DIR) -> list[ExtractionGo
     """Load `extraction.json`."""
     adapter = TypeAdapter(list[ExtractionGold])
     return adapter.validate_json(_read_json(gold_dir / "extraction.json"))
+
+
+def load_unseen_papers(gold_dir: Path = DEFAULT_GOLD_DIR) -> list[UnseenPaper]:
+    """Load `unseen.json`."""
+    adapter = TypeAdapter(list[UnseenPaper])
+    return adapter.validate_json(_read_json(gold_dir / "unseen.json"))
 
 
 def load_mix_exceptions(gold_dir: Path = DEFAULT_GOLD_DIR) -> dict[str, str]:

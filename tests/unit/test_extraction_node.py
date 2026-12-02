@@ -1,7 +1,12 @@
 import asyncio
+from types import SimpleNamespace
+
+import pytest
 
 from src.llm.fake import get_fake_answers, set_fake_answers
-from src.pipeline.extraction.node import extraction_node
+from src.llm.settings import get_settings
+from src.pipeline.extraction import node as extraction_node_module
+from src.pipeline.extraction.node import extract_from_retrieved_chunks, extraction_node
 from src.pipeline.extraction.schemas import ExtractedField, ExtractedPaperInfo
 from tests.fakes import default_registry
 
@@ -110,3 +115,83 @@ def test_papers_without_pdf_or_chunks_are_skipped():
     }
 
     assert asyncio.run(extraction_node(state))["extracted_papers"] == []
+
+
+def test_extraction_node_forwards_context_mode_and_configured_thinking_kwargs(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    captured: dict = {}
+    canned = default_registry()[ExtractedPaperInfo]
+
+    async def fake_create(**kwargs):
+        captured.update(kwargs)
+        return canned
+
+    fake_llm = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=fake_create))
+    )
+    monkeypatch.setattr(extraction_node_module, "get_llm", lambda role: fake_llm)
+    monkeypatch.setenv("EXTRACTION_REASONING_EFFORT", "none")
+    monkeypatch.setenv("EXTRACTION_THINKING", "false")
+    monkeypatch.setenv("EXTRACTION_MAX_TOKENS", "2048")
+    get_settings.cache_clear()
+
+    full_blocks = [
+        {
+            "block_id": "B1",
+            "section": "full",
+            "rank": None,
+            "page": 1,
+            "ordinal": 0,
+            "text": "We interviewed twenty adolescents.",
+            "section_title": "Methods",
+            "section_role": "body",
+        }
+    ]
+    state = {
+        "research_question": "RQ",
+        "screening_results": {
+            "included_papers": [
+                _included(
+                    "Full Paper",
+                    pdf_path="a.pdf",
+                    context_blocks=full_blocks,
+                    context_mode="full",
+                )
+            ]
+        },
+    }
+
+    asyncio.run(extraction_node(state))
+
+    assert captured["reasoning_effort"] == "none"
+    assert captured["max_tokens"] == 2048
+    assert captured["extra_body"] == {"think": False}
+    assert "[B1 p.1 | Methods]" in captured["messages"][1]["content"]
+
+
+def test_extract_from_retrieved_chunks_omits_thinking_kwargs_when_unset(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    captured: dict = {}
+    canned = default_registry()[ExtractedPaperInfo]
+
+    async def fake_create(**kwargs):
+        captured.update(kwargs)
+        return canned
+
+    fake_llm = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=fake_create))
+    )
+    monkeypatch.setattr(extraction_node_module, "get_llm", lambda role: fake_llm)
+
+    asyncio.run(
+        extract_from_retrieved_chunks(
+            paper=_included("Study", context_blocks=BLOCKS),
+            research_question="RQ",
+        )
+    )
+
+    assert "reasoning_effort" not in captured
+    assert "max_tokens" not in captured
+    assert "extra_body" not in captured

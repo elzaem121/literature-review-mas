@@ -158,3 +158,39 @@ def test_list_chunks_and_rank_chunks_return_only_that_papers_chunks_in_order():
         StoredChunk(1, 0, "far"),
     ]
     assert repository.rank_chunks(999, _unit_vector(5), 5) == []
+
+
+def test_section_metadata_round_trips_and_exclude_roles_keeps_null_roles():
+    repository = InMemoryRepository()
+    paper_id = _paper(repository)
+    repository.replace_chunks(
+        paper_id,
+        [
+            NewChunk(1, 0, "null role", _unit_vector(5), section_title=None, section_role=None),
+            NewChunk(
+                2,
+                1,
+                "refs chunk",
+                _unit_vector(5),
+                section_title="References",
+                section_role="references",
+            ),
+            NewChunk(
+                3, 2, "body chunk", _unit_vector(5), section_title="Methods", section_role="body"
+            ),
+        ],
+        "m",
+        "v2",
+    )
+
+    listed = repository.list_chunks(paper_id)
+    assert [(c.text, c.section_title, c.section_role) for c in listed] == [
+        ("null role", None, None),
+        ("refs chunk", "References", "references"),
+        ("body chunk", "Methods", "body"),
+    ]
+    filtered = repository.rank_chunks(paper_id, _unit_vector(5), 5, exclude_roles=("references",))
+    assert [(c.text, c.section_role) for c in filtered] == [
+        ("null role", None),
+        ("body chunk", "body"),
+    ]

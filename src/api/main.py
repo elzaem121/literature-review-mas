@@ -13,7 +13,7 @@ from src.llm.ollama import check_context_lengths
 from src.llm.prompts import extraction as extraction_prompts
 from src.llm.prompts import screening as screening_prompts
 from src.llm.prompts import search as search_prompts
-from src.llm.settings import get_settings
+from src.llm.settings import FULL_BODY_MIN_CONTEXT_LENGTH, get_settings
 from src.llm.tracing import root_trace
 
 # Fail at startup, not mid-run, when required settings (e.g. OPENALEX_EMAIL) are missing
@@ -83,9 +83,25 @@ async def run_graph_in_background(run_id: uuid.UUID, initial_state: dict):
             models = sorted(
                 {settings.search_model, settings.screening_model, settings.extraction_model}
             )
-            await asyncio.to_thread(
-                check_context_lengths, models, settings.ollama_base_url, settings.min_context_length
-            )
+            if settings.context_full_body and settings.min_context_length > 0:
+                await asyncio.to_thread(
+                    check_context_lengths,
+                    models,
+                    settings.ollama_base_url,
+                    settings.min_context_length,
+                    model_minimums={
+                        settings.extraction_model: max(
+                            settings.min_context_length, FULL_BODY_MIN_CONTEXT_LENGTH
+                        )
+                    },
+                )
+            else:
+                await asyncio.to_thread(
+                    check_context_lengths,
+                    models,
+                    settings.ollama_base_url,
+                    settings.min_context_length,
+                )
         await asyncio.to_thread(repository.start_run, run_id)
         # workflow_app.astream() yields the state step-by-step!
         async with root_trace(str(run_id)):

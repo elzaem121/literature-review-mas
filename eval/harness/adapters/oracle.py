@@ -135,9 +135,11 @@ class OracleAdapter(Phase1Adapter):
             return section_blocks
         return _replace_section_blocks(section_blocks, section, gold_chunks)
 
-    def retrieve(self, paper_key: str, pages: list[str]) -> Retrieval:
+    def retrieve(
+        self, paper_key: str, pages: list[str], *, pdf_path: Path | None = None
+    ) -> Retrieval:
         """Run v1 retrieval, then place gold chunks into their field sections."""
-        full = super().retrieve(paper_key, pages)
+        full = super().retrieve(paper_key, pages, pdf_path=pdf_path)
         gold_fields = self._gold_by_paper.get(paper_key)
         if not gold_fields:
             return full
@@ -165,6 +167,7 @@ class OracleAdapter(Phase1Adapter):
             ranking=full.ranking,
             mode=full.mode,
             prompt_version=full.prompt_version,
+            tier=full.tier,
         )
 
 

@@ -6,10 +6,10 @@ from src.db.records import NewChunk
 from src.db.repository import Repository, get_repository
 from src.llm.settings import get_settings
 from src.llm.tracing import traceable_stage
-from src.pipeline.ingestion.chunking import CHUNKER_VERSION, chunk_pages
+from src.pipeline.ingestion.chunking import CHUNKER_VERSION, chunk_structured_pages
 from src.pipeline.ingestion.pdf import (
     download_pdf,
-    extract_pages_from_pdf,
+    extract_structured_pages,
     get_openalex_pdf_url,
     is_cached_pdf,
     pdf_path_for,
@@ -67,13 +67,13 @@ async def chunk_pdf(repository: Repository, paper_id: int, path: Path) -> str:
     """Extract, chunk and embed the PDF and store the chunks; return the v1 `pdf_status`."""
     await asyncio.to_thread(repository.set_paper_status, paper_id, "downloaded")
     try:
-        pages = await asyncio.to_thread(extract_pages_from_pdf, path)
+        structured_pages = await asyncio.to_thread(extract_structured_pages, path)
     except RuntimeError as error:
         await asyncio.to_thread(
             repository.set_paper_status, paper_id, "failed", f"Text extraction failed: {error}"
         )
         return EXTRACTION_FAILED
-    chunks = chunk_pages(pages)
+    chunks = chunk_structured_pages(structured_pages)
     if not chunks:
         await asyncio.to_thread(
             repository.set_paper_status, paper_id, "failed", "The PDF has no extractable text"
@@ -81,7 +81,14 @@ async def chunk_pdf(repository: Repository, paper_id: int, path: Path) -> str:
         return EXTRACTION_FAILED
     embeddings = await asyncio.to_thread(embed_texts, [chunk.text for chunk in chunks])
     new_chunks = [
-        NewChunk(chunk.page, chunk.ordinal, chunk.text, embedding)
+        NewChunk(
+            chunk.page,
+            chunk.ordinal,
+            chunk.text,
+            embedding,
+            section_title=chunk.section_title,
+            section_role=chunk.section_role,
+        )
         for chunk, embedding in zip(chunks, embeddings, strict=True)
     ]
     await asyncio.to_thread(
@@ -148,10 +155,12 @@ async def document_processing_node(state: Dict[str, Any]) -> Dict[str, Any]:
         # Adding to both levels guarantees compatibility with your extraction_node logic
         pdf_path = str(pdf_path_for(paper_id))
         paper_info["context_blocks"] = built.blocks
+        paper_info["context_mode"] = built.mode
         paper_info["pdf_path"] = pdf_path
         paper_info["pdf_status"] = DOWNLOADED
 
         paper["context_blocks"] = built.blocks
+        paper["context_mode"] = built.mode
         paper["pdf_path"] = pdf_path
 
         processed_count += 1

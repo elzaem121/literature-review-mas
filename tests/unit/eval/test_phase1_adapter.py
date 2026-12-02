@@ -130,7 +130,7 @@ def test_the_provenance_names_the_models_prompts_and_retrieval_settings(
         },
         "prompt_versions": {"search": "v1", "screening": "v1", "extraction": "v2"},
         "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
-        "chunker_version": "v1",
+        "chunker_version": "v2",
         "retrieval_top_k": 5,
         "concurrency": 3,
         "context_settings": {},
@@ -357,3 +357,29 @@ def test_an_error_that_is_not_an_llm_failure_is_not_swallowed(topic: Topic, page
 
     with pytest.raises(KeyError):
         run(adapter.extract(PAPER, adapter.retrieve("WA1", pages).blocks, topic))
+
+
+def test_b3_isolation_gate_keeps_v1_chunking_by_default_and_uses_v2_when_active(
+    monkeypatch: pytest.MonkeyPatch, pages: list[str]
+):
+    from src.llm.settings import get_settings
+
+    fixture_pdf = FIXTURES / "paper_small_1.pdf"
+
+    # Default settings: even when pdf_path is supplied, B3 gate stays on `chunk_pages(pages)`.
+    default_retrieval = Phase1Adapter().retrieve("WA1", pages, pdf_path=fixture_pdf)
+    assert default_retrieval.mode == "fields"
+    assert default_retrieval.tier == "fields"
+    assert all(b.section_title is None and b.section_role is None for b in default_retrieval.blocks)
+    assert "extraction_full" not in Phase1Adapter().provenance()["prompt_versions"]
+
+    # Active `context_full_body`: parses PDF via PyMuPDF v2, emits tier and `extraction_full`.
+    monkeypatch.setenv("CONTEXT_FULL_BODY", "true")
+    get_settings.cache_clear()
+    full_retrieval = Phase1Adapter().retrieve("WA1", pages, pdf_path=fixture_pdf)
+    assert full_retrieval.mode == "full"
+    assert full_retrieval.tier == "no_refs"
+    assert full_retrieval.prompt_version == "v2-full"
+    assert full_retrieval.ranking == []
+    assert all(b.section == "full" and b.section_role is not None for b in full_retrieval.blocks)
+    assert Phase1Adapter().provenance()["prompt_versions"]["extraction_full"] == "v2-full"

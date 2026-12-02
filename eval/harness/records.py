@@ -12,6 +12,7 @@ ContextSection = Literal[
     "method", "dataset", "task", "main_findings", "limitations", "front", "full"
 ]
 ContextMode = Literal["fields", "full"]
+ContextTier = Literal["no_refs", "body_only", "fields"]
 
 CheckAnswer = Literal["yes", "no", "not_stated"]
 LabelSource = Literal["model", "model_verified", "human"]
@@ -60,6 +61,8 @@ class ContextBlock(BaseModel):
     page: int = Field(ge=1)
     ordinal: int = Field(ge=0)
     text: str
+    section_title: str | None = None
+    section_role: str | None = None
 
 
 class PaperContext(BaseModel):
@@ -70,6 +73,7 @@ class PaperContext(BaseModel):
     blocks: list[ContextBlock]
     prompt_chars: int = Field(ge=0)
     prompt_tokens: int = Field(ge=0)
+    tier: ContextTier | None = None
 
 
 class Retrieval(BaseModel):
@@ -79,6 +83,7 @@ class Retrieval(BaseModel):
     ranking: list[RetrievedChunk]
     mode: ContextMode = "fields"
     prompt_version: str = "v1"
+    tier: ContextTier | None = None
 
 
 class EvidenceRecord(BaseModel):

@@ -62,6 +62,27 @@ def test_a_model_with_a_large_enough_num_ctx_passes_and_is_returned(server: dict
     assert check_context_lengths([MODEL], BASE_URL, 16384) == {MODEL: 16384}
 
 
+def test_model_minimums_requires_32k_for_extraction_while_allowing_16k_for_other_models(
+    server: dict[str, str],
+):
+    server["qwen3.6:27b-ctx32k"] = "num_ctx 32768"
+    assert check_context_lengths(
+        [MODEL, "qwen3.6:27b-ctx32k"],
+        BASE_URL,
+        16384,
+        model_minimums={"qwen3.6:27b-ctx32k": 32768},
+    ) == {MODEL: 16384, "qwen3.6:27b-ctx32k": 32768}
+
+    server["qwen3.6:27b-ctx16k"] = "num_ctx 16384"
+    with pytest.raises(OllamaContextError, match="has num_ctx 16384, below 32768"):
+        check_context_lengths(
+            [MODEL, "qwen3.6:27b-ctx16k"],
+            BASE_URL,
+            16384,
+            model_minimums={"qwen3.6:27b-ctx16k": 32768},
+        )
+
+
 def test_a_model_without_num_ctx_is_refused_with_the_server_wide_setting_noted(
     server: dict[str, str],
 ):

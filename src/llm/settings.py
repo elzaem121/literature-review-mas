@@ -4,8 +4,12 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+FULL_BODY_MIN_CONTEXT_LENGTH = 32768
+DEFAULT_FULL_BODY_MAX_TOKENS = 27_500
+DEFAULT_FULL_BODY_CHARS_PER_TOKEN = 3.2
 
 
 class Settings(BaseSettings):
@@ -21,6 +25,14 @@ class Settings(BaseSettings):
     min_context_length: int = 16384  # smallest num_ctx a role model may have; 0 turns the check off
     truncation_margin_tokens: int = 256  # the prompt guard fires within this many tokens of num_ctx
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    context_full_body: bool = False
+    full_body_max_tokens: int = Field(default=DEFAULT_FULL_BODY_MAX_TOKENS, gt=0)
+    full_body_chars_per_token: float = Field(default=DEFAULT_FULL_BODY_CHARS_PER_TOKEN, gt=0)
+    retrieval_exclude_references: bool = False
+    extraction_prompt_version: Literal["v2", "v3"] = "v2"
+    extraction_reasoning_effort: Literal["none", "low", "medium", "high"] | None = None
+    extraction_thinking: bool | None = None
+    extraction_max_tokens: int | None = Field(default=None, gt=0)
     repository_backend: Literal["memory", "postgres"] = "postgres"
     database_url: str | None = None
     openalex_email: str

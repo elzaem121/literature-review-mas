@@ -65,6 +65,32 @@ def test_a_failed_context_check_ends_the_run_failed_with_its_message(
     assert run.status_message == "Pipeline failed: Ollama model 'm' has num_ctx 2048, below 16384."
 
 
+def test_context_full_body_requires_32k_for_extraction_model_at_run_start(
+    api, monkeypatch: pytest.MonkeyPatch
+):
+    seen: dict = {}
+
+    def capture(models, base_url, minimum, *, model_minimums=None):
+        seen.update(models=models, minimum=minimum, model_minimums=model_minimums)
+        return dict.fromkeys(models, 32768)
+
+    async def no_steps(initial_state):
+        return
+        yield
+
+    monkeypatch.setenv("CONTEXT_FULL_BODY", "true")
+    monkeypatch.setenv("EXTRACTION_MODEL", "qwen3.6:27b-ctx32k")
+    monkeypatch.setattr(api, "check_context_lengths", capture)
+    monkeypatch.setattr(api.workflow_app, "astream", no_steps)
+    repository, run_id = _pending_run(api, monkeypatch, "local")
+
+    asyncio.run(api.run_graph_in_background(run_id, {"status_message": "start"}))
+
+    assert repository.get_run(run_id).status == "completed"
+    assert seen["minimum"] == 16384
+    assert seen["model_minimums"] == {"qwen3.6:27b-ctx32k": 32768}
+
+
 def test_the_test_profile_makes_no_http_call_to_check_the_context(
     api, monkeypatch: pytest.MonkeyPatch
 ):

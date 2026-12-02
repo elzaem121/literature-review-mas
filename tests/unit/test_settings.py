@@ -73,3 +73,21 @@ def test_eval_data_dir_is_optional_and_read_from_the_environment(
     monkeypatch.setenv("EVAL_DATA_DIR", "/data/eval")
 
     assert Settings(_env_file=None).eval_data_dir == Path("/data/eval")
+
+
+def test_redesign_extraction_and_context_settings_default_off_and_validate(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    settings = Settings(_env_file=None)
+    assert settings.context_full_body is False
+    assert settings.full_body_max_tokens == 27_500
+    assert settings.full_body_chars_per_token == 3.2
+    assert settings.retrieval_exclude_references is False
+    assert settings.extraction_prompt_version == "v2"
+    assert settings.extraction_reasoning_effort is None
+    assert settings.extraction_thinking is None
+    assert settings.extraction_max_tokens is None
+
+    monkeypatch.setenv("EXTRACTION_MAX_TOKENS", "0")
+    with pytest.raises(ValidationError, match="extraction_max_tokens"):
+        Settings(_env_file=None)

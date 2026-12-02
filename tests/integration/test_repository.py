@@ -195,3 +195,64 @@ def test_is_chunked_needs_the_status_the_embedding_model_and_the_chunker_version
 
     repository.set_paper_status(paper_id, "failed", "boom")
     assert not repository.is_chunked(paper_id, "m", "v1")
+
+
+def test_section_metadata_persists_and_exclude_roles_keeps_null_rows(
+    repository: PostgresRepository,
+):
+    paper_id = _paper(repository)
+    repository.replace_chunks(
+        paper_id,
+        [
+            NewChunk(1, 0, "null role", _unit_vector(5), section_title=None, section_role=None),
+            NewChunk(
+                2,
+                1,
+                "refs chunk",
+                _unit_vector(5),
+                section_title="References",
+                section_role="references",
+            ),
+            NewChunk(
+                3, 2, "body chunk", _unit_vector(5), section_title="Methods", section_role="body"
+            ),
+        ],
+        "m",
+        "v2",
+    )
+
+    listed = repository.list_chunks(paper_id)
+    assert [(c.text, c.section_title, c.section_role) for c in listed] == [
+        ("null role", None, None),
+        ("refs chunk", "References", "references"),
+        ("body chunk", "Methods", "body"),
+    ]
+    filtered = repository.rank_chunks(paper_id, _unit_vector(5), 5, exclude_roles=("references",))
+    assert [(c.text, c.section_role) for c in filtered] == [
+        ("null role", None),
+        ("body chunk", "body"),
+    ]
+
+
+def test_migration_0003_downgrade_and_upgrade_round_trip(
+    database_url: str, sessions: sessionmaker[Session]
+):
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import inspect
+
+    alembic_cfg = Config(str(Path(__file__).parents[2] / "alembic.ini"))
+    command.downgrade(alembic_cfg, "0002")
+    try:
+        with sessions() as session:
+            columns_0002 = {col["name"] for col in inspect(session.bind).get_columns("chunks")}
+        assert "section_title" not in columns_0002
+        assert "section_role" not in columns_0002
+    finally:
+        command.upgrade(alembic_cfg, "head")
+
+    with sessions() as session:
+        columns_0003 = {col["name"] for col in inspect(session.bind).get_columns("chunks")}
+    assert {"section_title", "section_role"} <= columns_0003

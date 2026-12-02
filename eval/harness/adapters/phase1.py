@@ -3,6 +3,7 @@
 This is the only harness module that imports the pipeline from `src`.
 """
 
+from pathlib import Path
 from typing import Any
 
 import openai
@@ -32,7 +33,12 @@ from src.llm.prompts import search as search_prompt
 from src.llm.settings import get_settings
 from src.pipeline.extraction.node import extract_from_retrieved_chunks
 from src.pipeline.extraction.schemas import ExtractedPaperInfo
-from src.pipeline.ingestion.chunking import CHUNKER_VERSION, chunk_pages
+from src.pipeline.ingestion.chunking import (
+    CHUNKER_VERSION,
+    chunk_pages,
+    chunk_structured_pages,
+)
+from src.pipeline.ingestion.pdf import extract_structured_pages
 from src.pipeline.retrieval.context import RETRIEVAL_TOP_K, build_context, context_settings
 from src.pipeline.retrieval.embedding import embed_texts
 from src.pipeline.search.new_main import main as run_search
@@ -106,9 +112,22 @@ class Phase1Adapter:
             )
         return [by_key[key] for key in keys]
 
-    def retrieve(self, paper_key: str, pages: list[str]) -> Retrieval:
-        """Build the extraction context and per-field ranking for one paper in memory."""
-        chunks = chunk_pages(pages)
+    def retrieve(
+        self, paper_key: str, pages: list[str], *, pdf_path: Path | None = None
+    ) -> Retrieval:
+        """Build the extraction context and per-field ranking for one paper in memory.
+
+        S1 isolation gate (B3): runs `v2` PyMuPDF section parsing only when `context_full_body`
+        or `retrieval_exclude_references` is active, preserving `CS`/`CF` block reproduction.
+        """
+        settings = get_settings()
+        use_v2_sections = settings.context_full_body or settings.retrieval_exclude_references
+        if use_v2_sections and pdf_path is not None:
+            chunks = chunk_structured_pages(extract_structured_pages(pdf_path))
+        elif use_v2_sections:
+            chunks = chunk_pages(pages, tag_sections=True)
+        else:
+            chunks = chunk_pages(pages)
         if not chunks:
             raise ValueError(f"paper {paper_key} has no extractable text")
         embeddings = embed_texts([chunk.text for chunk in chunks])
@@ -125,10 +144,17 @@ class Phase1Adapter:
         repository.replace_chunks(
             paper_id,
             [
-                NewChunk(chunk.page, chunk.ordinal, chunk.text, embedding)
+                NewChunk(
+                    chunk.page,
+                    chunk.ordinal,
+                    chunk.text,
+                    embedding,
+                    section_title=chunk.section_title,
+                    section_role=chunk.section_role,
+                )
                 for chunk, embedding in zip(chunks, embeddings, strict=True)
             ],
-            get_settings().embedding_model,
+            settings.embedding_model,
             CHUNKER_VERSION,
         )
         built = build_context(repository, paper_id)
@@ -150,6 +176,7 @@ class Phase1Adapter:
             ranking=ranking,
             mode=built.mode,
             prompt_version=built.prompt_version,
+            tier=built.tier,
         )
 
     def messages(
@@ -209,17 +236,20 @@ class Phase1Adapter:
     def provenance(self) -> dict[str, Any]:
         """The model, prompt, embedding, chunking and retrieval settings of this system."""
         settings = get_settings()
+        prompt_versions = {
+            "search": search_prompt.PROMPT_VERSION,
+            "screening": screening_prompt.PROMPT_VERSION,
+            "extraction": extraction_prompt.PROMPT_VERSION,
+        }
+        if settings.context_full_body:
+            prompt_versions["extraction_full"] = extraction_prompt.FULL_PROMPT_VERSION
         return {
             "models": {
                 "search": settings.search_model,
                 "screening": settings.screening_model,
                 "extraction": settings.extraction_model,
             },
-            "prompt_versions": {
-                "search": search_prompt.PROMPT_VERSION,
-                "screening": screening_prompt.PROMPT_VERSION,
-                "extraction": extraction_prompt.PROMPT_VERSION,
-            },
+            "prompt_versions": prompt_versions,
             "embedding_model": settings.embedding_model,
             "chunker_version": CHUNKER_VERSION,
             "retrieval_top_k": self.retrieval_top_k,
@@ -231,9 +261,11 @@ class Phase1Adapter:
 class _TopKAdapter(Phase1Adapter):
     """Calibration only: Phase 1 keeping the top `retrieval_top_k` blocks per field."""
 
-    def retrieve(self, paper_key: str, pages: list[str]) -> Retrieval:
+    def retrieve(
+        self, paper_key: str, pages: list[str], *, pdf_path: Path | None = None
+    ) -> Retrieval:
         """Retrieve as Phase 1 does, then keep blocks and rankings of rank <= top_k."""
-        full = super().retrieve(paper_key, pages)
+        full = super().retrieve(paper_key, pages, pdf_path=pdf_path)
         kept_blocks = [
             block
             for block in full.blocks
@@ -249,6 +281,7 @@ class _TopKAdapter(Phase1Adapter):
             ranking=ranking,
             mode=full.mode,
             prompt_version=full.prompt_version,
+            tier=full.tier,
         )
 
 

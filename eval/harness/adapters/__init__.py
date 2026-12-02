@@ -1,5 +1,6 @@
 """Adapters wrap one pipeline version in the harness contract; scoring never sees the pipeline."""
 
+from pathlib import Path
 from typing import Any, Protocol
 
 from eval.harness.adapters.full_paper import FullPaperThinkAdapter
@@ -34,7 +35,9 @@ class Adapter(Protocol):
         """Screen papers; one record per paper, in input order."""
         ...
 
-    def retrieve(self, paper_key: str, pages: list[str]) -> Retrieval:
+    def retrieve(
+        self, paper_key: str, pages: list[str], *, pdf_path: Path | None = None
+    ) -> Retrieval:
         """Build the extraction context blocks and per-field ranking from one paper's pages."""
         ...
 

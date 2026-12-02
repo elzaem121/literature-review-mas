@@ -1,9 +1,11 @@
 """Versioned prompts for the extraction role."""
 
 from collections.abc import Sequence
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 PROMPT_VERSION = "v2"
+FULL_PROMPT_VERSION = "v2-full"
+FULL_CHUNK_SEPARATOR = "\n\n--- PAPER CHUNK ---\n\n"
 
 ContextSection = Literal[
     "method", "dataset", "task", "main_findings", "limitations", "front", "full"
@@ -20,6 +22,8 @@ class ContextBlock(TypedDict):
     page: int
     ordinal: int
     text: str
+    section_title: NotRequired[str | None]
+    section_role: NotRequired[str | None]
 
 
 SYSTEM_PROMPT = """\
@@ -134,10 +138,72 @@ CHUNK_SEPARATORS: dict[str, str] = {
     "limitations": "\n\n--- LIMITATIONS CHUNK ---\n\n",
 }
 
+FULL_USER_PROMPT_TEMPLATE = """\
+Research question:
+{research_question}
 
-def format_block(block: ContextBlock) -> str:
-    """Render one context block prefixed with its `[B<id> p.<page>]` label."""
-    return f"[{block['block_id']} p.{block['page']}]\n{block['text']}"
+Paper title:
+{title}
+
+Paper blocks (each starts with `[block_id page | section]` or `[block_id page]`, in reading order; `block_id` stays strictly `"Bn"`, e.g. `"B3"`):
+
+{full_context}
+
+Return JSON with EXACTLY these keys and structure:
+
+{{
+  "paper_type": "...",
+  "method": {{
+    "status": "found" or "not_found",
+    "value": "...",
+    "block_id": "Bn" or null,
+    "quote": "..." or null
+  }},
+  "dataset": {{
+    "status": "found" or "not_found",
+    "value": "...",
+    "block_id": "Bn" or null,
+    "quote": "..." or null
+  }},
+  "task": {{
+    "status": "found" or "not_found",
+    "value": "...",
+    "block_id": "Bn" or null,
+    "quote": "..." or null
+  }},
+  "main_findings": {{
+    "status": "found" or "not_found",
+    "value": "...",
+    "block_id": "Bn" or null,
+    "quote": "..." or null
+  }},
+  "limitations": {{
+    "status": "found" or "not_found",
+    "value": "...",
+    "block_id": "Bn" or null,
+    "quote": "..." or null
+  }},
+  "relevance_to_research_question": "...",
+  "confidence": "medium"
+}}
+
+Rules:
+- Use ONLY the provided blocks above; never invent facts or copy from the title alone.
+- For each of `method`, `dataset`, `task`, `main_findings`, and `limitations`:
+  - `status` must be `"found"` or `"not_found"`.
+  - When `"found"`, `value` must be one string (not a list), `block_id` must be the exact block ID (strictly `"Bn"`, e.g. `"B3"`, without brackets, page, or section), and `quote` must be copied word for word from that block.
+  - When `"not_found"`, set `"value": ""`, `"block_id": null`, and `"quote": null`.
+- `confidence` must be `"high"`, `"medium"`, or `"low"`."""
+
+
+def format_block(block: ContextBlock, *, include_section: bool = False) -> str:
+    """Render one context block prefixed with `[Bn p.k]` or `[Bn p.k | section]`."""
+    title = block.get("section_title") if include_section else None
+    if title:
+        header = f"[{block['block_id']} p.{block['page']} | {title}]"
+    else:
+        header = f"[{block['block_id']} p.{block['page']}]"
+    return f"{header}\n{block['text']}"
 
 
 def build_messages(
@@ -147,8 +213,23 @@ def build_messages(
     mode: ContextMode = "fields",
 ) -> list[dict[str, str]]:
     """Return the system and user messages for one paper's extraction call."""
+    if mode == "full":
+        full_context = FULL_CHUNK_SEPARATOR.join(
+            format_block(block, include_section=True) for block in blocks
+        )
+        user_prompt = FULL_USER_PROMPT_TEMPLATE.format(
+            research_question=research_question,
+            title=title,
+            full_context=full_context,
+        )
+        return [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": user_prompt},
+        ]
     if mode != "fields":
-        raise ValueError(f"Unsupported extraction context mode '{mode}'; expected 'fields'")
+        raise ValueError(
+            f"Unsupported extraction context mode '{mode}'; expected 'fields' or 'full'"
+        )
     by_section: dict[str, list[str]] = {section: [] for section in CHUNK_SEPARATORS}
     for block in blocks:
         section = block["section"]

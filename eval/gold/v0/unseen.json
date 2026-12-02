@@ -1,0 +1,32 @@
+[
+  {
+    "paper_key": "W3088040135",
+    "topic_id": "t1_social_media",
+    "pdf_url": "https://www.mdpi.com/2227-9067/7/9/148/pdf?version=1600772788",
+    "pdf_sha256": "268133ee240a5d9f7d3f41bf1c47e3a06c6d932a4d816e6c89daeca106a1b595"
+  },
+  {
+    "paper_key": "W4220861150",
+    "topic_id": "t1_social_media",
+    "pdf_url": "https://www.researchsquare.com/article/rs-1447988/latest.pdf",
+    "pdf_sha256": "7bd3fe771221479aaaa8fae0cd15ec9b18a1f570e6a4caf6e97dce51918e6eee"
+  },
+  {
+    "paper_key": "W4402705039",
+    "topic_id": "t2_llm_mas_eval",
+    "pdf_url": "https://arxiv.org/pdf/2408.14972",
+    "pdf_sha256": "916d84d5871d72c1066a358949ab92b7aa43263b25888d29e9e311657cce7303"
+  },
+  {
+    "paper_key": "W4414934022",
+    "topic_id": "t2_llm_mas_eval",
+    "pdf_url": "https://arxiv.org/pdf/2508.05687",
+    "pdf_sha256": "ddc8f4f2bf36916e89a838d66ff69e5df5bc95e3a771216f041c793ab234576a"
+  },
+  {
+    "paper_key": "W4386525601",
+    "topic_id": "t3_mobile_money",
+    "pdf_url": "https://www.researchsquare.com/article/rs-3324732/latest.pdf",
+    "pdf_sha256": "d0f8285e0d0b2ebab297b11708a298724264d58b94c580842e87a04591c3d0c0"
+  }
+]

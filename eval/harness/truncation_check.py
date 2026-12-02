@@ -14,7 +14,7 @@ from eval.harness.data_dir import data_dir
 from eval.harness.gold import DEFAULT_GOLD_DIR, load_extraction_gold, load_pool
 from eval.harness.ollama_check import check_models
 from eval.harness.records import ContextBlock
-from eval.harness.run import paper_info, verified_pages
+from eval.harness.run import paper_info, verified_pages, verified_pdf
 from eval.harness.tokens import DEFAULT_TOKENIZER, tokenizer_prompt_tokens
 from eval.harness.topics import TOPICS_DIR, load_topic
 from src.llm.settings import get_settings
@@ -52,7 +52,9 @@ async def check_truncation(
     adapter = Phase1Adapter()
     papers = {paper.paper_key: paper for paper in load_extraction_gold(gold_dir)}
     retrievals = {
-        key: adapter.retrieve(key, verified_pages(data_root, paper))
+        key: adapter.retrieve(
+            key, verified_pages(data_root, paper), pdf_path=verified_pdf(data_root, paper)
+        )
         for key, paper in papers.items()
     }
     blocks_by_paper = {key: retrieval.blocks for key, retrieval in retrievals.items()}

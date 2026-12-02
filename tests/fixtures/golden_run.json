@@ -245,35 +245,43 @@
         "context_blocks": [
           {
             "block_id": "B1",
-            "ordinal": 1,
-            "page": 2,
+            "ordinal": 0,
+            "page": 1,
             "rank": 1,
             "section": "method",
-            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
           },
           {
             "block_id": "B2",
-            "ordinal": 0,
-            "page": 1,
-            "rank": 2,
-            "section": "method",
-            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
-          },
-          {
-            "block_id": "B3",
-            "ordinal": 0,
-            "page": 1,
-            "rank": 1,
-            "section": "dataset",
-            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
-          },
-          {
-            "block_id": "B4",
             "ordinal": 1,
             "page": 2,
             "rank": 2,
+            "section": "method",
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
+          },
+          {
+            "block_id": "B3",
+            "ordinal": 1,
+            "page": 2,
+            "rank": 1,
             "section": "dataset",
-            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
+          },
+          {
+            "block_id": "B4",
+            "ordinal": 0,
+            "page": 1,
+            "rank": 2,
+            "section": "dataset",
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
           },
           {
             "block_id": "B5",
@@ -281,7 +289,9 @@
             "page": 2,
             "rank": 1,
             "section": "task",
-            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
           },
           {
             "block_id": "B6",
@@ -289,7 +299,9 @@
             "page": 1,
             "rank": 2,
             "section": "task",
-            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
           },
           {
             "block_id": "B7",
@@ -297,7 +309,9 @@
             "page": 1,
             "rank": 1,
             "section": "main_findings",
-            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
           },
           {
             "block_id": "B8",
@@ -305,25 +319,32 @@
             "page": 2,
             "rank": 2,
             "section": "main_findings",
-            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
           },
           {
             "block_id": "B9",
-            "ordinal": 0,
-            "page": 1,
+            "ordinal": 1,
+            "page": 2,
             "rank": 1,
             "section": "limitations",
-            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
           },
           {
             "block_id": "B10",
-            "ordinal": 1,
-            "page": 2,
+            "ordinal": 0,
+            "page": 1,
             "rank": 2,
             "section": "limitations",
-            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
           }
         ],
+        "context_mode": "fields",
         "paper": {
           "abstract": "Teenagers use social media every day to negotiate identity and peer relations. This interview study describes how adolescents experience wellbeing and belonging online.",
           "authors": [
@@ -333,35 +354,43 @@
           "context_blocks": [
             {
               "block_id": "B1",
-              "ordinal": 1,
-              "page": 2,
+              "ordinal": 0,
+              "page": 1,
               "rank": 1,
               "section": "method",
-              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
             },
             {
               "block_id": "B2",
-              "ordinal": 0,
-              "page": 1,
-              "rank": 2,
-              "section": "method",
-              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
-            },
-            {
-              "block_id": "B3",
-              "ordinal": 0,
-              "page": 1,
-              "rank": 1,
-              "section": "dataset",
-              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
-            },
-            {
-              "block_id": "B4",
               "ordinal": 1,
               "page": 2,
               "rank": 2,
+              "section": "method",
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
+            },
+            {
+              "block_id": "B3",
+              "ordinal": 1,
+              "page": 2,
+              "rank": 1,
               "section": "dataset",
-              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
+            },
+            {
+              "block_id": "B4",
+              "ordinal": 0,
+              "page": 1,
+              "rank": 2,
+              "section": "dataset",
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
             },
             {
               "block_id": "B5",
@@ -369,7 +398,9 @@
               "page": 2,
               "rank": 1,
               "section": "task",
-              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
             },
             {
               "block_id": "B6",
@@ -377,7 +408,9 @@
               "page": 1,
               "rank": 2,
               "section": "task",
-              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
             },
             {
               "block_id": "B7",
@@ -385,7 +418,9 @@
               "page": 1,
               "rank": 1,
               "section": "main_findings",
-              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
             },
             {
               "block_id": "B8",
@@ -393,25 +428,32 @@
               "page": 2,
               "rank": 2,
               "section": "main_findings",
-              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
             },
             {
               "block_id": "B9",
-              "ordinal": 0,
-              "page": 1,
+              "ordinal": 1,
+              "page": 2,
               "rank": 1,
               "section": "limitations",
-              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
             },
             {
               "block_id": "B10",
-              "ordinal": 1,
-              "page": 2,
+              "ordinal": 0,
+              "page": 1,
               "rank": 2,
               "section": "limitations",
-              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
             }
           ],
+          "context_mode": "fields",
           "doi": "https://doi.org/10.1000/fixture.shared.1",
           "openalex_id": "W9000000001",
           "pdf_path": "<PDF_PATH>",
@@ -437,35 +479,43 @@
         "context_blocks": [
           {
             "block_id": "B1",
-            "ordinal": 1,
-            "page": 2,
+            "ordinal": 0,
+            "page": 1,
             "rank": 1,
             "section": "method",
-            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
           },
           {
             "block_id": "B2",
-            "ordinal": 0,
-            "page": 1,
-            "rank": 2,
-            "section": "method",
-            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
-          },
-          {
-            "block_id": "B3",
-            "ordinal": 0,
-            "page": 1,
-            "rank": 1,
-            "section": "dataset",
-            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
-          },
-          {
-            "block_id": "B4",
             "ordinal": 1,
             "page": 2,
             "rank": 2,
+            "section": "method",
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
+          },
+          {
+            "block_id": "B3",
+            "ordinal": 1,
+            "page": 2,
+            "rank": 1,
             "section": "dataset",
-            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
+          },
+          {
+            "block_id": "B4",
+            "ordinal": 0,
+            "page": 1,
+            "rank": 2,
+            "section": "dataset",
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
           },
           {
             "block_id": "B5",
@@ -473,7 +523,9 @@
             "page": 2,
             "rank": 1,
             "section": "task",
-            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
           },
           {
             "block_id": "B6",
@@ -481,7 +533,9 @@
             "page": 1,
             "rank": 2,
             "section": "task",
-            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
           },
           {
             "block_id": "B7",
@@ -489,7 +543,9 @@
             "page": 1,
             "rank": 1,
             "section": "main_findings",
-            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
           },
           {
             "block_id": "B8",
@@ -497,25 +553,32 @@
             "page": 2,
             "rank": 2,
             "section": "main_findings",
-            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
           },
           {
             "block_id": "B9",
-            "ordinal": 0,
-            "page": 1,
+            "ordinal": 1,
+            "page": 2,
             "rank": 1,
             "section": "limitations",
-            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
           },
           {
             "block_id": "B10",
-            "ordinal": 1,
-            "page": 2,
+            "ordinal": 0,
+            "page": 1,
             "rank": 2,
             "section": "limitations",
-            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
           }
         ],
+        "context_mode": "fields",
         "paper": {
           "abstract": "Teenagers use social media every day to negotiate identity and peer relations. This preprint version reports the same interview study of adolescent wellbeing online.",
           "authors": [
@@ -525,35 +588,43 @@
           "context_blocks": [
             {
               "block_id": "B1",
-              "ordinal": 1,
-              "page": 2,
+              "ordinal": 0,
+              "page": 1,
               "rank": 1,
               "section": "method",
-              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
             },
             {
               "block_id": "B2",
-              "ordinal": 0,
-              "page": 1,
-              "rank": 2,
-              "section": "method",
-              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
-            },
-            {
-              "block_id": "B3",
-              "ordinal": 0,
-              "page": 1,
-              "rank": 1,
-              "section": "dataset",
-              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
-            },
-            {
-              "block_id": "B4",
               "ordinal": 1,
               "page": 2,
               "rank": 2,
+              "section": "method",
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
+            },
+            {
+              "block_id": "B3",
+              "ordinal": 1,
+              "page": 2,
+              "rank": 1,
               "section": "dataset",
-              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
+            },
+            {
+              "block_id": "B4",
+              "ordinal": 0,
+              "page": 1,
+              "rank": 2,
+              "section": "dataset",
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
             },
             {
               "block_id": "B5",
@@ -561,7 +632,9 @@
               "page": 2,
               "rank": 1,
               "section": "task",
-              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
             },
             {
               "block_id": "B6",
@@ -569,7 +642,9 @@
               "page": 1,
               "rank": 2,
               "section": "task",
-              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
             },
             {
               "block_id": "B7",
@@ -577,7 +652,9 @@
               "page": 1,
               "rank": 1,
               "section": "main_findings",
-              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
             },
             {
               "block_id": "B8",
@@ -585,25 +662,32 @@
               "page": 2,
               "rank": 2,
               "section": "main_findings",
-              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
             },
             {
               "block_id": "B9",
-              "ordinal": 0,
-              "page": 1,
+              "ordinal": 1,
+              "page": 2,
               "rank": 1,
               "section": "limitations",
-              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together.\n"
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
             },
             {
               "block_id": "B10",
-              "ordinal": 1,
-              "page": 2,
+              "ordinal": 0,
+              "page": 1,
               "rank": 2,
               "section": "limitations",
-              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work.\n"
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
             }
           ],
+          "context_mode": "fields",
           "doi": "https://doi.org/10.1000/fixture.shared.1",
           "openalex_id": "W9000000005",
           "pdf_path": "<PDF_PATH>",

@@ -7,13 +7,13 @@ with that `num_ctx`, so a prompt that Ollama silently cut short becomes an error
 import asyncio
 import logging
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import Literal
 
 import requests
 from openai import AsyncOpenAI
 
-from src.llm.settings import get_settings
+from src.llm.settings import FULL_BODY_MIN_CONTEXT_LENGTH, get_settings
 
 REQUEST_TIMEOUT_S = 10
 OPENAI_SUFFIX = "/v1"
@@ -86,15 +86,20 @@ def configured_context_length(tag: str, base_url: str) -> ContextLength:
 
 
 def check_context_lengths(
-    models: Iterable[str], base_url: str, minimum: int
+    models: Iterable[str],
+    base_url: str,
+    minimum: int,
+    *,
+    model_minimums: Mapping[str, int] | None = None,
 ) -> dict[str, ContextLength]:
-    """Check each model is pulled and sets a `num_ctx` of at least `minimum`; cache the results."""
+    """Check each model is pulled and sets a `num_ctx` of at least its required minimum."""
     tags = list(models)
     check_models(tags, base_url)
     found: dict[str, ContextLength] = {}
     for tag in tags:
         found[tag] = configured_context_length(tag, base_url)
-        _require_context_length(tag, found[tag], minimum)
+        required = model_minimums.get(tag, minimum) if model_minimums else minimum
+        _require_context_length(tag, found[tag], required)
     _context_lengths.clear()
     _context_lengths.update(found)
     return found
@@ -121,7 +126,11 @@ def _require_context_length(tag: str, num_ctx: ContextLength, minimum: int) -> N
 def context_length_for(model: str, base_url: str) -> int | None:
     """The model's checked `num_ctx`, reading it on a miss; None when it sets none (guard off)."""
     if model not in _context_lengths:
-        check_context_lengths([model], base_url, get_settings().min_context_length)
+        settings = get_settings()
+        minimum = settings.min_context_length
+        if minimum > 0 and settings.context_full_body and model == settings.extraction_model:
+            minimum = max(minimum, FULL_BODY_MIN_CONTEXT_LENGTH)
+        check_context_lengths([model], base_url, minimum)
     num_ctx = _context_lengths[model]
     return None if num_ctx == OLLAMA_DEFAULT else num_ctx
 

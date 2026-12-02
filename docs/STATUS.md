@@ -1,15 +1,23 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-02 · state as of commit `16fbce8` (a commit cannot name its own hash)
+> Last updated: 2026-12-02 · state as of commit `98dd4f4` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A`, `D-B`, `D-C`, and `D-D`, tolerant `quote_in_chunks` alignment, correctness judge `v3` fix + re-judging + blind audit, and **Block C extraction redesign brainstorm, design addendum, consolidated EGM Goldfish review (Stages 5–9), and review resolution (`B1`–`B8`, `M1`–`M10`, `N1`–`N7`)** done. Ready to start **Step R1**. Block A is closed.
+- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A`, `D-B`, `D-C`, and `D-D`, tolerant `quote_in_chunks` alignment, correctness judge `v3` fix + re-judging + blind audit, Block C extraction redesign + consolidated EGM review resolution, and **Step R1 (section-aware `v2` ingestion, migration `0003`, 3-tier subtractive 32k builder, `includes_text.py` fit-rate check + `unseen.json`)** done. Ready to start **Step R2**. Block A is closed.
 - **Reference run:** `eval/results/20261201T070129-phase1-c071bef.json` (CF, accepted 2026-12-01; unchanged; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
+
+- **Block C Redesign Step R1** (`docs/designs/phase2b.md`, Part 3 Addendum CR1 + CR2, 2026-12-02):
+  - Implemented PyMuPDF ToC + font/bold section-aware parser (`extract_structured_pages`, `StructuredLine`, `StructuredPage`, `seen_references` guard, numeric/citation-year filtering, `src/pipeline/ingestion/pdf.py`) and `CHUNKER_VERSION="v2"` chunker (`chunk_structured_pages` splitting mid-page only on `section_role` change with `\n` preserved, plus optional text-heuristic metadata tagging on `chunk_pages`, `src/pipeline/ingestion/chunking.py`).
+  - Added migration `src/db/migrations/versions/0003_chunk_sections.py` (nullable `section_title` and `section_role` on `chunks`), updated SQLAlchemy `Chunk`, `NewChunk`, `StoredChunk`, `PostgresRepository` (with `NULL`-safe `exclude_roles` via `or_(Chunk.section_role.is_(None), Chunk.section_role.notin_(exclude_roles))`), `InMemoryRepository`, and production `chunk_pdf` (`src/pipeline/ingestion/node.py`).
+  - Implemented 3-tier subtractive 32k context builder (`no_refs` → `body_only` → `fields`, `27,500` / `3.2`, `src/pipeline/retrieval/context.py`), promoted `v2-full` rendering (`[Bn p.k | section]` in `full` mode only, `[Bn p.k]` preserved in `fields` mode, `src/llm/prompts/extraction.py`), wired `context_mode` + optional `reasoning_effort`/`max_tokens`/`extra_body={"think": ...}` + 32k `check_context_lengths` requirement across `src` and `eval`, and added `pdf_path` / `verified_pdf` with the B3 S1-isolation gate across all adapters and `run.py` / `truncation_check.py`.
+  - Refactored `eval/gold_build/check_sections_tokens.py` onto `src`: verified **29/29 strict `prompt_hit`** (no `squash`) and **6/6 Tier 1–2** (`5` Tier 1 `no_refs`, `1` Tier 2 `body_only`, `0` Tier 3).
+  - Built and ran `eval/gold_build/includes_text.py`: froze `16/22` downloadable screening-set gold includes (`EVAL_DATA_DIR/pdfs/` + `pages/`), measured **15/16 (93.8%) 32k fit** — Tier 1 `no_refs`: `13` (`81.2%`), Tier 2 `body_only`: `2` (`12.5%`), Tier 3 `fields`: `1` (`6.2%`, **Step R2 CR-R2/CR-R3 `>= 15%` gate NOT triggered**) — and wrote the 5 unseen papers to `eval/gold/v0/unseen.json` (`W3088040135`, `W4220861150`, `W4402705039`, `W4414934022`, `W4386525601`).
+  - Verified B3 S1-isolation gate (`RETRIEVAL_ONLY=1` run `20261202T173536-phase1-98dd4f4` vs `CF` reference: **6/6 equal blocks**, `10/29 -> 10/29`, `+0` tokens on all 6 papers), regenerated `tests/fixtures/golden_run.json` for `v2` metadata, updated `docs/architecture.md` and `eval/README.md`, and passed `make test` (`646 passed`), `make integration` (`18 passed` incl. `0003` round-trip & Postgres `NULL` `exclude_roles`), `ruff check`, and `ruff format --check`.
 
 - Resolved Block C extraction redesign EGM review (`docs/designs/phase2b.md` S1 / CG2–CG4 / Part 3 Addendum, `docs/decisions.md` rows `R1`–`R6`, `docs/plan_v2.md` Block C/D sync, 2026-12-02):
   - Applied all 6 owner review decisions `(a)` and all 25 review items (`B1`–`B8`, `M1`–`M10`, `N1`–`N7`) while keeping the addendum concise (`+76/-77` lines): `TARGET=complete` for `CX-P3`/`CX-PF` (`B1`), non-destructive `[P1]` placebo `CD3` before `CX-P3` (`B2`), B3 S1-isolation gate for `v2` chunking + `full`-mode-only section headers, whitespace-preserving `chunk_structured_pages` + strict `prompt_hit` check (`B4`), `pdf_path` across all adapters (`B5`), `chunk_pdf` wiring + Postgres `NULL`-safe `exclude_roles` (`B6`), full `--judge`/`--no-select` plumbing including `score.py` (`B7`), ratified S1 amendment i + updated `CG3` (`> 16/29` corr, `> 3/29` comp) (`B8`), paired `CX-M+FB` + correctness-first CR4 screening (`M1`), deferred `bge-small-en-v1.5` to Block D + offline Tier-3 retrieval screen in Step R2 (`M2`), agent-drafted domain-generic `v3` prompt with strict S3 faithfulness (`M3`), zero-thinking smoke check + stop-and-ask-owner 32k judge fallback (`M4`), and `0003`/`0004` migration erratum (`N1`).
@@ -74,8 +82,8 @@
 
 ## Next step
 
-- Implement **Step R1** (`docs/designs/phase2b.md`, Part 3 Addendum): section-aware PyMuPDF `v2` ingestion (`pdf.py`, `chunking.py`), migration `0003_chunk_sections.py` + Postgres `NULL`-safe `exclude_roles`, 3-tier subtractive 32k context builder + `context_mode`/thinking plumbing, `Adapter.retrieve(..., pdf_path=...)`, `check_sections_tokens.py` refactored onto `src` (`29/29` strict `prompt_hit`), and `includes_text.py` (Tier 1/2/3 fit report + saved PDFs + `unseen.json`).
-- The owner runs `make eval-sync` to back up the diagnostic outputs and judgments in `EVAL_DATA_DIR`.
+- Implement **Step R2** (`docs/designs/phase2b.md`, Part 3 Addendum CR3): verify `CR-R1` (`RETRIEVAL_EXCLUDE_REFERENCES=true`) offline with `RETRIEVAL_ONLY=1` (`includes_text.py` measured `6.2%` Tier-3 rate < `15%`, so `CR-R2`/`CR-R3` stay deferred to Phase 3 Library QA).
+- The owner runs `make eval-sync` to back up the newly frozen screening-set gold include PDFs/pages, retrieval-only run, and earlier diagnostic outputs in `EVAL_DATA_DIR`.
 
 ## Open decisions
 

@@ -5,9 +5,10 @@ from pathlib import Path
 
 from src.db.memory_repository import InMemoryRepository
 from src.db.records import NewChunk
-from src.llm.prompts.extraction import ContextBlock, build_messages
+from src.llm.prompts.extraction import ContextBlock, build_messages, format_block
+from src.llm.settings import get_settings
 from src.pipeline.retrieval import context as context_module
-from src.pipeline.retrieval.context import RETRIEVAL_TOP_K, build_context
+from src.pipeline.retrieval.context import RETRIEVAL_TOP_K, build_context, context_settings
 from src.pipeline.retrieval.queries import FIELD_ORDER
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
@@ -134,3 +135,119 @@ def test_build_messages_renders_every_block_with_its_id_and_page_in_section_orde
     assert positions == sorted(positions)
     assert '"status": "found" or "not_found",' in user_prompt
     assert '"block_id": "Bn" or null,' in user_prompt
+
+
+def test_three_tier_subtractive_selection_chooses_no_refs_body_only_and_fields(monkeypatch):
+    repository = InMemoryRepository()
+    paper_id = _paper(repository)
+    chunks = [
+        NewChunk(1, 0, "A" * 100, _unit_vector(0), "Abstract", "front_matter"),
+        NewChunk(2, 1, "B" * 100, _unit_vector(1), "Methods", "body"),
+        NewChunk(3, 2, "L" * 50, _unit_vector(2), "Limitations", "limitations"),
+        NewChunk(4, 3, "R" * 500, _unit_vector(3), "References", "references"),
+        NewChunk(4, 4, "K" * 100, _unit_vector(4), "Acknowledgements", "acknowledgements"),
+        NewChunk(5, 5, "X" * 200, _unit_vector(5), "Appendix A", "appendix"),
+    ]
+    repository.replace_chunks(paper_id, chunks, "m", "v2")
+    monkeypatch.setattr(context_module, "embed_texts", lambda texts: [_unit_vector(0)])
+    monkeypatch.setenv("CONTEXT_FULL_BODY", "true")
+    monkeypatch.setenv("FULL_BODY_CHARS_PER_TOKEN", "1.0")
+
+    # Tier 1 (`no_refs`): drops references + acknowledgements (450 chars <= 500), keeps appendix.
+    monkeypatch.setenv("FULL_BODY_MAX_TOKENS", "500")
+    get_settings.cache_clear()
+    tier1 = build_context(repository, paper_id)
+    assert (tier1.mode, tier1.tier, tier1.prompt_version) == ("full", "no_refs", "v2-full")
+    assert [b["section_role"] for b in tier1.blocks] == [
+        "front_matter",
+        "body",
+        "limitations",
+        "appendix",
+    ]
+    assert tier1.ranking == {}
+
+    # Tier 2 (`body_only`): Tier 1 (450) > 300, drops appendix too -> 250 <= 300, keeps limitations.
+    monkeypatch.setenv("FULL_BODY_MAX_TOKENS", "300")
+    get_settings.cache_clear()
+    tier2 = build_context(repository, paper_id)
+    assert (tier2.mode, tier2.tier, tier2.prompt_version) == ("full", "body_only", "v2-full")
+    assert [b["section_role"] for b in tier2.blocks] == ["front_matter", "body", "limitations"]
+
+    # Tier 3 (`fields` fallback): Tier 2 (250) > 100 -> falls back to retrieved field blocks.
+    monkeypatch.setenv("FULL_BODY_MAX_TOKENS", "100")
+    get_settings.cache_clear()
+    tier3 = build_context(repository, paper_id)
+    assert (tier3.mode, tier3.tier, tier3.prompt_version) == ("fields", "fields", "v2")
+    assert len(tier3.ranking["method"]) > 0
+
+
+def test_retrieval_exclude_references_filters_refs_and_acknowledgements_in_fields_mode(monkeypatch):
+    repository = InMemoryRepository()
+    paper_id = _paper(repository)
+    chunks = [
+        NewChunk(1, 0, "body text", _unit_vector(1), "Methods", "body"),
+        NewChunk(2, 1, "ref text", _unit_vector(0), "References", "references"),
+        NewChunk(3, 2, "ack text", _unit_vector(0), "Acknowledgements", "acknowledgements"),
+    ]
+    repository.replace_chunks(paper_id, chunks, "m", "v2")
+    monkeypatch.setattr(context_module, "embed_texts", lambda texts: [_unit_vector(0)])
+    monkeypatch.setenv("RETRIEVAL_EXCLUDE_REFERENCES", "true")
+    get_settings.cache_clear()
+
+    built = build_context(repository, paper_id)
+
+    assert built.mode == "fields"
+    assert {b["text"] for b in built.blocks} == {"body text"}
+
+
+def test_context_settings_returns_empty_at_defaults_and_emits_only_active_overrides(monkeypatch):
+    assert context_settings() == {}
+
+    monkeypatch.setenv("CONTEXT_FULL_BODY", "true")
+    monkeypatch.setenv("EXTRACTION_THINKING", "false")
+    monkeypatch.setenv("EXTRACTION_MAX_TOKENS", "3072")
+    get_settings.cache_clear()
+
+    assert context_settings() == {
+        "context_full_body": True,
+        "full_body_max_tokens": 27500,
+        "full_body_chars_per_token": 3.2,
+        "extraction_thinking": False,
+        "extraction_max_tokens": 3072,
+    }
+
+
+def test_format_block_and_build_messages_include_section_headers_only_in_full_mode():
+    blocks: list[ContextBlock] = [
+        {
+            "block_id": "B1",
+            "section": "method",
+            "rank": 1,
+            "page": 1,
+            "ordinal": 0,
+            "text": "Interview text.",
+            "section_title": "Methods",
+            "section_role": "body",
+        },
+        {
+            "block_id": "B2",
+            "section": "method",
+            "rank": 2,
+            "page": 2,
+            "ordinal": 1,
+            "text": "Untitled text.",
+        },
+    ]
+
+    assert format_block(blocks[0]) == "[B1 p.1]\nInterview text."
+    assert format_block(blocks[0], include_section=True) == "[B1 p.1 | Methods]\nInterview text."
+    assert format_block(blocks[1], include_section=True) == "[B2 p.2]\nUntitled text."
+
+    fields_prompt = build_messages("RQ", "Title", blocks, mode="fields")[1]["content"]
+    assert "[B1 p.1]\nInterview text." in fields_prompt
+    assert "[B1 p.1 | Methods]" not in fields_prompt
+
+    full_prompt = build_messages("RQ", "Title", blocks, mode="full")[1]["content"]
+    assert "[B1 p.1 | Methods]\nInterview text." in full_prompt
+    assert "[B2 p.2]\nUntitled text." in full_prompt
+    assert "use only the limitations-related chunks" not in full_prompt

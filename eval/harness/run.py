@@ -7,12 +7,13 @@ runs only the context builder on the extraction-gold papers with no Ollama calls
 
 import argparse
 import asyncio
+import hashlib
 import subprocess
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from pydantic import BaseModel, TypeAdapter
 
@@ -52,7 +53,7 @@ from src.llm.ollama import (
     check_models,
     ollama_version,
 )
-from src.llm.settings import get_settings
+from src.llm.settings import FULL_BODY_MIN_CONTEXT_LENGTH, get_settings
 
 SCREENING_PASSES = 2
 POOL_ONLY_FIELDS = {"paper_key", "origin", "search_rank", "aliases"}
@@ -123,12 +124,28 @@ async def _screen_everything(
     return records, seconds
 
 
-def verified_pages(data_root: Path, paper: ExtractionGold) -> list[str]:
+class _FrozenPaper(Protocol):
+    paper_key: str
+    pdf_sha256: str
+
+
+def verified_pages(data_root: Path, paper: _FrozenPaper) -> list[str]:
     """The paper's frozen page text, checked against the PDF hash in the gold file."""
     page_text = load_page_text(data_root, paper.paper_key)
     if page_text.pdf_sha256 != paper.pdf_sha256:
         raise ValueError(f"page text of {paper.paper_key} is from another PDF than the gold file")
     return page_text.pages
+
+
+def verified_pdf(data_root: Path, paper: _FrozenPaper) -> Path | None:
+    """Return the frozen PDF path if present after checking its SHA-256, else None."""
+    pdf_path = data_root / "pdfs" / f"{paper.paper_key}.pdf"
+    if not pdf_path.is_file():
+        return None
+    digest = hashlib.sha256(pdf_path.read_bytes()).hexdigest()
+    if digest != paper.pdf_sha256:
+        raise ValueError(f"PDF of {paper.paper_key} is from another file than the gold hash")
+    return pdf_path
 
 
 @dataclass
@@ -159,6 +176,7 @@ def _paper_context(
         blocks=retrieved.blocks,
         prompt_chars=sum(len(message["content"]) for message in messages),
         prompt_tokens=tokenizer_prompt_tokens(messages, tokenizer_id),
+        tier=retrieved.tier,
     )
 
 
@@ -195,7 +213,8 @@ def _retrieve_gold_papers(
         key = paper.paper_key
         _progress(f"retrieval paper {number}/{len(papers)}: {key}")
         pages = verified_pages(data_root, paper)
-        retrieved = adapter.retrieve(key, pages)
+        pdf_path = verified_pdf(data_root, paper)
+        retrieved = adapter.retrieve(key, pages, pdf_path=pdf_path)
         run.retrieved[key] = retrieved
         run.retrieval[key] = retrieved.ranking
     run.context = _build_contexts(adapter, papers, pools, topics, run.retrieved)
@@ -218,8 +237,9 @@ async def _extract_gold_papers(
         _progress(f"extraction paper {number}/{len(papers)}: {key}")
         pool_paper = next(p for p in pools[paper.topic_id] if p.paper_key == key)
         pages = verified_pages(data_root, paper)
+        pdf_path = verified_pdf(data_root, paper)
         started = time.perf_counter()
-        retrieved = adapter.retrieve(key, pages)
+        retrieved = adapter.retrieve(key, pages, pdf_path=pdf_path)
         run.retrieved[key] = retrieved
         run.retrieval[key] = retrieved.ranking
         run.retrieval_s[key] = time.perf_counter() - started
@@ -363,9 +383,21 @@ async def run_eval(
 
     models = sorted(set(system["models"].values()))
     _progress(f"checking models: {', '.join(models)}")
-    context_lengths = check_context_lengths(
-        models, settings.ollama_base_url, settings.min_context_length
-    )
+    if settings.context_full_body and settings.min_context_length > 0:
+        context_lengths = check_context_lengths(
+            models,
+            settings.ollama_base_url,
+            settings.min_context_length,
+            model_minimums={
+                system["models"]["extraction"]: max(
+                    settings.min_context_length, FULL_BODY_MIN_CONTEXT_LENGTH
+                )
+            },
+        )
+    else:
+        context_lengths = check_context_lengths(
+            models, settings.ollama_base_url, settings.min_context_length
+        )
     digests = precheck_models(models, settings.ollama_base_url)
     context_length = context_lengths[system["models"]["extraction"]]
     _progress(f"models ready, context length {context_length}")

@@ -164,6 +164,8 @@ class InMemoryRepository:
                 embedding=list(chunk.embedding),
                 embedding_model=embedding_model,
                 chunker_version=chunker_version,
+                section_title=chunk.section_title,
+                section_role=chunk.section_role,
             )
             for chunk in chunks
         ]
@@ -172,10 +174,17 @@ class InMemoryRepository:
     def list_chunks(self, paper_id: int) -> list[StoredChunk]:
         """Return every chunk of a paper in reading order."""
         ordered = sorted(self._chunks.get(paper_id, []), key=lambda c: c.ordinal)
-        return [StoredChunk(c.page, c.ordinal, c.text) for c in ordered]
+        return [
+            StoredChunk(c.page, c.ordinal, c.text, c.section_title, c.section_role) for c in ordered
+        ]
 
     def rank_chunks(
-        self, paper_id: int, query_embedding: list[float], limit: int
+        self,
+        paper_id: int,
+        query_embedding: list[float],
+        limit: int,
+        *,
+        exclude_roles: Sequence[str] = (),
     ) -> list[StoredChunk]:
         """Return a paper's `limit` chunks closest to the query by cosine distance."""
         query = np.asarray(query_embedding, dtype=float)
@@ -184,5 +193,14 @@ class InMemoryRepository:
             vector = np.asarray(chunk.embedding, dtype=float)
             return 1.0 - float(vector @ query / (np.linalg.norm(vector) * np.linalg.norm(query)))
 
-        ranked = sorted(self._chunks.get(paper_id, []), key=lambda c: (distance(c), c.ordinal))
-        return [StoredChunk(c.page, c.ordinal, c.text) for c in ranked[:limit]]
+        candidates = self._chunks.get(paper_id, [])
+        if exclude_roles:
+            excluded = set(exclude_roles)
+            candidates = [
+                c for c in candidates if c.section_role is None or c.section_role not in excluded
+            ]
+        ranked = sorted(candidates, key=lambda c: (distance(c), c.ordinal))
+        return [
+            StoredChunk(c.page, c.ordinal, c.text, c.section_title, c.section_role)
+            for c in ranked[:limit]
+        ]

@@ -116,3 +116,5 @@ class Chunk(Base):
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSIONS))
     embedding_model: Mapped[str] = mapped_column(Text)
     chunker_version: Mapped[str] = mapped_column(Text)
+    section_title: Mapped[str | None] = mapped_column(Text)
+    section_role: Mapped[str | None] = mapped_column(Text)
