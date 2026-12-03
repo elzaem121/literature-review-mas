@@ -25,7 +25,7 @@ eval/
   gold/v0/      frozen search, candidate pools, gold labels, labeling prompts, provenance (committed)
   results/      one results file per eval run (committed)
   reports/      one written report per eval phase (2a_baseline.md: baseline numbers and error analysis)
-  harness/      records, scoring, gold validation, run/score/sync/compare commands; adapters/ wraps a pipeline version (`phase1.py`, eval-only `oracle.py`);
+  harness/      records, scoring, gold validation, run/score/sync/compare commands; adapters/ wraps a pipeline version (`phase1.py`, eval-only `oracle.py`, `full_paper.py`, `placebo.py`);
                 context loading (`context.py`), backfill/compare tools (`context_tools.py`), token counting (`tokens.py`);
                 judge step (judge.py, judge_clients.py, judge_prompts.py, calibration.py, families.py; eval-only)
   gold_build/   the gold-set build commands (`python -m eval.gold_build <step>`)
@@ -126,9 +126,11 @@ Every call passes `response_model=<a Pydantic schema>` to force structured JSON 
 ## Configuration
 
 All configuration is `src/llm/settings.py` (pydantic-settings, validated at startup, read from the
-environment and `.env`): `PROFILE`, `OLLAMA_BASE_URL`, `SEARCH_MODEL` / `SCREENING_MODEL` /
-`EXTRACTION_MODEL` (default `qwen2.5-coder:7b-ctx16k`), `MIN_CONTEXT_LENGTH` (16384) and
-`TRUNCATION_MARGIN_TOKENS` (256), `EMBEDDING_MODEL` (default
+environment and `.env`): `PROFILE`, `OLLAMA_BASE_URL`, `SEARCH_MODEL` / `SCREENING_MODEL`
+(default `qwen2.5-coder:7b-ctx16k`), `EXTRACTION_MODEL` (default `qwen3.6:35b-a3b-ctx32k`),
+`CONTEXT_FULL_BODY` (default `true`, 3-tier subtractive 32k context), `EXTRACTION_REASONING_EFFORT`
+(default `"none"`), `MIN_CONTEXT_LENGTH` (16384; 32768 enforced for `extraction_model` when
+`CONTEXT_FULL_BODY=true`) and `TRUNCATION_MARGIN_TOKENS` (256), `EMBEDDING_MODEL` (default
 `sentence-transformers/all-MiniLM-L6-v2`), `REPOSITORY_BACKEND` (`postgres` default, or `memory` for tests),
 `DATABASE_URL` (required with the postgres backend), `OPENALEX_EMAIL`
 (required), `OPENALEX_API_KEY` (optional), `LANGSMITH_TRACING`, `PDF_DIR`, `EVAL_DATA_DIR` (optional; only eval

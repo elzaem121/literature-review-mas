@@ -20,6 +20,7 @@ from eval.harness.adapters.phase1 import (
     Phase1K2Adapter,
     Phase1K3Adapter,
 )
+from eval.harness.adapters.placebo import PlaceboAdapter
 from eval.harness.gold import load_page_text
 from eval.harness.ollama_check import is_infrastructure_error
 from eval.harness.records import SCORED_FIELDS, ContextBlock, EvidenceRecord
@@ -65,6 +66,7 @@ def test_the_registry_returns_a_fresh_adapter_and_rejects_other_names():
         "oracle-nothink",
         "oracle-think",
         "full-think",
+        "placebo",
     ]
     assert isinstance(get_adapter("phase1"), Phase1Adapter)
     assert isinstance(get_adapter("phase1-k2"), Phase1K2Adapter)
@@ -73,18 +75,25 @@ def test_the_registry_returns_a_fresh_adapter_and_rejects_other_names():
     assert isinstance(get_adapter("oracle-nothink"), OracleNoThinkAdapter)
     assert isinstance(get_adapter("oracle-think"), OracleThinkAdapter)
     assert isinstance(get_adapter("full-think"), FullPaperThinkAdapter)
+    assert isinstance(get_adapter("placebo"), PlaceboAdapter)
     with pytest.raises(
         ValueError,
         match=(
             "Unknown adapter 'phase9'; expected one of "
             "\\['full-think', 'oracle', 'oracle-nothink', 'oracle-r1', 'oracle-think', "
-            "'phase1', 'phase1-k2', 'phase1-k3'\\]"
+            "'phase1', 'phase1-k2', 'phase1-k3', 'placebo'\\]"
         ),
     ):
         get_adapter("phase9")
 
 
-def test_phase1_k2_keeps_only_the_top_two_chunks_of_each_field(pages: list[str]):
+def test_phase1_k2_keeps_only_the_top_two_chunks_of_each_field(
+    monkeypatch: pytest.MonkeyPatch, pages: list[str]
+):
+    from src.llm.settings import get_settings
+
+    monkeypatch.setenv("CONTEXT_FULL_BODY", "false")
+    get_settings.cache_clear()
     full = Phase1Adapter().retrieve("WA1", pages)
     kept = Phase1K2Adapter().retrieve("WA1", pages)
 
@@ -126,14 +135,24 @@ def test_the_provenance_names_the_models_prompts_and_retrieval_settings(
         "models": {
             "search": "qwen2.5-coder:7b-ctx16k",
             "screening": "other-model:1b",
-            "extraction": "qwen2.5-coder:7b-ctx16k",
+            "extraction": "qwen3.6:35b-a3b-ctx32k",
         },
-        "prompt_versions": {"search": "v1", "screening": "v1", "extraction": "v2"},
+        "prompt_versions": {
+            "search": "v1",
+            "screening": "v1",
+            "extraction": "v2",
+            "extraction_full": "v2-full",
+        },
         "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
         "chunker_version": "v2",
         "retrieval_top_k": 5,
         "concurrency": 3,
-        "context_settings": {},
+        "context_settings": {
+            "context_full_body": True,
+            "full_body_max_tokens": 27500,
+            "full_body_chars_per_token": 3.2,
+            "extraction_reasoning_effort": "none",
+        },
     }
 
 
@@ -198,7 +217,13 @@ def test_screen_passes_the_rendered_criteria_to_the_node(
     assert seen["raw_papers"] == [PAPER]
 
 
-def test_retrieve_gives_every_chunk_its_page_ordinal_and_rank(pages: list[str]):
+def test_retrieve_gives_every_chunk_its_page_ordinal_and_rank(
+    monkeypatch: pytest.MonkeyPatch, pages: list[str]
+):
+    from src.llm.settings import get_settings
+
+    monkeypatch.setenv("CONTEXT_FULL_BODY", "false")
+    get_settings.cache_clear()
     retrieved = Phase1Adapter().retrieve("WA1", pages)
     chunks = retrieved.ranking
 
@@ -219,7 +244,13 @@ def test_retrieve_gives_every_chunk_its_page_ordinal_and_rank(pages: list[str]):
     ]
 
 
-def test_a_retrieved_text_that_appears_on_two_pages_maps_to_the_first(pages: list[str]):
+def test_a_retrieved_text_that_appears_on_two_pages_maps_to_the_first(
+    monkeypatch: pytest.MonkeyPatch, pages: list[str]
+):
+    from src.llm.settings import get_settings
+
+    monkeypatch.setenv("CONTEXT_FULL_BODY", "false")
+    get_settings.cache_clear()
     retrieved = Phase1Adapter().retrieve("WX", ["same text", "same text"])
 
     assert {(chunk.page, chunk.ordinal) for chunk in retrieved.ranking} == {(1, 0)}
@@ -359,22 +390,24 @@ def test_an_error_that_is_not_an_llm_failure_is_not_swallowed(topic: Topic, page
         run(adapter.extract(PAPER, adapter.retrieve("WA1", pages).blocks, topic))
 
 
-def test_b3_isolation_gate_keeps_v1_chunking_by_default_and_uses_v2_when_active(
+def test_b3_isolation_gate_keeps_v1_chunking_when_full_body_off_and_uses_v2_by_default(
     monkeypatch: pytest.MonkeyPatch, pages: list[str]
 ):
     from src.llm.settings import get_settings
 
     fixture_pdf = FIXTURES / "paper_small_1.pdf"
 
-    # Default settings: even when pdf_path is supplied, B3 gate stays on `chunk_pages(pages)`.
-    default_retrieval = Phase1Adapter().retrieve("WA1", pages, pdf_path=fixture_pdf)
-    assert default_retrieval.mode == "fields"
-    assert default_retrieval.tier == "fields"
-    assert all(b.section_title is None and b.section_role is None for b in default_retrieval.blocks)
+    # Explicit `fields` mode without reference exclusion stays on `chunk_pages(pages)`.
+    monkeypatch.setenv("CONTEXT_FULL_BODY", "false")
+    get_settings.cache_clear()
+    fields_retrieval = Phase1Adapter().retrieve("WA1", pages, pdf_path=fixture_pdf)
+    assert fields_retrieval.mode == "fields"
+    assert fields_retrieval.tier == "fields"
+    assert all(b.section_title is None and b.section_role is None for b in fields_retrieval.blocks)
     assert "extraction_full" not in Phase1Adapter().provenance()["prompt_versions"]
 
-    # Active `context_full_body`: parses PDF via PyMuPDF v2, emits tier and `extraction_full`.
-    monkeypatch.setenv("CONTEXT_FULL_BODY", "true")
+    # Promoted default `context_full_body`: PyMuPDF v2 parsing, tier, and `extraction_full`.
+    monkeypatch.delenv("CONTEXT_FULL_BODY")
     get_settings.cache_clear()
     full_retrieval = Phase1Adapter().retrieve("WA1", pages, pdf_path=fixture_pdf)
     assert full_retrieval.mode == "full"

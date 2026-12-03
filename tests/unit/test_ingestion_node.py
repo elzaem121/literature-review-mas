@@ -78,7 +78,8 @@ def test_distinct_papers_are_stored_downloaded_and_chunked_once_each(source: Pdf
     assert [repository.get_paper(i).ingestion_status for i in (1, 2)] == ["chunked", "chunked"]
     for paper in result["screening_results"]["included_papers"]:
         assert paper["paper"]["pdf_status"] == "Downloaded"
-        assert {block["section"] for block in paper["context_blocks"]} == FIELDS
+        assert {block["section"] for block in paper["context_blocks"]} == {"full"}
+        assert paper["context_mode"] == "full"
         assert paper["paper"]["context_blocks"] == paper["context_blocks"]
     assert "2 out of 2" in result["status_message"]
 

@@ -56,6 +56,7 @@ Sheets that a human fills are never overwritten: move a sheet away to write it a
 python -m eval.harness.truncation_check     # compares Ollama's prompt token count with the model family's tokenizer
 make eval-run                               # ADAPTER=phase1 by default
 make eval-run ADAPTER=oracle                # diagnostic CD1: injects missing gold chunks into each field section (never moves the reference)
+make eval-run ADAPTER=placebo               # diagnostic CD3: non-destructive [Pn] + separator relabelling in full mode (never moves the reference)
 make eval-run RETRIEVAL_ONLY=1              # context builder only on the 6 gold papers, no Ollama calls
 make eval-score RUN=<run_id> [JUDGE=<judge_id>]  # re-score saved outputs; also writes errors.md for the error analysis
 make eval-compare CAND=<run_id> TARGET=<metric> [BASE=<run_id>] [JUDGE=<judge_id>]  # decision rule S1 (`TARGET=complete` allowed per amendment i)
@@ -76,7 +77,7 @@ make ollama-models WHERE=local              # pulls the base model, creates qwen
 python -m eval.harness.truncation_check     # now reports truncated: False
 ```
 
-`qwen2.5-coder:7b-ctx16k` is the default model of all three roles, so no model variables need exporting. Every run
+`qwen2.5-coder:7b-ctx16k` is the default for search and screening; `qwen3.6:35b-a3b-ctx32k` (thinking OFF via `EXTRACTION_REASONING_EFFORT=none`, `CONTEXT_FULL_BODY=true`) is the default for extraction (promoted by `CX-M+FB`). Every run
 checks that each role model sets a `num_ctx` of at least `MIN_CONTEXT_LENGTH` and stops with a message if not. The check
 reads the model's own Modelfile, so it cannot see a server-wide `OLLAMA_CONTEXT_LENGTH`: on a server that sets one, the
 check fails although the context is large enough; set `MIN_CONTEXT_LENGTH=0` there.
@@ -114,7 +115,7 @@ for the same outputs and gold set.
 The faithfulness judge is scored against your labels before its numbers are used. A set lives in
 `<EVAL_DATA_DIR>/labeling/<set>/`: `calibration_v1` (30 items, from the `phase1-k2` run and the baseline) and
 `calibration_v2` (20 items from the `phase1-k3` run, none repeating a v1 value; built, unlabelled, unused). Every command takes `--set`
-(`SET=` in the make target) to pick one. `eval/judge.json` names the selected judge (`gpt-oss-20b-ctx16k`, prompt v2).
+(`SET=` in the make target) to pick one. `eval/judge.json` names the selected judge (`gpt-oss-20b-ctx32k`, prompt v3).
 
 ```bash
 python -m eval.harness.calibration build --set <set> --natural-run <run> --leave-one-out-run <run> [...] --swap-run <run> --perturbation-run <run>   # once; refuses to overwrite

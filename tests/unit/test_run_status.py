@@ -52,7 +52,7 @@ def test_a_failed_context_check_ends_the_run_failed_with_its_message(
 ):
     from src.llm.ollama import OllamaContextError
 
-    def refuse(models: list[str], base_url: str, minimum: int):
+    def refuse(models: list[str], base_url: str, minimum: int, *, model_minimums=None):
         raise OllamaContextError("Ollama model 'm' has num_ctx 2048, below 16384.")
 
     monkeypatch.setattr(api, "check_context_lengths", refuse)
@@ -164,7 +164,7 @@ def test_provenance_records_models_prompt_versions_and_profile(api):
         "models": {
             "search": "qwen2.5-coder:7b-ctx16k",
             "screening": "qwen2.5-coder:7b-ctx16k",
-            "extraction": "qwen2.5-coder:7b-ctx16k",
+            "extraction": "qwen3.6:35b-a3b-ctx32k",
         },
         "prompt_versions": {
             "search": search.PROMPT_VERSION,

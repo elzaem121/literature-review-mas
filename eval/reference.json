@@ -1,7 +1,7 @@
 {
-  "reference_run": "20261201T070129-phase1-c071bef",
+  "reference_run": "20261203T163148-phase1-8a13fd8",
   "latency_budget_s": 174.48,
-  "keep_threshold": 2,
+  "keep_threshold": 4,
   "latency_runs": [
     "20261127T160606-phase1-e7f7169",
     "20261128T210403-phase1-426bc0d",

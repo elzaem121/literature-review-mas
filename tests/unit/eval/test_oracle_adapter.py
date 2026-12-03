@@ -58,7 +58,11 @@ def _ten_chunk_pages() -> list[str]:
     return [f"Page {i} topic alpha beta gamma unique token_{i} content." for i in range(1, 11)]
 
 
-def test_swap_only_when_missing_from_fields_own_section(tmp_path: Path):
+def test_swap_only_when_missing_from_fields_own_section(tmp_path: Path, monkeypatch):
+    from src.llm.settings import get_settings
+
+    monkeypatch.setenv("CONTEXT_FULL_BODY", "false")
+    get_settings.cache_clear()
     pages = _ten_chunk_pages()
     baseline = Phase1Adapter().retrieve("W1", pages)
     method_blocks = [b for b in baseline.blocks if b.section == "method"]
@@ -302,7 +306,13 @@ def test_oracle_nothink_passes_reasoning_effort_none_and_verifies_evidence(
     assert len(output.fields) == 5
 
 
-def test_oracle_rank1_places_missing_and_existing_gold_chunks_at_rank_1(tmp_path: Path):
+def test_oracle_rank1_places_missing_and_existing_gold_chunks_at_rank_1(
+    tmp_path: Path, monkeypatch
+):
+    from src.llm.settings import get_settings
+
+    monkeypatch.setenv("CONTEXT_FULL_BODY", "false")
+    get_settings.cache_clear()
     pages = _ten_chunk_pages()
     baseline = Phase1Adapter().retrieve("W1", pages)
     method_blocks = [b for b in baseline.blocks if b.section == "method"]

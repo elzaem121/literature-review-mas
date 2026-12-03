@@ -14,7 +14,7 @@ def test_the_derived_16k_model_is_the_default(monkeypatch: pytest.MonkeyPatch):
 
     assert settings.search_model == "qwen2.5-coder:7b-ctx16k"
     assert settings.screening_model == "qwen2.5-coder:7b-ctx16k"
-    assert settings.extraction_model == "qwen2.5-coder:7b-ctx16k"
+    assert settings.extraction_model == "qwen3.6:35b-a3b-ctx32k"
     assert settings.embedding_model == "sentence-transformers/all-MiniLM-L6-v2"
     assert settings.min_context_length == 16384
     assert settings.truncation_margin_tokens == 256
@@ -75,16 +75,16 @@ def test_eval_data_dir_is_optional_and_read_from_the_environment(
     assert Settings(_env_file=None).eval_data_dir == Path("/data/eval")
 
 
-def test_redesign_extraction_and_context_settings_default_off_and_validate(
+def test_redesign_extraction_and_context_settings_defaults_and_validate(
     monkeypatch: pytest.MonkeyPatch,
 ):
     settings = Settings(_env_file=None)
-    assert settings.context_full_body is False
+    assert settings.context_full_body is True
     assert settings.full_body_max_tokens == 27_500
     assert settings.full_body_chars_per_token == 3.2
     assert settings.retrieval_exclude_references is False
     assert settings.extraction_prompt_version == "v2"
-    assert settings.extraction_reasoning_effort is None
+    assert settings.extraction_reasoning_effort == "none"
     assert settings.extraction_thinking is None
     assert settings.extraction_max_tokens is None
 

@@ -11,6 +11,7 @@ from eval.harness.adapters.oracle import (
     OracleThinkAdapter,
 )
 from eval.harness.adapters.phase1 import Phase1Adapter, Phase1K2Adapter, Phase1K3Adapter
+from eval.harness.adapters.placebo import PlaceboAdapter
 from eval.harness.records import (
     ContextBlock,
     ContextMode,
@@ -77,6 +78,7 @@ ADAPTERS: dict[str, type[Adapter]] = {
     OracleNoThinkAdapter.name: OracleNoThinkAdapter,
     OracleThinkAdapter.name: OracleThinkAdapter,
     FullPaperThinkAdapter.name: FullPaperThinkAdapter,
+    PlaceboAdapter.name: PlaceboAdapter,
 }
 
 

@@ -10,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-PROMPT_VERSION = "v2"
+PROMPT_VERSION = "v3"
 CORRECTNESS_PROMPT_VERSION = "v3"
 
 FIELD_DESCRIPTIONS: dict[str, str] = {
@@ -47,8 +47,12 @@ does not match the chunks, the verdict is "partial" even when the other claims m
 "unsupported" only when no claim matches.
 - A generic value (for example "empirical study") is "supported" only if the chunks are \
 consistent with it.
-- A "supported" verdict needs "support_quote": one span copied word for word from the chunks. For \
-"partial" and "unsupported", give the closest span, or an empty string if there is none.
+- A "supported" verdict needs "support_quote": verbatim text copied character-for-character from \
+the chunks (preserving exact words and capitalization — never copy the extracted value, never \
+paraphrase, never add or change words, and never recapitalize a mid-sentence phrase). Copy one \
+exact supporting sentence or short phrase from the chunks; if needed for multiple claims, join \
+exact verbatim spans with " ... ". For "partial" and "unsupported", give the closest verbatim \
+span, or an empty string if there is none.
 - "reason" is one sentence.
 
 Answer in JSON only, with the keys "verdict", "support_quote" and "reason".

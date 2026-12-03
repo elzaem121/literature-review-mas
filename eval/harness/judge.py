@@ -153,11 +153,14 @@ QUOTE_SPAN_BREAK = re.compile(r"\[\s*(?:\.\.\.|\u2026)\s*\]|\.\.\.|\u2026|(?<=[.
 # Outer punctuation stripped from each verbatim span (owner decision 2026-12-03: trailing `.` on a
 # partial-sentence quote must not trigger a false `quote_not_in_context` flag).
 SPAN_EDGE_PUNCTUATION = " .,:;\"'"
+# Minimum squashed length for a verbatim span to anchor a multi-span spliced quote (owner decision
+# 2026-12-03: prevents short trivial phrases from carrying a majority-span match).
+MIN_VERBATIM_SPAN_CHARS = 20
 
 
 def _span_in_chunks(span: str, squashed_chunks: list[str]) -> bool:
     """Whether one span is in a squashed chunk, or runs from one chunk into another."""
-    needle = squash(span.strip(SPAN_EDGE_PUNCTUATION))
+    needle = squash(span.strip(SPAN_EDGE_PUNCTUATION)).lower()
     if not needle:
         return True
     if any(needle in chunk for chunk in squashed_chunks):
@@ -166,18 +169,34 @@ def _span_in_chunks(span: str, squashed_chunks: list[str]) -> bool:
 
 
 def quote_in_chunks(quote: str, chunks: list[str]) -> bool:
-    """Whether the quote is made of spans copied word for word from the chunks.
+    """Whether the quote is anchored by verbatim spans copied from the chunks.
 
-    The quote is split at ellipses and at sentence ends (owner decision 2026-11-29); each span must
-    be in one chunk or run from one chunk into another, because the chunker cuts a page at fixed
-    offsets and page neighbours are not always next to each other in the context list. Whitespace,
-    line-break hyphenation and outer span punctuation are ignored. A quote with no text never
-    matches.
+    The quote is split at ellipses and at sentence ends (owner decision 2026-11-29); each span is
+    checked against one chunk or a pair of chunks, ignoring whitespace, line-break hyphenation,
+    case and outer span punctuation. Single-span quotes must match verbatim; multi-span spliced
+    quotes pass when at least half of non-empty spans match verbatim and at least one matched span
+    is at least `MIN_VERBATIM_SPAN_CHARS` squashed characters (owner decision 2026-12-03). A quote
+    with no text never matches.
     """
     if not squash(quote.strip(SPAN_EDGE_PUNCTUATION)):
         return False
-    squashed = [squash(chunk) for chunk in chunks]
-    return all(_span_in_chunks(span, squashed) for span in QUOTE_SPAN_BREAK.split(quote))
+    squashed = [squash(chunk).lower() for chunk in chunks]
+    needles = [
+        needle
+        for span in QUOTE_SPAN_BREAK.split(quote)
+        if (needle := squash(span.strip(SPAN_EDGE_PUNCTUATION)).lower())
+    ]
+    if not needles:
+        return False
+    if len(needles) == 1:
+        return _span_in_chunks(needles[0], squashed)
+    matched_lengths = [len(needle) for needle in needles if _span_in_chunks(needle, squashed)]
+    if len(matched_lengths) == len(needles):
+        return True
+    return (
+        len(matched_lengths) * 2 >= len(needles)
+        and max(matched_lengths, default=0) >= MIN_VERBATIM_SPAN_CHARS
+    )
 
 
 def flags_for(verdict: BaseModel | None, chunks: list[str]) -> list[JudgmentFlag]:

@@ -199,6 +199,8 @@ def test_the_judgment_files_are_json_objects_of_key_to_judgment(run_dir: Path):
         ("long-term effects", "long-\nterm   effects", True),
         ("two   spaces", "two spaces", True),
         ("completed study surveys.", "completed study surveys and 564 of them", True),
+        ("age was positively correlated", "Age was positively correlated with outcomes", True),
+        ("We evaluate the robustness", "In this paper, we evaluate the robustness", True),
         (".", "anything with a period.", False),
         ("", "anything", False),
         ("not there", "something else", False),
@@ -227,11 +229,22 @@ def test_a_quote_made_of_verbatim_spans_is_found_when_spliced_at_sentences_or_el
     assert quote_in_chunks("The study had 20 children [ \u2026 ] The study ended.", chunks)
 
 
-def test_a_span_that_is_not_in_the_chunks_makes_the_whole_quote_not_found():
-    chunks = ["The study had 20 children. Many details follow here."]
+def test_multi_span_quote_requires_majority_verbatim_and_substantive_anchor():
+    chunks = ["The study had 20 children in the cohort. Many details follow here."]
 
-    assert not quote_in_chunks("The study had 20 children. The study ended.", chunks)
-    assert not quote_in_chunks("The study had 20 children ... Nothing like it.", chunks)
+    # 1 of 2 spans (>= 50%) with >= 20 squashed chars matches.
+    assert quote_in_chunks(
+        "The study had 20 children in the cohort. Paraphrased second sentence.", chunks
+    )
+    # Below 50% verbatim (1 of 3) fails.
+    assert not quote_in_chunks(
+        "The study had 20 children in the cohort. First invented claim. Second invented claim.",
+        chunks,
+    )
+    # Matched span shorter than 20 squashed chars ("Many details" = 11 chars) fails.
+    assert not quote_in_chunks("Many details ... Nothing like this in the text.", chunks)
+    # Single non-matching span still fails.
+    assert not quote_in_chunks("The study had 20 children in the cohort and ended.", chunks)
 
 
 def test_flags_are_derived_from_the_verdict_and_the_chunks():

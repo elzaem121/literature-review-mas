@@ -84,7 +84,9 @@ def ollama(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     monkeypatch.setattr(
         run_module,
         "check_context_lengths",
-        lambda models, base_url, minimum: dict.fromkeys(models, 16384),
+        lambda models, base_url, minimum, *, model_minimums=None: {
+            model: (model_minimums or {}).get(model, minimum) for model in models
+        },
     )
     monkeypatch.setattr(run_module, "ollama_version", lambda base_url: "0.9.9")
     return asked
@@ -165,10 +167,16 @@ def test_a_retrieval_only_run_skips_ollama_and_writes_provenance_retrieval_and_c
     assert provenance["status"] == "retrieval_only"
     assert provenance["ollama_digests"] == {}
     assert provenance["context_length"] is None
-    assert provenance["context_settings"] == {}
+    assert provenance["context_settings"] == {
+        "context_full_body": True,
+        "full_body_max_tokens": 27500,
+        "full_body_chars_per_token": 3.2,
+        "extraction_reasoning_effort": "none",
+    }
     context = read(run_dir / "context.json")
     assert sorted(context) == ["WA1", "WB1"]
-    assert context["WA1"]["mode"] == "fields"
+    assert context["WA1"]["mode"] == "full"
+    assert context["WA1"]["tier"] == "no_refs"
     assert context["WA1"]["prompt_tokens"] > 0
 
 
@@ -184,13 +192,20 @@ def test_the_provenance_records_the_system_and_the_frozen_inputs(
     assert provenance["models"] == {
         "search": "qwen2.5-coder:7b-ctx16k",
         "screening": "qwen2.5-coder:7b-ctx16k",
-        "extraction": "qwen2.5-coder:7b-ctx16k",
+        "extraction": "qwen3.6:35b-a3b-ctx32k",
     }
-    assert provenance["ollama_digests"] == {"qwen2.5-coder:7b-ctx16k": "sha256:fixture"}
-    assert provenance["context_length"] == 16384
-    assert provenance["context_lengths"] == {"qwen2.5-coder:7b-ctx16k": 16384}
+    assert provenance["ollama_digests"] == {
+        "qwen2.5-coder:7b-ctx16k": "sha256:fixture",
+        "qwen3.6:35b-a3b-ctx32k": "sha256:fixture",
+    }
+    assert provenance["context_length"] == 32768
+    assert provenance["context_lengths"] == {
+        "qwen2.5-coder:7b-ctx16k": 16384,
+        "qwen3.6:35b-a3b-ctx32k": 32768,
+    }
     assert provenance["model_identities"] == {
-        "qwen2.5-coder:7b-ctx16k": identity("qwen2.5-coder:7b-ctx16k", {})
+        "qwen2.5-coder:7b-ctx16k": identity("qwen2.5-coder:7b-ctx16k", {}),
+        "qwen3.6:35b-a3b-ctx32k": identity("qwen3.6:35b-a3b-ctx32k", {}),
     }
     assert provenance["ollama_version"] == "0.9.9"
     assert provenance["gold_version"] == "gold"
@@ -209,8 +224,8 @@ def test_the_run_prints_its_progress_per_stage(
 
     lines = capsys.readouterr().out.splitlines()
     stages = [line for line in lines if not line.startswith("screening pass") or "done" in line]
-    assert lines[0] == "checking models: qwen2.5-coder:7b-ctx16k"
-    assert lines[1] == "models ready, context length 16384"
+    assert lines[0] == "checking models: qwen2.5-coder:7b-ctx16k, qwen3.6:35b-a3b-ctx32k"
+    assert lines[1] == "models ready, context length 32768"
     assert [line for line in lines if line.startswith("screening pass 1/2:")] == [
         "screening pass 1/2: ta_mini, 5 papers",
         "screening pass 1/2: tb_mini, 5 papers",
@@ -231,7 +246,11 @@ def test_the_models_are_checked_once_before_and_once_after_the_run(
 ):
     run(workspace)
 
-    assert ollama == [["qwen2.5-coder:7b-ctx16k"], ["qwen2.5-coder:7b-ctx16k"]]
+    assert ollama == [
+        ["qwen2.5-coder:7b-ctx16k", "qwen3.6:35b-a3b-ctx32k"],
+        ["qwen3.6:35b-a3b-ctx32k"],
+        ["qwen2.5-coder:7b-ctx16k", "qwen3.6:35b-a3b-ctx32k"],
+    ]
 
 
 def test_the_screening_numbers_match_the_hand_computed_expectation(
@@ -285,8 +304,8 @@ def test_search_retrieval_and_extraction_are_scored_on_the_gold_papers(
         "rate": 2 / 3,
     }
     assert results["search"]["precision_at_10"]["topics"]["tb_mini"]["k"] == 1
-    # Both papers have at most 5 chunks, so every chunk is retrieved for every field.
-    assert results["retrieval"]["recall_at_5"]["pooled"] == {"k": 7, "n": 7, "rate": 1.0}
+    # Full-body default sends all non-reference chunks in reading order (`prompt_recall` = 7/7).
+    assert results["context"]["prompt_recall"]["pooled"] == {"k": 7, "n": 7, "rate": 1.0}
     found = results["extraction"]["found"]
     assert {name: (v["k"], v["n"]) for name, v in found["fields"].items()} == {
         "method": (1, 1),
@@ -306,13 +325,9 @@ def test_the_saved_records_hold_the_chunks_and_the_raw_extraction_output(
     run_dir = workspace / "data" / "outputs" / summary.run_id
     retrieval = read(run_dir / "retrieval.json")
     assert sorted(retrieval) == ["WA1", "WB1"]
-    assert {chunk["field"] for chunk in retrieval["WA1"]} == {
-        "method",
-        "dataset",
-        "task",
-        "main_findings",
-        "limitations",
-    }
+    context = read(run_dir / "context.json")
+    assert sorted(context) == ["WA1", "WB1"]
+    assert context["WA1"]["mode"] == "full" and len(context["WA1"]["blocks"]) > 0
     extraction = read(run_dir / "extraction.json")
     assert extraction["WA1"]["raw"]["paper_type"] == "qualitative interview study"
     assert len(read(run_dir / "screening_1.json")) == 10
@@ -383,7 +398,9 @@ def test_ollama_failing_after_the_run_makes_it_incomplete(
     monkeypatch.setattr(
         run_module,
         "check_context_lengths",
-        lambda models, base_url, minimum: dict.fromkeys(models, 16384),
+        lambda models, base_url, minimum, *, model_minimums=None: {
+            model: (model_minimums or {}).get(model, minimum) for model in models
+        },
     )
     monkeypatch.setattr(run_module, "ollama_version", lambda base_url: "0.9.9")
 
@@ -406,7 +423,9 @@ def test_an_unreachable_model_before_the_run_stops_it_without_saving_anything(
     monkeypatch.setattr(
         run_module,
         "check_context_lengths",
-        lambda models, base_url, minimum: dict.fromkeys(models, 16384),
+        lambda models, base_url, minimum, *, model_minimums=None: {
+            model: (model_minimums or {}).get(model, minimum) for model in models
+        },
     )
 
     with pytest.raises(OllamaCheckError, match="not pulled"):

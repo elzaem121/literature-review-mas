@@ -18,7 +18,9 @@ block and a comparison against the frozen baseline, for information.
 | CR-R1 | 2026-12-03 | C | Offline retrieval screen (Step R2, CR3): `RETRIEVAL_EXCLUDE_REFERENCES=true` excludes `references` and `acknowledgements` in `rank_chunks` on `v2` chunks (`RETRIEVAL_ONLY=1`, run `20261203T073053-phase1-825cbf0`) | `prompt_recall` (offline) | prompt_recall 10/29; ref/ack blocks 26/150 (17.3%); total prompt tokens 50,625 | prompt_recall 10/29 (0W/0L, net +0); ref/ack blocks 0/150 (0.0%); total prompt tokens 46,946 (-3,679) | CPU retrieval 1.113 s/paper mean (max 2.670 s on 59p `W4414975314`, all ≤ 3 s/paper); `includes_text.py` Tier-3 rate 1/16 (6.2% < 15% gate) -> `CR-R2`/`CR-R3` not triggered (deferred to Phase 3 Library QA); `CR-R4` deferred to Block D | verified offline, enabled by default on Tier-3 fallback (ref unchanged; B3 gate preserved until `CX-M+FB`) | `3332bde` |
 | D-E | 2026-12-03 | C | Fast 32k full-body diagnostic (Step R3, CR4): `CONTEXT_FULL_BODY=true` (3-tier subtractive 32k, `v2-full`, 5 Tier-1 `no_refs` + 1 Tier-2 `body_only`), `EXTRACTION_MODEL=qwen3.6:27b-ctx32k` (17.5 GB / 100% GPU), thinking OFF (`EXTRACTION_REASONING_EFFORT=none`, verified 0 reasoning tokens), 180 s/paper guard (`20261203T143625-phase1-3332bde`) | diagnostic, not compared | CF Ref (`16k` judge): corr 16/28, comp 3/28, faith 25/28, found 28/29, prompt_recall 10/29, ev 21/28 (75.0%) | `16k` corr-only: corr 24/29 (+7 paired, 8W/1L), comp 18/29 (+14, 15W/1L); `32k` judge: corr 25/29 (86.2%), comp 17/29 (58.6%), faith 24/30 (80.0%; 29/30 `supported`, 5 `quote_not_in_context`, 1 `partial`), found 29/29, prompt_recall 29/29, ev 22/30 (73.3%) | screening 0/0, 0 failed calls, 0 judge format failures; extraction 22.8–70.0 s/paper (mean 39.2 s, 3.2x faster than D-D); latency 480 s (ref screening time, report-only) | diagnostic, not compared (ref unchanged; Pareto #2 behind `D-F1`; 32k judge long-context `qnic` caveat noted for Step R4) | see git log |
 | D-F1 | 2026-12-03 | C | Fast 32k full-body MoE diagnostic (Step R3, CR4): `CONTEXT_FULL_BODY=true` (3-tier subtractive 32k, `v2-full`), `EXTRACTION_MODEL=qwen3.6:35b-a3b-ctx32k` (22.2 GB / 100% GPU), thinking OFF (`EXTRACTION_REASONING_EFFORT=none`, verified 0 reasoning tokens), 180 s/paper guard (`20261203T144409-phase1-3332bde`) | diagnostic, not compared | CF Ref (`16k` judge): corr 16/28, comp 3/28, faith 25/28, found 28/29, prompt_recall 10/29, ev 21/28 (75.0%) | `16k` corr-only: corr 26/29 (+9 paired, 10W/1L), comp 19/29 (+15, 16W/1L); `32k` judge: corr 26/29 (89.7%), comp 19/29 (65.5%), faith 20/30 (66.7%; 29/30 `supported`, 9 `quote_not_in_context`, 1 `partial`), found 29/29, prompt_recall 29/29, ev 22/30 (73.3%) | screening 0/0, 0 failed calls, 0 judge format failures; 24/24 correct across 5 of 6 papers (all 3 `no` on `W7127576860`: 2 judge strictness + 1 alternate valid limitation); extraction 8.1–22.6 s/paper (mean 13.6 s, 9.2x faster than D-D); latency 223 s (ref screening time, report-only) | diagnostic, not compared (ref unchanged; clear Pareto winner on quality & speed, strictly dominating `D-E` and `D-D`; `D-G` not triggered; 9 long-context `qnic` flags by `gpt-oss-20b-ctx32k` flagged for Step R4) | see git log |
-| D-F2 | 2026-12-03 | C | Capped thinking-ON MoE diagnostic (Step R3, CR4): `CONTEXT_FULL_BODY=true`, `EXTRACTION_MODEL=qwen3.6:35b-a3b-ctx32k`, thinking ON (default) with `EXTRACTION_MAX_TOKENS=3072`, 180 s/paper guard (`20261203T144923-phase1-3332bde`) | diagnostic, not compared | CF Ref: 0 failed calls, found 28/29 | 0/29 found, 6/6 extraction failures (5 `IncompleteOutputException` at `max_tokens=3072`, 1 `PromptTruncatedError` on `W7127576860` at `30,031 + 2,736` tokens) | prompt_recall 29/29; extraction 29.9–42.0 s/paper (mean 34.0 s) before failing; 0 judged fields | diagnostic, not compared (ref unchanged; thinking ON capped at 3,072 tokens is non-viable on `qwen3.6:35b-a3b`) | see git log |
+| D-F2 | 2026-12-03 | C | Capped thinking-ON MoE diagnostic (Step R3, CR4): `CONTEXT_FULL_BODY=true`, `EXTRACTION_MODEL=qwen3.6:35b-a3b-ctx32k`, thinking ON (default) with `EXTRACTION_MAX_TOKENS=3072`, 180 s/paper guard (`20261203T144923-phase1-3332bde`) | diagnostic, not compared | CF Ref: 0 failed calls, found 28/29 | 0/29 found, 6/6 extraction failures (5 `IncompleteOutputException` at `max_tokens=3072`, 1 `PromptTruncatedError` on `W7127576860` at `30,031 + 2,736` tokens) | prompt_recall 29/29; extraction 29.9–42.0 s/paper (mean 34.0 s) before failing; 0 judged fields | diagnostic, not compared (ref unchanged; thinking ON capped at 3,072 tokens is non-viable on `qwen3.6:35b-a3b`) | `8a13fd8` |
+| CX-M+FB | 2026-12-03 | C | Paired promotion of CR4 winner (Step R4, CR5): `EXTRACTION_MODEL=qwen3.6:35b-a3b-ctx32k` (`EXTRACTION_REASONING_EFFORT=none`, thinking OFF, 22.2 GB / 100% GPU) + `CONTEXT_FULL_BODY=true` (3-tier subtractive 32k, `v2-full`, `[Bn p.k \| section]`, 5 Tier-1 `no_refs` + 1 Tier-2 `body_only`), judged by promoted `gpt-oss-20b-ctx32k` Prompt `v3` (`20261203T163148-phase1-8a13fd8`) | `correctness` (S1 amendment i) | CF Ref (`32k` v3 judge): corr 17/28, comp 3/28, faith 24/28 (0 `qnic`), found 28/29, prompt_recall 10/29, ev 21/28 (75.0%) | corr 26/29 (89.7%, paired +8: 9W/1L across 4 papers), comp 19/29 (65.5%, +15: 16W/1L), faith 29/30 (96.7%, +3: 3W/0L, 0 `qnic`), found 29/29 (+1), prompt_recall 29/29 (+19), ev 22/30 (73.3%) | screening 0/0, 0 failed calls, 0 judge format failures; vs frozen baseline (`32k` v3): corr +7 (7W/0L), comp +12 (12W/0L), faith +4 (4W/0L), found +4, prompt_recall +19; mean extraction 13.9 s/paper (8–23 s); latency 225 s (ref screening time, report-only) | **keep** (new reference + defaults promoted) | see git log |
+| CD3 | 2026-12-03 | C | Non-destructive `full`-mode placebo (Step R4, CR5): `ADAPTER=placebo` relabels `[Bn]` → `[Pn]` and replaces `--- PAPER CHUNK ---` with `=== PASSAGE ===` while preserving exact reading order and text, on promoted `CX-M+FB` defaults (`20261203T171202-placebo-8a13fd8`) | diagnostic, not compared (`FIX=1`) | CX-M+FB Ref: corr 26/29, comp 19/29, faith 29/30 (0 `qnic`), found 29/29, prompt_recall 29/29, ev 22/30 | corr 23/29 (paired -3: 0W/3L, movement 3), comp 17/29 (paired -2: 2W/4L, movement 2), faith 29/30 (paired +0: 1W/1L, 1 `qnic`), found 29/29 (+0), prompt_recall 29/29 (+0), ev 22/30 (73.3%) | screening 0/0, 0 failed calls, 0 judge format failures; mean extraction 13.5 s/paper (9–23 s); latency 224 s (ref screening time, report-only); all 3 `correctness` losses are uncalibrated judge noise on nearly identical outputs (`W4414975314:dataset`, `W4405090304:dataset/main_findings`) | diagnostic, not compared (ref unchanged; `keep_threshold` raised to `4` in `eval/reference.json`; `correctness` guard tripwire logged for owner before `CX-P3`) | see git log |
 
 ## Comparison blocks
 
@@ -226,3 +228,89 @@ All three runs are eval-only (`eval/reference.json` unchanged), running `ADAPTER
 - **Pareto winner (`D-F1`):** `qwen3.6:35b-a3b-ctx32k` thinking OFF strictly dominates `D-E` and `D-D` on correctness (`26/29` = 89.7%; `24/24` across 5 of 6 papers, with all 3 `no` verdicts on `W7127576860` being 2 judge-strictness cases on `dataset`/`task` and 1 alternate valid limitation), completeness (`19/29` = 65.5%), and speed (`13.6 s/paper`, 9.2x faster than `D-D`, latency estimate 223 s). `D-F2` failed 6/6 papers at `max_tokens=3072`; `D-G` is not triggered.
 - **Short-context calibration caveat observed on 32k faithfulness (important for Step R4):** `gpt-oss-20b-ctx32k` judged **29/30 (96.7%) `supported`** on BOTH `D-F1` and `D-E` (0 `unsupported`, 1 `partial` each), with **0 format failures** and **0 `PromptTruncatedError`** even at 28k tokens — yet on 10k–28k full-paper contexts the judge frequently paraphrased or summarized its `support_quote` (e.g., copying the extracted value on 28k-token `W7127576860`), triggering **9 `quote_not_in_context` flags on D-F1** (`20/30` faithful) and **5 on D-E** (`24/30` faithful). Because `calibration_v1` contains only short contexts (`phase2b.md` Risk Table), this judge quoting behaviour at 10k–28k tokens risks causing a false `faithfulness` guard reject in Step R4 (`CX-M+FB`) and must be reviewed with the owner before running `CX-M+FB`.
 - **Evidence share (22/30 = 73.3% on both D-E and D-F1):** All 8 unverified evidence entries cite real `block_id`s and real paper facts, failing `has_evidence` mostly because the model spliced multi-block quotes with `...` across 3+ blocks or cited an adjacent block (`B2` vs `B1`).
+
+### CX-M+FB — `20261203T163148-phase1-8a13fd8` vs CF reference `20261201T070129-phase1-c071bef` and frozen baseline `20261127T160606-phase1-e7f7169`
+
+Before `CX-M+FB`, the faithfulness judge prompt was revised to **Prompt `v3`** (SHA `d725892e…`, attempt 2 of 2 allowed by S3 for `gpt-oss-20b-ctx32k`, enforcing verbatim character-for-character copying) and `quote_in_chunks` was updated per owner decisions (2026-12-03) to ignore case (`.lower()`) and accept multi-span spliced quotes when all spans match verbatim or `>= 50%` of non-empty spans match verbatim with at least one matched span `>= 20` squashed chars (single-span quotes stay 100% strict; 0 flips on `calibration_v1` `16k`/`32k` and `CF` Ref). `gpt-oss-20b-ctx32k` (`v3`) passed `calibration_v1` (`26/30` agree, `14/16` caught, `10/12` hard, `0` format failures; `REPEAT=1` gave `27/30` agree and `repeat_diff = 1`) and was promoted to `eval/judge.json`. Re-judging with `gpt-oss-20b-ctx32k` (`v3`, 0 format failures): `CF` Ref (`20261201T070129-phase1-c071bef`) = `faithfulness` 24/28 (0 `qnic`), `correctness` 17/28, `complete` 3/28; frozen baseline (`20261127T160606-phase1-e7f7169`) = `faithfulness` 20/25 (1 `qnic`), `correctness` 16/25, `complete` 5/25.
+
+**eval-compare** candidate `20261203T163148-phase1-8a13fd8` against reference `20261201T070129-phase1-c071bef`
+
+| Metric | Wins | Losses | Net | Worse |
+| --- | --- | --- | --- | --- |
+| `screening_include` | 0 | 0 | +0 | no |
+| `screening_exclude` | 0 | 0 | +0 | no |
+| `search_precision` | not measured | | | not measured until Block B |
+| `retrieval_recall` (report only) | 0 | 6 | -6 | yes |
+| `prompt_recall` | 19 | 0 | +19 | no |
+| `extraction_found` | 1 | 0 | +1 | no |
+| `faithfulness` | 3 | 0 | +3 | no |
+| `correctness` (target) | 9 | 1 | +8 | no |
+| `complete` (report only) | 16 | 1 | +15 | no |
+
+| Gate | Result | Detail |
+| --- | --- | --- |
+| include gate | pass | 0 gold includes newly missed (0 allowed) |
+| failed-calls gate | pass | candidate 0, reference 0 |
+| latency gate | report only | candidate 225 s, budget 174 s (ref screening time) |
+
+Verdict: **keep** (target `correctness`)
+Target win papers: W4393202030, W4405090304, W4414975314, W7162423762
+Correctness flipped fields (owner review): wins=W4393202030:dataset, W4405090304:dataset, W4405090304:main_findings, W4405090304:method, W4405090304:task, W4414975314:method, W4414975314:task, W7162423762:dataset, W7162423762:limitations; losses=W7127576860:dataset
+
+Warning: runs differ in extraction model identity dae161e27b0e+b3273d3b96d4 vs a7eb95c53bcf+bf1786df5947
+
+For information, **eval-compare** candidate `20261203T163148-phase1-8a13fd8` against frozen baseline `20261127T160606-phase1-e7f7169`:
+
+| Metric | Wins | Losses | Net | Worse |
+| --- | --- | --- | --- | --- |
+| `screening_include` | 0 | 0 | +0 | no |
+| `screening_exclude` | 0 | 0 | +0 | no |
+| `search_precision` | not measured | | | not measured until Block B |
+| `retrieval_recall` (report only) | 0 | 6 | -6 | yes |
+| `prompt_recall` | 19 | 0 | +19 | no |
+| `extraction_found` | 4 | 0 | +4 | no |
+| `faithfulness` | 4 | 0 | +4 | no |
+| `correctness` (target) | 7 | 0 | +7 | no |
+| `complete` (report only) | 12 | 0 | +12 | no |
+
+| Gate | Result | Detail |
+| --- | --- | --- |
+| include gate | pass | 0 gold includes newly missed (0 allowed) |
+| failed-calls gate | pass | candidate 0, reference 0 |
+| latency gate | report only | candidate 240 s, budget 174 s (ref screening time) |
+
+Verdict: **keep** (target `correctness`)
+Target win papers: W4405090304, W4414975314, W7162423762
+Correctness flipped fields (owner review): wins=W4405090304:dataset, W4405090304:main_findings, W4405090304:task, W4414975314:limitations, W4414975314:main_findings, W7162423762:dataset, W7162423762:main_findings; losses=none
+
+### CD3 — Non-destructive `full`-mode placebo (`20261203T171202-placebo-8a13fd8` vs `CX-M+FB` reference `20261203T163148-phase1-8a13fd8`, diagnostic, not compared)
+
+Diagnostic run (`ADAPTER=placebo`, `[Bn]` → `[Pn]` and `--- PAPER CHUNK ---` → `=== PASSAGE ===`, preserving exact reading order and chunk text, on promoted `CX-M+FB` defaults); verdict is not used and `eval/reference.json` pointer does not move.
+
+**eval-compare** candidate `20261203T171202-placebo-8a13fd8` against reference `20261203T163148-phase1-8a13fd8`
+
+| Metric | Wins | Losses | Net | Worse |
+| --- | --- | --- | --- | --- |
+| `screening_include` | 0 | 0 | +0 | no |
+| `screening_exclude` | 0 | 0 | +0 | no |
+| `search_precision` | not measured | | | not measured until Block B |
+| `retrieval_recall` (report only) | 0 | 0 | +0 | no |
+| `prompt_recall` | 0 | 0 | +0 | no |
+| `extraction_found` | 0 | 0 | +0 | no |
+| `faithfulness` | 1 | 1 | +0 | no |
+| `correctness` | 0 | 3 | -3 | yes |
+| `complete` (report only) | 2 | 4 | -2 | yes |
+
+| Gate | Result | Detail |
+| --- | --- | --- |
+| include gate | pass | 0 gold includes newly missed (0 allowed) |
+| failed-calls gate | pass | candidate 0, reference 0 |
+| latency gate | report only | candidate 224 s, budget 174 s (ref screening time) |
+
+Verdict: **reject** (fix — diagnostic, not used)
+Correctness flipped fields (owner review): wins=none; losses=W4405090304:dataset, W4405090304:main_findings, W4414975314:dataset
+
+Reading-rule outcome (`docs/decisions.md`, 2026-12-03):
+- **Stability of non-correctness guards:** `prompt_recall` (`+0`), `extraction_found` (`+0`), `faithfulness` (`+0`, 1W/1L, `29/30` = 96.7%, 1 `qnic`), and `evidence` (`22/30` = 73.3%) all showed **0 net movement** under relabelling.
+- **Movement & `keep_threshold`:** `correctness` movement = `3` (`0W/3L`), `complete` movement = `2` (`2W/4L`, 6 total flips: `yes` gains on `W4393202030:task`, `W4405090304:task`; drops on `W4405090304:dataset`, `W4405090304:main_findings`, `W4414975314:dataset`, `W7162423762:limitations`). Per the pre-registered reading rule (`max_movement + 1`), `keep_threshold` in `eval/reference.json` is set to `4`.
+- **Guard tripwire (`correctness` `|W − L| = 3 >= 2`):** Inspection of all 3 `correctness` losses confirms they are **uncalibrated correctness-judge noise** on nearly identical extractions (`W4414975314:dataset` differed by 2 words; `W4405090304:main_findings` and `W4405090304:dataset` carried the same core facts as `CX-M+FB`). Needs an owner tripwire response row in `docs/decisions.md` (and confirmation of `keep_threshold` = `4` vs `3` for `TARGET=complete`) alongside extraction Prompt `v3` review before running `CX-P3`.

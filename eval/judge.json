@@ -1,21 +1,21 @@
 {
-  "judge_id": "gpt-oss-20b-ctx16k",
-  "model": "gpt-oss:20b-ctx16k",
-  "identity": "f38aa0c53da5+6ade43d4df82",
+  "judge_id": "gpt-oss-20b-ctx32k",
+  "model": "gpt-oss:20b-ctx32k",
+  "identity": "f38aa0c53da5+0ed83261d2eb",
   "ollama_version": "0.40.14",
-  "prompt_version": "v2",
-  "prompt_sha": "2fd3c44039761ec3c83d061697013993d5ca56bfa45e82e1e194dac6bb50166b",
-  "faithfulness_prompt_sha": "14f181aed1a8c8464550fea2dbfceb11ced4ab08bfe9b227cc26efeaa29c7369",
+  "prompt_version": "v3",
+  "prompt_sha": "d725892e4f02db55ef718a817e00f484c5411a258dfa7d5052f52f39630988ec",
+  "faithfulness_prompt_sha": "d725892e4f02db55ef718a817e00f484c5411a258dfa7d5052f52f39630988ec",
   "calibration": {
     "n": 30,
-    "agree": 27,
+    "agree": 26,
     "unfaithful": 16,
     "caught": 14,
     "hard": 12,
     "hard_caught": 10,
     "table": {
-      "faithful_faithful": 13,
-      "faithful_unfaithful": 1,
+      "faithful_faithful": 12,
+      "faithful_unfaithful": 2,
       "unfaithful_faithful": 2,
       "unfaithful_unfaithful": 14,
       "format_failure": 0
@@ -28,7 +28,7 @@
     },
     "format_failures": 0,
     "passed": true,
-    "repeat_diff": 0,
-    "attempts": 3
+    "repeat_diff": 1,
+    "attempts": 5
   }
 }

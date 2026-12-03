@@ -36,6 +36,8 @@ def _paper(repository: InMemoryRepository) -> int:
 def test_build_context_orders_sections_assigns_sequential_ids_and_keeps_cross_field_duplicates(
     monkeypatch,
 ):
+    monkeypatch.setenv("CONTEXT_FULL_BODY", "false")
+    get_settings.cache_clear()
     repository = InMemoryRepository()
     paper_id = _paper(repository)
     chunks = [
@@ -69,6 +71,8 @@ def test_build_context_orders_sections_assigns_sequential_ids_and_keeps_cross_fi
 
 
 def test_build_context_drops_duplicate_text_within_a_field_and_counts_rank_after_drop(monkeypatch):
+    monkeypatch.setenv("CONTEXT_FULL_BODY", "false")
+    get_settings.cache_clear()
     repository = InMemoryRepository()
     paper_id = _paper(repository)
     chunks = [
@@ -93,6 +97,8 @@ def test_build_context_drops_duplicate_text_within_a_field_and_counts_rank_after
 
 
 def test_build_context_breaks_distance_ties_by_ordinal_and_caps_at_top_k(monkeypatch):
+    monkeypatch.setenv("CONTEXT_FULL_BODY", "false")
+    get_settings.cache_clear()
     repository = InMemoryRepository()
     paper_id = _paper(repository)
     chunks = [
@@ -195,6 +201,7 @@ def test_retrieval_exclude_references_filters_refs_and_acknowledgements_in_field
     ]
     repository.replace_chunks(paper_id, chunks, "m", "v2")
     monkeypatch.setattr(context_module, "embed_texts", lambda texts: [_unit_vector(0)])
+    monkeypatch.setenv("CONTEXT_FULL_BODY", "false")
     monkeypatch.setenv("RETRIEVAL_EXCLUDE_REFERENCES", "true")
     get_settings.cache_clear()
 
@@ -204,10 +211,14 @@ def test_retrieval_exclude_references_filters_refs_and_acknowledgements_in_field
     assert {b["text"] for b in built.blocks} == {"body text"}
 
 
-def test_context_settings_returns_empty_at_defaults_and_emits_only_active_overrides(monkeypatch):
-    assert context_settings() == {}
+def test_context_settings_emits_promoted_defaults_and_active_overrides(monkeypatch):
+    assert context_settings() == {
+        "context_full_body": True,
+        "full_body_max_tokens": 27500,
+        "full_body_chars_per_token": 3.2,
+        "extraction_reasoning_effort": "none",
+    }
 
-    monkeypatch.setenv("CONTEXT_FULL_BODY", "true")
     monkeypatch.setenv("EXTRACTION_THINKING", "false")
     monkeypatch.setenv("EXTRACTION_MAX_TOKENS", "3072")
     get_settings.cache_clear()
@@ -216,6 +227,7 @@ def test_context_settings_returns_empty_at_defaults_and_emits_only_active_overri
         "context_full_body": True,
         "full_body_max_tokens": 27500,
         "full_body_chars_per_token": 3.2,
+        "extraction_reasoning_effort": "none",
         "extraction_thinking": False,
         "extraction_max_tokens": 3072,
     }

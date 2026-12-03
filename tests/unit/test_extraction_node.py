@@ -184,6 +184,8 @@ def test_extract_from_retrieved_chunks_omits_thinking_kwargs_when_unset(
         chat=SimpleNamespace(completions=SimpleNamespace(create=fake_create))
     )
     monkeypatch.setattr(extraction_node_module, "get_llm", lambda role: fake_llm)
+    settings = get_settings().model_copy(update={"extraction_reasoning_effort": None})
+    monkeypatch.setattr(extraction_node_module, "get_settings", lambda: settings)
 
     asyncio.run(
         extract_from_retrieved_chunks(

@@ -560,7 +560,7 @@ def test_a_missing_or_misspelled_reference_file_is_an_error(tmp_path: Path):
 
 
 def test_the_committed_reference_names_the_current_reference():
-    assert load_reference().reference_run == "20261201T070129-phase1-c071bef"
+    assert load_reference().reference_run == "20261203T163148-phase1-8a13fd8"
 
 
 @pytest.fixture

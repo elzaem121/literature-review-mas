@@ -374,15 +374,15 @@
   "latency_budget_s": 186.3306793860355,
   "faithfulness": {
     "pooled": {
-      "k": 25,
+      "k": 24,
       "n": 28,
-      "rate": 0.8928571428571429
+      "rate": 0.8571428571428571
     },
     "fields": {
       "method": {
-        "k": 6,
+        "k": 5,
         "n": 6,
-        "rate": 1.0
+        "rate": 0.8333333333333334
       },
       "dataset": {
         "k": 5,
@@ -390,9 +390,9 @@
         "rate": 0.8333333333333334
       },
       "task": {
-        "k": 4,
+        "k": 5,
         "n": 6,
-        "rate": 0.6666666666666666
+        "rate": 0.8333333333333334
       },
       "main_findings": {
         "k": 5,
@@ -400,20 +400,20 @@
         "rate": 1.0
       },
       "limitations": {
-        "k": 5,
+        "k": 4,
         "n": 5,
-        "rate": 1.0
+        "rate": 0.8
       }
     },
     "format_failures": 0,
-    "judge_id": "gpt-oss-20b-ctx16k",
-    "quote_not_in_context": 1
+    "judge_id": "gpt-oss-20b-ctx32k",
+    "quote_not_in_context": 0
   },
   "correctness": {
     "pooled": {
-      "k": 16,
+      "k": 17,
       "n": 28,
-      "rate": 0.5714285714285714
+      "rate": 0.6071428571428571
     },
     "fields": {
       "method": {
@@ -422,9 +422,9 @@
         "rate": 0.6666666666666666
       },
       "dataset": {
-        "k": 2,
+        "k": 3,
         "n": 6,
-        "rate": 0.3333333333333333
+        "rate": 0.5
       },
       "task": {
         "k": 3,
@@ -451,9 +451,9 @@
       },
       "fields": {
         "method": {
-          "k": 1,
+          "k": 0,
           "n": 6,
-          "rate": 0.16666666666666666
+          "rate": 0.0
         },
         "dataset": {
           "k": 1,
@@ -471,13 +471,13 @@
           "rate": 0.2
         },
         "limitations": {
-          "k": 0,
+          "k": 1,
           "n": 5,
-          "rate": 0.0
+          "rate": 0.2
         }
       }
     },
-    "judge_id": "gpt-oss-20b-ctx16k",
+    "judge_id": "gpt-oss-20b-ctx32k",
     "calibrated": false
   },
   "context": {

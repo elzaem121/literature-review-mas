@@ -114,7 +114,7 @@ def test_the_reported_count_is_the_prompt_tokens_of_the_completion(
 
     assert asyncio.run(reported_prompt_tokens(MESSAGES)) == 2050
     assert calls[0]["messages"] == MESSAGES
-    assert calls[0]["model"] == "qwen2.5-coder:7b-ctx16k"
+    assert calls[0]["model"] == "qwen3.6:35b-a3b-ctx32k"
     assert calls[0]["temperature"] == 0
     assert roles == [("extraction", False)]
 
@@ -142,7 +142,7 @@ def test_the_check_extracts_the_largest_gold_paper_and_compares_the_two_counts(
         )
     )
 
-    assert checked == [["qwen2.5-coder:7b-ctx16k"]]
+    assert checked == [["qwen3.6:35b-a3b-ctx32k"]]
     assert result["paper_key"] == "WA1"
     assert result["retrieved_characters"] > 0
     assert result["tokenizer"] == "some/tokenizer"
