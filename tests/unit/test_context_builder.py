@@ -173,12 +173,16 @@ def test_three_tier_subtractive_selection_chooses_no_refs_body_only_and_fields(m
     assert (tier2.mode, tier2.tier, tier2.prompt_version) == ("full", "body_only", "v2-full")
     assert [b["section_role"] for b in tier2.blocks] == ["front_matter", "body", "limitations"]
 
-    # Tier 3 (`fields` fallback): Tier 2 (250) > 100 -> falls back to retrieved field blocks.
+    # Tier 3 (`fields` fallback): Tier 2 (250) > 100 -> falls back to retrieved field blocks,
+    # with CR-R1 excluding references and acknowledgements by default on Tier-3 fallback.
     monkeypatch.setenv("FULL_BODY_MAX_TOKENS", "100")
     get_settings.cache_clear()
     tier3 = build_context(repository, paper_id)
     assert (tier3.mode, tier3.tier, tier3.prompt_version) == ("fields", "fields", "v2")
     assert len(tier3.ranking["method"]) > 0
+    excluded = {"references", "acknowledgements"}
+    assert not ({b.get("section_role") for b in tier3.blocks} & excluded)
+    assert not ({c.section_role for c in tier3.ranking["method"]} & excluded)
 
 
 def test_retrieval_exclude_references_filters_refs_and_acknowledgements_in_fields_mode(monkeypatch):

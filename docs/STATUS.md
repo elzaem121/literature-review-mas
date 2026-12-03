@@ -1,15 +1,20 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-02 · state as of commit `98dd4f4` (a commit cannot name its own hash)
+> Last updated: 2026-12-03 · state as of commit `825cbf0` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A`, `D-B`, `D-C`, and `D-D`, tolerant `quote_in_chunks` alignment, correctness judge `v3` fix + re-judging + blind audit, Block C extraction redesign + consolidated EGM review resolution, and **Step R1 (section-aware `v2` ingestion, migration `0003`, 3-tier subtractive 32k builder, `includes_text.py` fit-rate check + `unseen.json`)** done. Ready to start **Step R2**. Block A is closed.
+- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A`, `D-B`, `D-C`, and `D-D`, tolerant `quote_in_chunks` alignment, correctness judge `v3` fix + re-judging + blind audit, Block C extraction redesign + consolidated EGM review resolution, **Step R1** (`v2` section ingestion, migration `0003`, 3-tier 32k builder, `includes_text.py` + `unseen.json`), and **Step R2** (`CR-R1` offline verification) done. Ready to start **Step R3**. Block A is closed.
 - **Reference run:** `eval/results/20261201T070129-phase1-c071bef.json` (CF, accepted 2026-12-01; unchanged; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
+
+- **Block C Redesign Step R2 — Offline retrieval screen (`CR-R1`)** (`docs/designs/phase2b.md`, Part 3 Addendum CR3, row `CR-R1` in `docs/experiments_2b.md`, 2026-12-03):
+  - Ran `RETRIEVAL_ONLY=1 RETRIEVAL_EXCLUDE_REFERENCES=true` (`20261203T073053-phase1-825cbf0`) and compared against `CF` reference (`20261201T070129-phase1-c071bef`): `prompt_recall` **10/29 -> 10/29** (`0W/0L`, net `+0`), `references`/`acknowledgements` blocks eliminated (**26/150 (17.3%) -> 0/150 (0.0%)**; role mix `101 body`, `28 appendix`, `16 front_matter`, `5 limitations`), total prompt tokens **50,625 -> 46,946 (`-3,679`)**, CPU retrieval time **1.113 s/paper mean** (`0.218–2.670 s`, all `<= 3 s/paper`).
+  - Enabled `CR-R1` (`exclude_roles = ("references", "acknowledgements")`) by default on **Tier-3 fallback** (`src/pipeline/retrieval/context.py` when `context_full_body` is active, alongside explicit `RETRIEVAL_EXCLUDE_REFERENCES=true` for standalone RAG / Phase 3 Library QA), keeping default `fields` mode unchanged so the B3 S1 isolation gate holds until `CX-M+FB` is kept.
+  - Because `includes_text.py` measured a `1/16` (**6.2% < 15%**) Tier-3 rate across downloadable screening-set gold includes, `CR-R2`/`CR-R3` were not triggered (deferred to Phase 3 Library QA); `CR-R4` remains deferred to Block D. Ticked the R1+R2 checklist item in `docs/plan_v2.md`.
 
 - **Block C Redesign Step R1** (`docs/designs/phase2b.md`, Part 3 Addendum CR1 + CR2, 2026-12-02):
   - Implemented PyMuPDF ToC + font/bold section-aware parser (`extract_structured_pages`, `StructuredLine`, `StructuredPage`, `seen_references` guard, numeric/citation-year filtering, `src/pipeline/ingestion/pdf.py`) and `CHUNKER_VERSION="v2"` chunker (`chunk_structured_pages` splitting mid-page only on `section_role` change with `\n` preserved, plus optional text-heuristic metadata tagging on `chunk_pages`, `src/pipeline/ingestion/chunking.py`).
@@ -82,8 +87,8 @@
 
 ## Next step
 
-- Implement **Step R2** (`docs/designs/phase2b.md`, Part 3 Addendum CR3): verify `CR-R1` (`RETRIEVAL_EXCLUDE_REFERENCES=true`) offline with `RETRIEVAL_ONLY=1` (`includes_text.py` measured `6.2%` Tier-3 rate < `15%`, so `CR-R2`/`CR-R3` stay deferred to Phase 3 Library QA).
-- The owner runs `make eval-sync` to back up the newly frozen screening-set gold include PDFs/pages, retrieval-only run, and earlier diagnostic outputs in `EVAL_DATA_DIR`.
+- Implement **Step R3** (`docs/designs/phase2b.md`, Part 3 Addendum CR4): add `gpt-oss:20b-ctx32k` + 32k extractor entries to `eval/ollama/models.txt`, wire `--judge`/`--no-select` (`judge.py`, `scoring.py`, `score.py`, `compare.py`, `Makefile`) and `--target complete` (`compare.py`), calibrate `gpt-oss:20b-ctx32k` (`NO_SELECT=1`), run zero-thinking smoke check + `ollama ps` 100%-GPU check, record pre-registered reading rules in `docs/decisions.md`, and run `D-E`, `D-F1`, `D-F2` (`--correctness-only` first, then 32k faithfulness on top 1–2 candidates).
+- The owner runs `make eval-sync` to back up the frozen screening-set gold include PDFs/pages, retrieval-only runs (`20261202T173536-phase1-98dd4f4`, `20261203T073053-phase1-825cbf0`), and earlier diagnostic outputs in `EVAL_DATA_DIR`.
 
 ## Open decisions
 

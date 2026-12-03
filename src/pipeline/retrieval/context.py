@@ -124,7 +124,13 @@ def build_context(repository: Repository, paper_id: int) -> BuiltContext:
                 tier=tier,
             )
 
-    exclude_roles = EXCLUDED_TIER1_ROLES if settings.retrieval_exclude_references else ()
+    # CR-R1: exclude references/acknowledgements when explicitly requested or on Tier-3 fallback
+    # (keeping default `fields` mode untouched for the B3 S1 isolation gate until CX-M+FB).
+    exclude_roles = (
+        EXCLUDED_TIER1_ROLES
+        if (settings.retrieval_exclude_references or settings.context_full_body)
+        else ()
+    )
     ranking: dict[str, list[StoredChunk]] = {}
     blocks = []
     for field_name in FIELD_ORDER:
