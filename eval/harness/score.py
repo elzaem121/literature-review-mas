@@ -15,9 +15,10 @@ def score_run(
     results_dir: Path = RESULTS_DIR,
     *,
     search_size: int = SEARCH_SET_SIZE,
+    judge_id: str | None = None,
 ) -> Path:
     """Score a run's saved outputs and write its results file and `errors.md`; return the path."""
-    results = score(run_dir, gold_dir, search_size=search_size)
+    results = score(run_dir, gold_dir, search_size=search_size, judge_id=judge_id)
     path = write_results(results, results_dir)
     errors = render_errors(run_dir, gold_dir, search_size=search_size)
     (run_dir / "errors.md").write_text(errors, encoding="utf-8")
@@ -28,9 +29,12 @@ def main(argv: list[str] | None = None) -> int:
     """Command line entry point; prints the results path."""
     parser = argparse.ArgumentParser(description="Re-score the saved outputs of one eval run.")
     parser.add_argument("run_id")
+    parser.add_argument(
+        "--judge", help="judge ID to read judgments from (default: eval/judge.json)"
+    )
     args = parser.parse_args(argv)
     try:
-        path = score_run(outputs_dir(data_dir(), args.run_id))
+        path = score_run(outputs_dir(data_dir(), args.run_id), judge_id=args.judge)
     except (ValueError, RuntimeError, OSError) as exc:
         raise SystemExit(f"error: {exc}") from exc
     print(f"wrote {path}")

@@ -1,0 +1,30 @@
+{
+  "set": "calibration_v1",
+  "judge_id": "gpt-oss-20b-ctx32k",
+  "model": "gpt-oss:20b-ctx32k",
+  "identity": "f38aa0c53da5+0ed83261d2eb",
+  "prompt_version": "v2",
+  "n": 30,
+  "agree": 26,
+  "unfaithful": 16,
+  "caught": 14,
+  "hard": 12,
+  "hard_caught": 10,
+  "table": {
+    "faithful_faithful": 12,
+    "faithful_unfaithful": 2,
+    "unfaithful_faithful": 2,
+    "unfaithful_unfaithful": 14,
+    "format_failure": 0
+  },
+  "recall_by_kind": {
+    "leave_one_out": 1.0,
+    "natural": 0.6,
+    "perturbation": 1.0,
+    "swap": 1.0
+  },
+  "format_failures": 0,
+  "passed": true,
+  "repeat_diff": null,
+  "rescored": true
+}

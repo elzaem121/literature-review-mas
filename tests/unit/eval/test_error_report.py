@@ -101,16 +101,17 @@ def test_the_score_command_scores_a_run_in_the_data_folder(
     shutil.copytree(FIXTURES / "runs" / "complete", tmp_path / "outputs" / "r1")
     monkeypatch.setenv("EVAL_DATA_DIR", str(tmp_path))
     get_settings.cache_clear()
-    scored: list[Path] = []
+    scored: list[tuple[Path, str | None]] = []
 
-    def spy(run_dir: Path) -> Path:
-        scored.append(run_dir)
+    def spy(run_dir: Path, *, judge_id: str | None = None) -> Path:
+        scored.append((run_dir, judge_id))
         return Path("results/r1.json")
 
     monkeypatch.setattr(score_module, "score_run", spy)
 
     assert score_module.main(["r1"]) == 0
-    assert scored == [tmp_path / "outputs" / "r1"]
+    assert score_module.main(["r1", "--judge", "j32"]) == 0
+    assert scored == [(tmp_path / "outputs" / "r1", None), (tmp_path / "outputs" / "r1", "j32")]
 
 
 def test_the_score_command_refuses_an_incomplete_run_with_a_clear_message(

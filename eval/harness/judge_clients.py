@@ -15,7 +15,7 @@ from src.llm.ollama import (
     install_prompt_guard,
     ollama_version,
 )
-from src.llm.settings import get_settings
+from src.llm.settings import FULL_BODY_MIN_CONTEXT_LENGTH, get_settings
 
 OLLAMA_API_KEY = "local-ollama-key"
 JUDGE_ROLE = "judge"
@@ -25,10 +25,14 @@ JUDGE_MAX_RETRIES = 1
 # default reasoning effort spent 8,794 tokens on one item), and counts as a format failure.
 JUDGE_MAX_TOKENS = 2048
 # Models that reason before answering, and the effort they get; others are sent no such option.
-REASONING_EFFORT = {"gpt-oss:20b-ctx16k": "low"}
+REASONING_EFFORT = {
+    "gpt-oss:20b-ctx16k": "low",
+    "gpt-oss:20b-ctx32k": "low",
+}
 # Judge ID (used in paths) -> Ollama tag, in the order they are tried (`phase2b.md` S3).
 CLUSTER_JUDGES = {
     "gpt-oss-20b-ctx16k": "gpt-oss:20b-ctx16k",
+    "gpt-oss-20b-ctx32k": "gpt-oss:20b-ctx32k",
     "phi4-14b-ctx16k": "phi4:14b-ctx16k",
 }
 
@@ -60,7 +64,10 @@ class OllamaJudge:
 
     def check(self) -> None:
         """Check the model is pulled with a large `num_ctx`; read its identity and the version."""
-        check_context_lengths([self.tag], self.base_url, get_settings().min_context_length)
+        minimum = get_settings().min_context_length
+        if minimum > 0 and self.tag.endswith("-ctx32k"):
+            minimum = max(minimum, FULL_BODY_MIN_CONTEXT_LENGTH)
+        check_context_lengths([self.tag], self.base_url, minimum)
         digests = check_models([self.tag], self.base_url)
         self.identity = identity(self.tag, digests)
         self.ollama_version = ollama_version(self.base_url)

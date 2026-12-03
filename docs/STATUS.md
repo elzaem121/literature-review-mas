@@ -1,15 +1,25 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-03 · state as of commit `825cbf0` (a commit cannot name its own hash)
+> Last updated: 2026-12-03 · state as of commit `3332bde` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A`, `D-B`, `D-C`, and `D-D`, tolerant `quote_in_chunks` alignment, correctness judge `v3` fix + re-judging + blind audit, Block C extraction redesign + consolidated EGM review resolution, **Step R1** (`v2` section ingestion, migration `0003`, 3-tier 32k builder, `includes_text.py` + `unseen.json`), and **Step R2** (`CR-R1` offline verification) done. Ready to start **Step R3**. Block A is closed.
+- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A`, `D-B`, `D-C`, and `D-D`, tolerant `quote_in_chunks` alignment, correctness judge `v3` fix + re-judging + blind audit, Block C extraction redesign + consolidated EGM review resolution, **Step R1** (`v2` section ingestion, migration `0003`, 3-tier 32k builder, `includes_text.py` + `unseen.json`), **Step R2** (`CR-R1` offline verification), and **Step R3** (32k judge calibration, `--judge`/`--no-select`/`--target complete` plumbing, and fast 32k diagnostics `D-E`, `D-F1`, `D-F2`) done. Ready to start **Step R4** (pending review of the `gpt-oss-20b-ctx32k` long-context `quote_not_in_context` finding below). Block A is closed.
 - **Reference run:** `eval/results/20261201T070129-phase1-c071bef.json` (CF, accepted 2026-12-01; unchanged; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
+
+- **Block C Redesign Step R3 — 32k Judge calibration, `--target complete`, & fast model diagnostics (`D-E`, `D-F1`, `D-F2`)** (`docs/designs/phase2b.md`, Part 3 Addendum CR4, rows `D-E`/`D-F1`/`D-F2` in `docs/experiments_2b.md`, 2026-12-03):
+  - Wired `--judge` / `judge_id` and `--no-select` across `eval/harness/judge.py`, `judge_clients.py`, `scoring.py`, `score.py`, `compare.py`, and `Makefile`; enabled `--target complete` in `compare.py` (S1 amendment i, `keep_threshold`, flipped-field printing, `correctness` active as guard); added unit tests across all 5 eval test modules.
+  - Created and pinned 32k cluster models in `eval/ollama/models.txt` (`Modelfile.gpt-oss-20b-ctx32k`, `Modelfile.qwen3.6-35b-a3b-ctx32k`, plus `qwen3.6:27b-ctx32k`), all **100% GPU** on the 40 GB A100 MIG slice (`gpt-oss:20b-ctx32k` 13.4 GB, `qwen3.6:27b-ctx32k` 17.5 GB, `qwen3.6:35b-a3b-ctx32k` 22.2 GB). Zero-thinking smoke check verified `EXTRACTION_REASONING_EFFORT=none` yields **0 reasoning tokens** on Ollama `0.40.14` (while `/v1` ignores `extra_body={"think": False}`).
+  - Calibrated `gpt-oss-20b-ctx32k` on `calibration_v1` (`NO_SELECT=1`): initial run scored `25/30` agree (14/16 unfaithful, 10/12 hard, 0 format failures) solely due to a trailing `.` appended on verbatim `supported` quote `i04`. Per owner decision (2026-12-03), stripped outer span punctuation (` .,:;"'`) in `quote_in_chunks` (0 flips on Baseline, CF Ref, and `16k` calibration) and ran `--rescore`: **26/30 agree, 14/16 unfaithful, 10/12 hard, 0 format failures — PASSED** (`eval/judge.json` stays `gpt-oss-20b-ctx16k` until Step R4).
+  - Recorded pre-registered reading rules in `docs/decisions.md` and ran `D-E`, `D-F1`, `D-F2` (`CONTEXT_FULL_BODY=true`, `6/6` Tier 1–2, `prompt_recall` **29/29**, `--max-extraction-s 180`), screened `--correctness-only` first then judged with `gpt-oss-20b-ctx32k` on Pareto top-2 (`D-F1`, `D-E`), 0 judge format failures:
+    - **D-F1 (`qwen3.6:35b-a3b-ctx32k`, thinking OFF, `20261203T144409-phase1-3332bde`, clear Pareto winner):** `found` **29/29**, `evidence` `22/30` (73.3%), `correctness` **26/29 (89.7%, +9 paired vs CF)** (`24/24` across 5 of 6 papers), `complete` **19/29 (65.5%, +15 paired)**, mean extraction **13.6 s/paper** (`8.1–22.6 s`, latency est. 223 s, 9.2x faster than D-D), `0` failed calls. `32k` faithfulness: **20/30 (66.7%)** — `29/30` (96.7%) judged `supported` (0 `unsupported`, 1 `partial`), with **9 `quote_not_in_context` flags**.
+    - **D-E (`qwen3.6:27b-ctx32k`, thinking OFF, `20261203T143625-phase1-3332bde`, Pareto #2):** `found` **29/29**, `evidence` `22/30` (73.3%), `16k` `correctness` **24/29 (+7 paired)** / `complete` **18/29 (+14)** (`32k` judge: **25/29** / **17/29**), mean extraction **39.2 s/paper** (`22.8–70.0 s`, latency est. 480 s), `0` failed calls. `32k` faithfulness: **24/30 (80.0%)** — `29/30` judged `supported` (0 `unsupported`, 1 `partial`), with **5 `quote_not_in_context` flags**.
+    - **D-F2 (`qwen3.6:35b-a3b-ctx32k`, thinking ON `max_tokens=3072`, `20261203T144923-phase1-3332bde`):** `0/29` found, **6/6 extraction failures** (5 `IncompleteOutputException` at `max_tokens=3072`, 1 `PromptTruncatedError` on `W7127576860` at `30,031 + 2,736` tokens). `D-G` not triggered.
+  - Ticked the Step R3 diagnostics checklist item in `docs/plan_v2.md` and updated `eval/README.md`.
 
 - **Block C Redesign Step R2 — Offline retrieval screen (`CR-R1`)** (`docs/designs/phase2b.md`, Part 3 Addendum CR3, row `CR-R1` in `docs/experiments_2b.md`, 2026-12-03):
   - Ran `RETRIEVAL_ONLY=1 RETRIEVAL_EXCLUDE_REFERENCES=true` (`20261203T073053-phase1-825cbf0`) and compared against `CF` reference (`20261201T070129-phase1-c071bef`): `prompt_recall` **10/29 -> 10/29** (`0W/0L`, net `+0`), `references`/`acknowledgements` blocks eliminated (**26/150 (17.3%) -> 0/150 (0.0%)**; role mix `101 body`, `28 appendix`, `16 front_matter`, `5 limitations`), total prompt tokens **50,625 -> 46,946 (`-3,679`)**, CPU retrieval time **1.113 s/paper mean** (`0.218–2.670 s`, all `<= 3 s/paper`).
@@ -87,12 +97,13 @@
 
 ## Next step
 
-- Implement **Step R3** (`docs/designs/phase2b.md`, Part 3 Addendum CR4): add `gpt-oss:20b-ctx32k` + 32k extractor entries to `eval/ollama/models.txt`, wire `--judge`/`--no-select` (`judge.py`, `scoring.py`, `score.py`, `compare.py`, `Makefile`) and `--target complete` (`compare.py`), calibrate `gpt-oss:20b-ctx32k` (`NO_SELECT=1`), run zero-thinking smoke check + `ollama ps` 100%-GPU check, record pre-registered reading rules in `docs/decisions.md`, and run `D-E`, `D-F1`, `D-F2` (`--correctness-only` first, then 32k faithfulness on top 1–2 candidates).
-- The owner runs `make eval-sync` to back up the frozen screening-set gold include PDFs/pages, retrieval-only runs (`20261202T173536-phase1-98dd4f4`, `20261203T073053-phase1-825cbf0`), and earlier diagnostic outputs in `EVAL_DATA_DIR`.
+- Review the `gpt-oss-20b-ctx32k` long-context `quote_not_in_context` finding (29/30 `supported` on both `D-F1` and `D-E`, but 9 `qnic` flags on `D-F1` and 5 on `D-E` over 10k–28k full-paper prompts) with the owner before starting **Step R4** (`docs/designs/phase2b.md`, Part 3 Addendum CR5: promote `gpt-oss:20b-ctx32k` with `REPEAT=1`, re-judge `CF`, run `CX-M+FB` with `D-F1`, `CD3` placebo, `CX-P3` prompt `v3`, conditional `CX-PF`).
+- The owner runs `make eval-sync` to back up the Step R3 calibration/diagnostic outputs (`20261203T143625-phase1-3332bde`, `20261203T144409-phase1-3332bde`, `20261203T144923-phase1-3332bde`, `gpt-oss-20b-ctx32k` calibration/judgments) and earlier runs in `EVAL_DATA_DIR`.
 
 ## Open decisions
 
-- None open for Block C's redesign. The Sonnet confirmation sends chunks off the machine; the owner approves it when it runs. Optional: label `calibration_v2` (backlog #48).
+- **Step R4 faithfulness guard on 32k full-paper prompts:** `gpt-oss-20b-ctx32k` judged 29/30 `supported` on both `D-F1` and `D-E`, but paraphrased/summarized `support_quote` on 9/30 (`D-F1`) and 5/30 (`D-E`) over 10k–28k contexts (triggering `quote_not_in_context`), which will likely trip the `faithfulness` guard on `CX-M+FB` against `CF`'s short-context `25/28` unless addressed (e.g., judge prompt/client fix, S3 fallback, or owner review).
+- The Sonnet confirmation sends chunks off the machine; the owner approves it when it runs. Optional: label `calibration_v2` (backlog #48).
 
 ## Blockers
 

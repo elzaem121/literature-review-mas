@@ -280,7 +280,7 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 - [x] Evidence fix: field status, evidence block and quote per field, evidence share reported (accepted as `accept fix`, run `20261201T070129-phase1-c071bef`)
 - [x] Redesign brainstorm, offline PDF check (`29/29` quotes, `6/6` 32k fit), addendum (`docs/designs/phase2b.md` Part 3 Addendum), and consolidated EGM review (`docs/reviews/2b_block_c_redesign_consolidated_review_report.md`; 2026-12-02 decisions applied)
 - [x] Section-aware ingestion (`CHUNKER_VERSION="v2"`, migration `0003_chunk_sections.py`), 3-tier subtractive 32k builder, `includes_text.py` fit-rate check, and offline retrieval screen for Tier-3 fallback + Phase 3 RAG (`CR-R1`, conditional `CR-R2`/`CR-R3`)
-- [ ] Diagnostics: calibrate `gpt-oss:20b-ctx32k` (`NO_SELECT=1`), run fast model/thinking diagnostics (`D-E`, `D-F1`, `D-F2`; `--correctness-only` first, then 32k faithfulness on top 1–2)
+- [x] Diagnostics: calibrate `gpt-oss:20b-ctx32k` (`NO_SELECT=1`), run fast model/thinking diagnostics (`D-E`, `D-F1`, `D-F2`; `--correctness-only` first, then 32k faithfulness on top 1–2)
 - [ ] S1 experiments & non-destructive placebo: paired `CX-M+FB` (`TARGET=correctness`), `CD3` placebo before `CX-P3`, fuller `v3` prompt `CX-P3` (`TARGET=complete`), conditional `CX-PF`
 - [ ] Evidence enforcement, decided offline on the reference's saved outputs (`CX7`)
 - [ ] Loop 2 for `missing` fields, only if 3 or more gold fields stay missing with their passage in the prompt

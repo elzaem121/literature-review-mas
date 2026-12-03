@@ -696,3 +696,21 @@ def test_roles_survive_the_meta_file_and_the_old_v1_meta_is_still_read():
 
     assert roles_from_meta(json.loads(json.dumps({"roles": asdict(roles)}))) == roles
     assert roles_from_meta({"k2_run": "k2", "base_run": "base"}) == v1_roles("k2", "base")
+
+
+def test_no_select_records_the_attempt_without_changing_judge_json(built: Path, tmp_path: Path):
+    fill_labels(built, lambda kind: "supported" if kind == "natural" else "unsupported")
+    existing = {"judge_id": "other-judge", "identity": "old"}
+    (tmp_path / "judge.json").write_text(json.dumps(existing), encoding="utf-8")
+
+    result = run_calibration(ScriptedJudge(owner_answers(built)), built, tmp_path, no_select=True)
+
+    assert result.passed and result.agree == 30
+    assert read_json(tmp_path / "judge.json") == existing
+    attempts = list((tmp_path / "calibration" / SET / JUDGE_ID).glob("*.json"))
+    assert len(attempts) == 1 and read_json(attempts[0])["passed"] is True
+
+    with pytest.raises(ValueError, match="cannot be combined"):
+        run_calibration(
+            ScriptedJudge(owner_answers(built)), built, tmp_path, repeat=True, no_select=True
+        )

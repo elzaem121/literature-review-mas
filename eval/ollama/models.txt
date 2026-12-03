@@ -1,8 +1,14 @@
 # derived_tag modelfile base_tag pinned_base_digest
 # Paths are relative to the repository root. `make ollama-models WHERE=local|cluster` creates every
 # derived model listed here and refuses a base model whose digest does not start with the pinned one.
+# Note: 20B/27B/35B models below are for `WHERE=cluster` (40 GB A100 MIG slice), not a 16 GB laptop.
 qwen2.5-coder:7b-ctx16k eval/ollama/Modelfile qwen2.5-coder:7b dae161e27b0e
-# Judges (eval-only, `phase2b.md` A4). Memory on the cluster's 40 GB slice, measured 2026-11-28 with the model
-# loaded at num_ctx 16384 (qwen is evicted, OLLAMA_MAX_LOADED_MODELS=1): gpt-oss 14.5 GB, phi4 22.1 GB.
+# Judges (eval-only, `phase2b.md` A4 & CR4). Memory on the cluster's 40 GB slice (qwen evicted,
+# OLLAMA_MAX_LOADED_MODELS=1, 100% GPU): gpt-oss-16k 14.5 GB, gpt-oss-32k 13.4 GB, phi4-16k 22.1 GB.
 gpt-oss:20b-ctx16k eval/ollama/Modelfile.gpt-oss-20b gpt-oss:20b f38aa0c53da5
+gpt-oss:20b-ctx32k eval/ollama/Modelfile.gpt-oss-20b-ctx32k gpt-oss:20b f38aa0c53da5
 phi4:14b-ctx16k eval/ollama/Modelfile.phi4-14b phi4:14b ac896e5b8b34
+# Block C 32k extraction candidates (`phase2b.md` Part 3 Addendum CR4, WHERE=cluster only, 100% GPU):
+# qwen3.6:27b-ctx32k 17.5 GB, qwen3.6:35b-a3b-ctx32k 22.2 GB.
+qwen3.6:27b-ctx32k eval/ollama/Modelfile.qwen3.6-27b-ctx32k qwen3.6:27b bcbdbd4bcf86
+qwen3.6:35b-a3b-ctx32k eval/ollama/Modelfile.qwen3.6-35b-a3b-ctx32k qwen3.6:35b-a3b a7eb95c53bcf

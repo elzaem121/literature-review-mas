@@ -17,6 +17,7 @@ from eval.harness.judge import (
     judge_run,
     load_judgments,
     quote_in_chunks,
+    resolve_run_judge,
 )
 from eval.harness.judge import (
     main as judge_main,
@@ -197,6 +198,8 @@ def test_the_judgment_files_are_json_objects_of_key_to_judgment(run_dir: Path):
         ("capabilities of models", "the capabil-\nities of models", True),
         ("long-term effects", "long-\nterm   effects", True),
         ("two   spaces", "two spaces", True),
+        ("completed study surveys.", "completed study surveys and 564 of them", True),
+        (".", "anything with a period.", False),
         ("", "anything", False),
         ("not there", "something else", False),
     ],
@@ -280,3 +283,60 @@ def test_correctness_only_skips_faithfulness_and_does_not_need_context(run_dir: 
     assert not (base / "faithfulness.json").exists()
     assert (base / "correctness.json").is_file()
     assert all(schema is CorrectnessVerdict for _, _, schema in judge.calls)
+
+
+def test_resolve_run_judge_preserves_legacy_selected_sha_and_validates_explicit_judge(
+    tmp_path: Path,
+):
+    judge_file = tmp_path / "judge.json"
+    cal_dir = tmp_path / "calibration"
+    faith_sha = faithfulness_prompt_sha()
+    write_json(
+        judge_file,
+        {
+            "judge_id": "gpt-oss-20b-ctx16k",
+            "model": "gpt-oss:20b-ctx16k",
+            "identity": "id16",
+            "prompt_sha": "legacy-combined-sha",
+            "faithfulness_prompt_sha": faith_sha,
+        },
+    )
+
+    # Default and explicit selected judge both preserve legacy `prompt_sha` as cache key.
+    default_spec = resolve_run_judge(None, judge_file=judge_file, calibration_dir=cal_dir)
+    explicit_sel = resolve_run_judge(
+        "gpt-oss-20b-ctx16k", judge_file=judge_file, calibration_dir=cal_dir
+    )
+    assert default_spec == explicit_sel
+    assert default_spec.cache_faith_sha == "legacy-combined-sha"
+    assert default_spec.expected_faith_sha == faith_sha
+
+    # Explicit unselected judge without a calibration record is refused.
+    with pytest.raises(ValueError, match="no passed calibration record"):
+        resolve_run_judge("gpt-oss-20b-ctx32k", judge_file=judge_file, calibration_dir=cal_dir)
+
+    # Failed calibration record is refused.
+    attempt_path = cal_dir / "calibration_v1" / "gpt-oss-20b-ctx32k" / f"{faith_sha}.json"
+    write_json(
+        attempt_path,
+        {"model": "gpt-oss:20b-ctx32k", "identity": "id32", "passed": False},
+    )
+    with pytest.raises(ValueError, match="did not pass calibration"):
+        resolve_run_judge("gpt-oss-20b-ctx32k", judge_file=judge_file, calibration_dir=cal_dir)
+
+    # Passed calibration record resolves to the 32k judge with the current faithfulness SHA.
+    write_json(
+        attempt_path,
+        {"model": "gpt-oss:20b-ctx32k", "identity": "id32", "passed": True},
+    )
+    spec32 = resolve_run_judge("gpt-oss-20b-ctx32k", judge_file=judge_file, calibration_dir=cal_dir)
+    assert (spec32.judge_id, spec32.model, spec32.identity) == (
+        "gpt-oss-20b-ctx32k",
+        "gpt-oss:20b-ctx32k",
+        "id32",
+    )
+    assert spec32.expected_faith_sha == faith_sha
+    assert spec32.cache_faith_sha == faith_sha
+
+    with pytest.raises(ValueError, match="unknown judge"):
+        resolve_run_judge("bogus-judge", judge_file=judge_file, calibration_dir=cal_dir)

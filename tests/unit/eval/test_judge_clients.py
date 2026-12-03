@@ -5,7 +5,8 @@ import pytest
 from instructor.core.exceptions import InstructorRetryException
 from pydantic import BaseModel, ValidationError
 
-from eval.harness.judge_clients import OllamaJudge
+from eval.harness import judge_clients
+from eval.harness.judge_clients import CLUSTER_JUDGES, REASONING_EFFORT, OllamaJudge
 from eval.harness.judge_prompts import CorrectnessVerdict
 from src.llm.ollama import PromptTruncatedError
 
@@ -84,3 +85,27 @@ def test_a_tripped_prompt_guard_is_raised_as_itself():
 def test_any_other_failure_is_not_hidden_as_a_format_failure():
     with pytest.raises(InstructorRetryException):
         ask(judge_with(retry_error(ConnectionError("down")))[0])
+
+
+def test_gpt_oss_32k_is_registered_with_low_reasoning_and_requires_32k_context(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    assert CLUSTER_JUDGES["gpt-oss-20b-ctx32k"] == "gpt-oss:20b-ctx32k"
+    assert REASONING_EFFORT["gpt-oss:20b-ctx32k"] == "low"
+    seen: dict[str, Any] = {}
+
+    def fake_check_ctx(models: list[str], base_url: str, minimum: int) -> dict[str, int]:
+        seen["models"] = models
+        seen["minimum"] = minimum
+        return {m: 32768 for m in models}
+
+    monkeypatch.setattr(judge_clients, "check_context_lengths", fake_check_ctx)
+    monkeypatch.setattr(judge_clients, "check_models", lambda models, url: {m: "d" for m in models})
+    monkeypatch.setattr(judge_clients, "identity", lambda tag, digests: "id32")
+    monkeypatch.setattr(judge_clients, "ollama_version", lambda url: "0.40.14")
+
+    judge = OllamaJudge("gpt-oss:20b-ctx32k", "http://localhost:11434/v1")
+    judge.check()
+
+    assert seen == {"models": ["gpt-oss:20b-ctx32k"], "minimum": 32768}
+    assert judge.identity == "id32"

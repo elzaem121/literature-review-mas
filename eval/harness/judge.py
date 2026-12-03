@@ -150,11 +150,14 @@ def correctness_call(
 # Matches `src/pipeline/extraction/evidence.py`'s ellipsis break (`[...]`, `[…]`, `...`, `…`)
 # plus sentence ends (owner decisions 2026-11-29 and 2026-12-01).
 QUOTE_SPAN_BREAK = re.compile(r"\[\s*(?:\.\.\.|\u2026)\s*\]|\.\.\.|\u2026|(?<=[.!?])\s+(?=[A-Z])")
+# Outer punctuation stripped from each verbatim span (owner decision 2026-12-03: trailing `.` on a
+# partial-sentence quote must not trigger a false `quote_not_in_context` flag).
+SPAN_EDGE_PUNCTUATION = " .,:;\"'"
 
 
 def _span_in_chunks(span: str, squashed_chunks: list[str]) -> bool:
     """Whether one span is in a squashed chunk, or runs from one chunk into another."""
-    needle = squash(span)
+    needle = squash(span.strip(SPAN_EDGE_PUNCTUATION))
     if not needle:
         return True
     if any(needle in chunk for chunk in squashed_chunks):
@@ -167,10 +170,11 @@ def quote_in_chunks(quote: str, chunks: list[str]) -> bool:
 
     The quote is split at ellipses and at sentence ends (owner decision 2026-11-29); each span must
     be in one chunk or run from one chunk into another, because the chunker cuts a page at fixed
-    offsets and page neighbours are not always next to each other in the context list. Whitespace
-    and line-break hyphenation are ignored. A quote with no text never matches.
+    offsets and page neighbours are not always next to each other in the context list. Whitespace,
+    line-break hyphenation and outer span punctuation are ignored. A quote with no text never
+    matches.
     """
-    if not squash(quote):
+    if not squash(quote.strip(SPAN_EDGE_PUNCTUATION)):
         return False
     squashed = [squash(chunk) for chunk in chunks]
     return all(_span_in_chunks(span, squashed) for span in QUOTE_SPAN_BREAK.split(quote))
@@ -332,15 +336,19 @@ async def calibrate(
     data_root: Path,
     *,
     repeat: bool = False,
+    no_select: bool = False,
     set_name: str,
     calibration_dir: Path = CALIBRATION_DIR,
     judge_file: Path = JUDGE_FILE,
 ) -> CalibrationResult:
     """Score one judge on an owner-labelled calibration set; a pass writes `eval/judge.json`.
 
+    With `no_select`, the attempt is recorded without changing `eval/judge.json`.
     With `repeat`, the selected judge judges the set again and the number of items whose faithful or
     unfaithful outcome changed is added to `eval/judge.json`.
     """
+    if repeat and no_select:
+        raise ValueError("--repeat cannot be combined with --no-select")
     paths = paths_for(data_root, set_name)
     attempts_dir = calibration_dir / set_name / judge_id
     labels = load_labels(paths.labels)
@@ -386,7 +394,7 @@ async def calibrate(
             **result.model_dump(mode="json"),
         },
     )
-    if result.passed:
+    if result.passed and not no_select:
         write_json(
             judge_file,
             {
@@ -456,10 +464,68 @@ def _write_rescore(
     return result
 
 
+@dataclass(frozen=True)
+class RunJudgeSpec:
+    """Resolved judge config for judging a run (selected or explicit calibrated `--judge`)."""
+
+    judge_id: str
+    model: str
+    identity: str
+    expected_faith_sha: str
+    cache_faith_sha: str
+
+
 def _selected_judge(judge_file: Path) -> dict[str, Any]:
     if not judge_file.is_file():
         raise ValueError(f"{judge_file.name} does not exist; no judge has passed calibration yet")
     return read_json(judge_file)
+
+
+def resolve_run_judge(
+    judge_id: str | None,
+    *,
+    judge_file: Path = JUDGE_FILE,
+    calibration_dir: Path = CALIBRATION_DIR,
+) -> RunJudgeSpec:
+    """Resolve the judge to run: `eval/judge.json` by default, or a passed calibration record."""
+    if judge_id is None:
+        selected = _selected_judge(judge_file)
+        return RunJudgeSpec(
+            judge_id=selected["judge_id"],
+            model=selected["model"],
+            identity=selected["identity"],
+            expected_faith_sha=selected.get("faithfulness_prompt_sha", selected["prompt_sha"]),
+            cache_faith_sha=selected["prompt_sha"],
+        )
+    if judge_file.is_file():
+        selected = read_json(judge_file)
+        if selected.get("judge_id") == judge_id:
+            return RunJudgeSpec(
+                judge_id=selected["judge_id"],
+                model=selected["model"],
+                identity=selected["identity"],
+                expected_faith_sha=selected.get("faithfulness_prompt_sha", selected["prompt_sha"]),
+                cache_faith_sha=selected["prompt_sha"],
+            )
+    if judge_id not in CLUSTER_JUDGES:
+        raise ValueError(f"unknown judge '{judge_id}', expected one of {sorted(CLUSTER_JUDGES)}")
+    sha = faithfulness_prompt_sha()
+    attempt_path = _attempt_file(calibration_dir, "calibration_v1", judge_id, sha)
+    if not attempt_path.is_file():
+        raise ValueError(
+            f"judge '{judge_id}' has no passed calibration record for the current prompt at "
+            f"{attempt_path}; calibrate it first"
+        )
+    attempt = read_json(attempt_path)
+    if not attempt.get("passed"):
+        raise ValueError(f"judge '{judge_id}' did not pass calibration on calibration_v1")
+    return RunJudgeSpec(
+        judge_id=judge_id,
+        model=attempt["model"],
+        identity=attempt["identity"],
+        expected_faith_sha=sha,
+        cache_faith_sha=sha,
+    )
 
 
 def _ready_judge(tag: str) -> OllamaJudge:
@@ -477,6 +543,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--calibration", action="store_true")
     parser.add_argument("--judge")
     parser.add_argument("--repeat", action="store_true")
+    parser.add_argument("--no-select", action="store_true")
     parser.add_argument("--correctness-only", action="store_true")
     parser.add_argument("--set", choices=sorted(SPECS), dest="set_name")
     parser.add_argument(
@@ -498,19 +565,27 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error(f"--calibration needs --judge, one of {sorted(CLUSTER_JUDGES)}")
             judge = _ready_judge(CLUSTER_JUDGES[args.judge])
             result = asyncio.run(
-                calibrate(judge, args.judge, data_dir(), repeat=args.repeat, set_name=args.set_name)
+                calibrate(
+                    judge,
+                    args.judge,
+                    data_dir(),
+                    repeat=args.repeat,
+                    no_select=args.no_select,
+                    set_name=args.set_name,
+                )
             )
             print(result.model_dump_json(indent=2))
             print("PASSED" if result.passed else "FAILED")
         else:
             if not args.run_id:
                 parser.error("a run id is needed")
-            selected = _selected_judge(JUDGE_FILE)
-            judge = _ready_judge(selected["model"])
-            expected_faith_sha = selected.get("faithfulness_prompt_sha", selected["prompt_sha"])
+            spec = resolve_run_judge(
+                args.judge, judge_file=JUDGE_FILE, calibration_dir=CALIBRATION_DIR
+            )
+            judge = _ready_judge(spec.model)
             if (judge.identity, faithfulness_prompt_sha()) != (
-                selected["identity"],
-                expected_faith_sha,
+                spec.identity,
+                spec.expected_faith_sha,
             ):
                 raise ValueError(
                     "the judge model or prompt changed since calibration; re-calibrate"
@@ -520,9 +595,9 @@ def main(argv: list[str] | None = None) -> int:
                     outputs_dir(data_dir(), args.run_id),
                     DEFAULT_GOLD_DIR,
                     judge,
-                    selected["judge_id"],
+                    spec.judge_id,
                     repeat=args.repeat,
-                    faithfulness_sha=selected["prompt_sha"],
+                    faithfulness_sha=spec.cache_faith_sha,
                     correctness_only=args.correctness_only,
                 )
             )

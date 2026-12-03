@@ -47,6 +47,7 @@ GUARD_METRICS = (
     "faithfulness",
     "correctness",
 )
+TARGET_METRICS = (*GUARD_METRICS, "complete")
 REPORT_ONLY_METRICS = ("retrieval_recall", "complete")
 NOT_MEASURED_TILL_BLOCK_B = "not measured until Block B"
 SKIPPED_FORMAT_FAILURE = "judge format failure"
@@ -212,6 +213,16 @@ def render(comparison: Comparison) -> str:
         wins = ", ".join(f"{p}:{f}" for p, f in correctness.win_fields) or "none"
         losses = ", ".join(f"{p}:{f}" for p, f in correctness.loss_fields) or "none"
         lines.append(f"Correctness flipped fields (owner review): wins={wins}; losses={losses}")
+    complete = comparison.metrics.get("complete")
+    if (
+        complete
+        and complete.measured
+        and comparison.target == "complete"
+        and (complete.win_fields or complete.loss_fields)
+    ):
+        wins = ", ".join(f"{p}:{f}" for p, f in complete.win_fields) or "none"
+        losses = ", ".join(f"{p}:{f}" for p, f in complete.loss_fields) or "none"
+        lines.append(f"Complete flipped fields (owner review): wins={wins}; losses={losses}")
     lines += [f"\nWarning: {warning}" for warning in comparison.warnings]
     return "\n".join(lines) + "\n"
 
@@ -220,11 +231,14 @@ def main(argv: list[str] | None = None) -> int:
     """Command line entry point; prints the Markdown block."""
     parser = argparse.ArgumentParser(description="Compare a candidate eval run with the reference.")
     parser.add_argument("--cand", required=True, help="run ID of the candidate")
-    parser.add_argument("--target", choices=GUARD_METRICS, help="the target metric")
+    parser.add_argument("--target", choices=TARGET_METRICS, help="the target metric")
     parser.add_argument(
         "--fix", action="store_true", help="guarded fix mode (no target; accept fix or reject)"
     )
     parser.add_argument("--base", help="run ID of the reference (default: eval/reference.json)")
+    parser.add_argument(
+        "--judge", help="judge ID to read judgments from (default: eval/judge.json)"
+    )
     args = parser.parse_args(argv)
     try:
         root = data_dir()
@@ -234,7 +248,7 @@ def main(argv: list[str] | None = None) -> int:
             outputs_dir(root, args.cand),
             DEFAULT_GOLD_DIR,
             args.target,
-            _selected_judge_id(),
+            args.judge or _selected_judge_id(),
             fix=args.fix,
         )
     except (ValueError, RuntimeError, OSError) as exc:
@@ -266,8 +280,8 @@ def _check_mode(target: str | None, fix: bool) -> None:
         return
     if target is None:
         raise ValueError("a target metric is required unless --fix is set")
-    if target not in GUARD_METRICS:
-        raise ValueError(f"target must be one of {', '.join(GUARD_METRICS)}; got {target}")
+    if target not in TARGET_METRICS:
+        raise ValueError(f"target must be one of {', '.join(TARGET_METRICS)}; got {target}")
     if target == "search_precision":
         raise ValueError(f"target search_precision is {NOT_MEASURED_TILL_BLOCK_B}")
 
@@ -582,7 +596,7 @@ def _latency_gate(
 
 def _keep_bar(target: str, keep_threshold: int, repeat_diff: int) -> int:
     """The required net wins on `target` for a keep verdict (amendments c and h)."""
-    if target == "correctness":
+    if target in {"correctness", "complete"}:
         return keep_threshold
     if target == "faithfulness":
         return NET_THRESHOLD + repeat_diff
@@ -672,7 +686,7 @@ def _gate_status(gate: GateResult) -> str:
 
 def _metric_row(name: str, result: MetricResult, target: str | None) -> str:
     label = f"`{name}`" + (" (target)" if name == target else "")
-    if name in REPORT_ONLY_METRICS:
+    if name in REPORT_ONLY_METRICS and name != target:
         label += " (report only)"
     if not result.measured:
         return f"| {label} | not measured | | | {result.note} |"

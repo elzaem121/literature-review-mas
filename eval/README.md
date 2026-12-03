@@ -57,14 +57,14 @@ python -m eval.harness.truncation_check     # compares Ollama's prompt token cou
 make eval-run                               # ADAPTER=phase1 by default
 make eval-run ADAPTER=oracle                # diagnostic CD1: injects missing gold chunks into each field section (never moves the reference)
 make eval-run RETRIEVAL_ONLY=1              # context builder only on the 6 gold papers, no Ollama calls
-make eval-score RUN=<run_id>                # re-score saved outputs; also writes errors.md for the error analysis
-make eval-compare CAND=<run_id> TARGET=<metric> [BASE=<run_id>]   # decision rule S1; BASE defaults to eval/reference.json
-make eval-compare CAND=<run_id> FIX=1 [BASE=<run_id>]             # guarded fix verdict (accept fix / reject)
+make eval-score RUN=<run_id> [JUDGE=<judge_id>]  # re-score saved outputs; also writes errors.md for the error analysis
+make eval-compare CAND=<run_id> TARGET=<metric> [BASE=<run_id>] [JUDGE=<judge_id>]  # decision rule S1 (`TARGET=complete` allowed per amendment i)
+make eval-compare CAND=<run_id> FIX=1 [BASE=<run_id>] [JUDGE=<judge_id>]            # guarded fix verdict (accept fix / reject)
 python -m eval.harness.context_tools backfill <run_id> [...]      # write context.json from retrieval.json for older v1 runs
 python -m eval.harness.context_tools compare <run_id> [--base <run_id>]   # offline prompt_recall, block equality and tokens
 python -m eval.gold_build.check_sections_tokens [--verbose]               # offline v2 section parsing, 3-tier 32k fit, strict 29/29 prompt_hit
 python -m eval.gold_build.includes_text [--no-write-unseen]               # freeze screening-set gold includes, Tier 1/2/3 fit report, write unseen.json
-make eval-judge RUN=<run_id>                # judge a run's saved outputs with the selected judge (cluster port-forward needed; cached)
+make eval-judge RUN=<run_id> [JUDGE=<judge_id>] [CORRECTNESS_ONLY=1]      # judge saved outputs (cluster port-forward needed; cached)
 make eval-sync
 ```
 
@@ -120,7 +120,7 @@ The faithfulness judge is scored against your labels before its numbers are used
 python -m eval.harness.calibration build --set <set> --natural-run <run> --leave-one-out-run <run> [...] --swap-run <run> --perturbation-run <run>   # once; refuses to overwrite
 python -m eval.harness.calibration status --set <set>   # after labelling: counts, and whether a top-up is needed
 python -m eval.harness.calibration top-up N --set <set>   # N more items, if status asks for them; label the new rows too
-make eval-calibrate JUDGE=gpt-oss-20b-ctx16k SET=<set>   # one candidate judge at a time (needs the cluster port-forward)
+make eval-calibrate JUDGE=gpt-oss-20b-ctx16k SET=<set> [NO_SELECT=1]  # one candidate judge at a time (cluster port-forward; NO_SELECT keeps eval/judge.json unchanged)
 make eval-calibrate JUDGE=<selected> SET=<set> REPEAT=1  # once, for the selected judge: the repeat-run difference
 python -m eval.harness.judge --rescore <prompt_sha> --judge <id> --set <set>   # score stored verdicts again: no model call
 ```

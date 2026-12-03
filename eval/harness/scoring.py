@@ -55,6 +55,7 @@ def score(
     *,
     search_size: int = SEARCH_SET_SIZE,
     judge_file: Path = JUDGE_FILE,
+    judge_id: str | None = None,
 ) -> dict[str, Any]:
     """Score one run's saved outputs against the gold set; refuses a run marked incomplete."""
     provenance = RunProvenance.model_validate_json(_read(outputs_dir / "provenance.json"))
@@ -94,7 +95,9 @@ def score(
         "timings": _timings_section(timings, extraction_gold),
         "latency_budget_s": _latency_budget(timings, extraction_gold, snapshots),
     }
-    results.update(_judgment_sections(outputs_dir, judge_file, extraction_gold, extraction))
+    results.update(
+        _judgment_sections(outputs_dir, judge_file, extraction_gold, extraction, judge_id=judge_id)
+    )
     context = load_context(outputs_dir)
     if context is not None:
         results["context"] = _context_section(extraction_gold, context)
@@ -360,11 +363,14 @@ def _judgment_sections(
     judge_file: Path,
     gold: list[ExtractionGold],
     extraction: dict[str, ExtractionOutput],
+    *,
+    judge_id: str | None = None,
 ) -> dict[str, Any]:
     """The faithfulness and correctness sections, when a judge is selected and the run is judged."""
-    if not judge_file.is_file():
-        return {}
-    judge_id = json.loads(judge_file.read_text(encoding="utf-8"))["judge_id"]
+    if judge_id is None:
+        if not judge_file.is_file():
+            return {}
+        judge_id = json.loads(judge_file.read_text(encoding="utf-8"))["judge_id"]
     base = outputs_dir / JUDGMENTS_DIR / judge_id
     faith_path = base / "faithfulness.json"
     corr_path = base / "correctness.json"

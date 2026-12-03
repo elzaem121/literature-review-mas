@@ -822,3 +822,66 @@ def test_a_retrieval_only_run_is_refused_by_compare(base: Path, cand: Path, refe
 
     with pytest.raises(ValueError, match="is retrieval_only"):
         run_compare(base, cand, reference_file)
+
+
+def test_target_complete_keeps_on_partial_to_yes_and_keeps_correctness_as_guard(
+    base: Path, cand: Path, reference_file: Path
+):
+    # Base has `partial` on WA1:method and WB1:task; cand upgrades both (+2 complete, 0 corr).
+    judge(
+        base,
+        "correctness",
+        {**all_found("yes"), ("WA1", "method"): "partial", ("WB1", "task"): "partial"},
+    )
+    judge(cand, "correctness", all_found("yes"))
+
+    kept = run_compare(base, cand, reference_file, "complete", judge_id=JUDGE)
+    assert kept.verdict == "keep"
+    assert net(kept, "complete") == (2, 0)
+    assert net(kept, "correctness") == (0, 0)
+    rendered = render(kept)
+    assert "| `complete` (target) |" in rendered
+    assert "report only" not in [line for line in rendered.splitlines() if "`complete`" in line][0]
+    expected_flips = (
+        "Complete flipped fields (owner review): wins=WA1:method, WB1:task; losses=none"
+    )
+    assert expected_flips in rendered
+
+    # Raised keep_threshold=3 applies to LLM-judged `complete` target too.
+    blocked = run_compare(base, cand, reference_file, "complete", judge_id=JUDGE, keep_threshold=3)
+    assert blocked.verdict == "no change"
+
+    # Correctness stays an active guard when target is `complete`: losing 2 correctness rejects.
+    judge(
+        cand,
+        "correctness",
+        {**all_found("yes"), ("WA1", "dataset"): "no", ("WA1", "main_findings"): "no"},
+    )
+    rejected = run_compare(base, cand, reference_file, "complete", judge_id=JUDGE)
+    assert rejected.metrics["correctness"].worse
+    assert rejected.verdict == "reject"
+
+
+def test_cli_judge_flag_reads_explicit_judge_folder(
+    tmp_path: Path, cli: Callable[..., int], capsys: pytest.CaptureFixture[str]
+):
+    outputs = tmp_path / "data" / "outputs"
+    for run_name, verdict in (("base", "partial"), ("cand", "yes")):
+        path = outputs / run_name / "judgments" / "alt-judge" / "correctness.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        stored = {
+            f"k{i}": {
+                "key": f"k{i}",
+                "paper_key": pair[0],
+                "field": pair[1],
+                "value": "v",
+                "verdict": {"correct": verdict, "reason": "r"},
+                "flags": [],
+            }
+            for i, pair in enumerate(FOUND)
+        }
+        path.write_text(json.dumps(stored), encoding="utf-8")
+
+    assert cli(["--cand", "cand", "--target", "complete", "--judge", "alt-judge"]) == 0
+    out = capsys.readouterr().out
+    assert "Verdict: **keep** (target `complete`)" in out

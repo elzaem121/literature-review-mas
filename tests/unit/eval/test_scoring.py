@@ -450,3 +450,34 @@ def test_correctness_only_judgments_score_correctness_without_faithfulness(
     assert "faithfulness" not in results
     assert kn(results["correctness"]["pooled"]) == (5, 5)
     assert kn(results["correctness"]["complete"]["pooled"]) == (5, 5)
+
+
+def test_explicit_judge_id_reads_that_judges_folder_instead_of_judge_file(
+    run_dir: Path, tmp_path: Path
+):
+    # Write judgments under an unselected judge folder `j32` while `judge.json` points to `j1`.
+    alt = run_dir / "judgments" / "j32"
+    alt.mkdir(parents=True)
+    judgments = {
+        f"k{i}": {
+            "key": f"k{i}",
+            "paper_key": paper,
+            "field": field,
+            "value": "v",
+            "verdict": supported(),
+            "flags": [],
+        }
+        for i, (paper, field) in enumerate(FOUND)
+    }
+    (alt / "faithfulness.json").write_text(json.dumps(judgments), encoding="utf-8")
+
+    results = score(
+        run_dir,
+        GOLD_DIR,
+        search_size=SEARCH_SIZE,
+        judge_file=tmp_path / "no-such-judge.json",
+        judge_id="j32",
+    )
+
+    assert results["faithfulness"]["judge_id"] == "j32"
+    assert kn(results["faithfulness"]["pooled"]) == (5, 5)
