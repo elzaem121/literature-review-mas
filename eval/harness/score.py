@@ -20,8 +20,9 @@ def score_run(
     """Score a run's saved outputs and write its results file and `errors.md`; return the path."""
     results = score(run_dir, gold_dir, search_size=search_size, judge_id=judge_id)
     path = write_results(results, results_dir)
-    errors = render_errors(run_dir, gold_dir, search_size=search_size)
-    (run_dir / "errors.md").write_text(errors, encoding="utf-8")
+    if results.get("status") != "unseen":
+        errors = render_errors(run_dir, gold_dir, search_size=search_size)
+        (run_dir / "errors.md").write_text(errors, encoding="utf-8")
     return path
 
 

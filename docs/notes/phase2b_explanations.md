@@ -70,4 +70,20 @@ calibration, so treat its number as a rough guide (finding F13).
 
 ### What to do next
 
-Run `make eval-sync`, then start the Block B brainstorm (`docs/STATUS.md`).
+Run `make eval-sync`, then start Block C.
+
+## Block C — Paper reading
+
+Block C fixed the two biggest extraction problems from Phase 2a: retrieval missed 19 of 29 gold passages (F5), and the 7B model struggled to synthesize complete answers even when shown the exact gold passage.
+
+### What changed and why
+
+1. **Per-field evidence recording (`CF`):** Each extracted field now returns `status` (`found` / `not_found`), `value`, `block_id`, and a verbatim `quote`, verified deterministically by `has_evidence` (`src/pipeline/extraction/evidence.py`).
+2. **Section-aware ingestion (`CHUNKER_VERSION="v2"`, migration `0003_chunk_sections.py`):** PyMuPDF now tags chunks with `section_title` and `section_role` (`front_matter`, `body`, `limitations`, `references`, `acknowledgements`, `appendix`), keeping appendices and post-reference `Limitations`/`Conclusion` sections intact while letting us strip noisy `references` and `acknowledgements`.
+3. **3-tier subtractive 32k context + fast MoE extractor (`CX-M+FB`):** Instead of sending only top-5 RAG chunks per field, the pipeline sends the paper body in reading order (`Tier 1: no_refs` → `Tier 2: body_only` → `Tier 3: fields` fallback with `references`/`acknowledgements` excluded). Across downloadable screening-set gold includes, 15/16 (93.8%) fit Tiers 1–2 at 32k. Pairing this with `qwen3.6:35b-a3b-ctx32k` (thinking OFF via `EXTRACTION_REASONING_EFFORT=none`, 100% GPU at 22.2 GB) lifted `prompt_recall` from **10/29 → 29/29**, `faithfulness` from **20/25 → 29/30 (96.7%)**, `correctness` from **16/25 → 26/29 (89.7%)**, and `complete` from **5/25 → 19/29 (65.5%)** at **13.9 s/paper** (vs 125.9 s/paper with 27B thinking ON).
+4. **Why we rejected Prompt `v3` (`CX-P3`) and hard evidence enforcement (`CX7`):** Prompt `v3` netted `+0` (`2W/2L`) on `complete` against the already-strong `v2-full` prompt and was reverted. Hard evidence enforcement (`CX7`) dropped **7 faithful** multi-block syntheses to catch **1 unfaithful** value (`net = -6`), so it was rejected — evidence stays recorded and verified (`73.3%` gold, `86.4%` unseen) without discarding faithful answers.
+5. **Unseen papers & closing checks (`C7`–`C9`):** On 5 unseen open-access papers exercising all 3 tiers (`eval/results/20261204T152950-phase1-1146c11.json`), the promoted defaults hit **21/22 (95.5%) faithfulness**, **19/22 (86.4%) verified evidence**, and **12.7 s/paper**. Loop 2 (`C8`) was not triggered (`29/29` found). Temporary diagnostic adapters (`oracle`, `full-think`, `placebo`), the `backfill` command, and unkept settings were deleted (`C9`). Full numbers: `eval/reports/2b_block_c.md`.
+
+### Open caveat & next step
+
+The one-time Claude Sonnet confirmation (`eval/harness/confirm.py`, `make eval-confirm`) is built and tested, but hit an external Claude CLI HTTP 403 (`oauth_not_allowed_for_organization` — billing past due) on 2026-12-04. Once billing/API auth is restored, run `make eval-confirm RUN=20261127T160606-phase1-e7f7169` and `make eval-confirm RUN=20261203T163148-phase1-8a13fd8`, and run `make eval-sync`. Next up: lightweight Block B (Paper selection) design and implementation.

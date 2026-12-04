@@ -219,17 +219,15 @@ def test_context_settings_emits_promoted_defaults_and_active_overrides(monkeypat
         "extraction_reasoning_effort": "none",
     }
 
-    monkeypatch.setenv("EXTRACTION_THINKING", "false")
-    monkeypatch.setenv("EXTRACTION_MAX_TOKENS", "3072")
+    monkeypatch.setenv("RETRIEVAL_EXCLUDE_REFERENCES", "true")
     get_settings.cache_clear()
 
     assert context_settings() == {
         "context_full_body": True,
         "full_body_max_tokens": 27500,
         "full_body_chars_per_token": 3.2,
+        "retrieval_exclude_references": True,
         "extraction_reasoning_effort": "none",
-        "extraction_thinking": False,
-        "extraction_max_tokens": 3072,
     }
 
 

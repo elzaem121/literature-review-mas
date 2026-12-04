@@ -1,0 +1,192 @@
+{
+  "run_id": "20261204T152950-phase1-1146c11",
+  "status": "unseen",
+  "provenance": {
+    "status": "unseen",
+    "incomplete_reason": null,
+    "adapter": "phase1",
+    "git_commit": "1146c11",
+    "started_at": "2026-12-04T15:29:50Z",
+    "models": {
+      "search": "qwen2.5-coder:7b-ctx16k",
+      "screening": "qwen2.5-coder:7b-ctx16k",
+      "extraction": "qwen3.6:35b-a3b-ctx32k"
+    },
+    "ollama_digests": {
+      "qwen3.6:35b-a3b-ctx32k": "bc94e84659bcc606bb2ffd2a4034ebc0ab1269c452e0e849aa23bab0019ca4c1"
+    },
+    "prompt_versions": {
+      "search": "v1",
+      "screening": "v1",
+      "extraction": "v2",
+      "extraction_full": "v2-full"
+    },
+    "context_length": 32768,
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "chunker_version": "v2",
+    "retrieval_top_k": 5,
+    "concurrency": 3,
+    "gold_version": "v0",
+    "snapshot_retrieved_at": {
+      "t1_social_media": "2026-11-24T15:09:11Z",
+      "t2_llm_mas_eval": "2026-11-24T15:09:31Z",
+      "t3_mobile_money": "2026-11-24T15:09:56Z"
+    },
+    "context_lengths": {
+      "qwen3.6:35b-a3b-ctx32k": 32768
+    },
+    "model_identities": {
+      "qwen3.6:35b-a3b-ctx32k": "a7eb95c53bcf+bf1786df5947"
+    },
+    "ollama_version": "0.40.14",
+    "context_settings": {
+      "context_full_body": true,
+      "full_body_max_tokens": 27500,
+      "full_body_chars_per_token": 3.2,
+      "extraction_reasoning_effort": "none"
+    }
+  },
+  "extraction": {
+    "found": {
+      "pooled": {
+        "k": 22,
+        "n": 25,
+        "rate": 0.88
+      },
+      "papers": {
+        "W3088040135": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "W4220861150": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8
+        },
+        "W4386525601": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8
+        },
+        "W4402705039": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "W4414934022": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8
+        }
+      }
+    },
+    "evidence": {
+      "pooled": {
+        "k": 19,
+        "n": 22,
+        "rate": 0.8636363636363636
+      },
+      "fields": {
+        "method": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "dataset": {
+          "k": 4,
+          "n": 4,
+          "rate": 1.0
+        },
+        "task": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "main_findings": {
+          "k": 2,
+          "n": 5,
+          "rate": 0.4
+        },
+        "limitations": {
+          "k": 3,
+          "n": 3,
+          "rate": 1.0
+        }
+      }
+    }
+  },
+  "failures": {
+    "extraction": 0
+  },
+  "context": {
+    "prompt_tokens": {
+      "W3088040135": 17136,
+      "W4220861150": 10995,
+      "W4386525601": 6929,
+      "W4402705039": 15638,
+      "W4414934022": 7269
+    },
+    "tiers": {
+      "W3088040135": "no_refs",
+      "W4220861150": "no_refs",
+      "W4386525601": "no_refs",
+      "W4402705039": "body_only",
+      "W4414934022": "fields"
+    }
+  },
+  "timings": {
+    "retrieval_s": {
+      "W3088040135": 11.17077816699748,
+      "W4220861150": 0.7320084160019178,
+      "W4386525601": 0.3601769169908948,
+      "W4402705039": 3.3863353749911766,
+      "W4414934022": 2.8429042500210926
+    },
+    "extraction_s": {
+      "W3088040135": 17.22361929100589,
+      "W4220861150": 11.780209165997803,
+      "W4386525601": 9.36453262498253,
+      "W4402705039": 15.523554207989946,
+      "W4414934022": 9.707269625010667
+    },
+    "extraction_per_paper_s": 12.719836982997368
+  },
+  "faithfulness": {
+    "pooled": {
+      "k": 21,
+      "n": 22,
+      "rate": 0.9545454545454546
+    },
+    "fields": {
+      "method": {
+        "k": 5,
+        "n": 5,
+        "rate": 1.0
+      },
+      "dataset": {
+        "k": 4,
+        "n": 4,
+        "rate": 1.0
+      },
+      "task": {
+        "k": 5,
+        "n": 5,
+        "rate": 1.0
+      },
+      "main_findings": {
+        "k": 4,
+        "n": 5,
+        "rate": 0.8
+      },
+      "limitations": {
+        "k": 3,
+        "n": 3,
+        "rate": 1.0
+      }
+    },
+    "format_failures": 0,
+    "judge_id": "gpt-oss-20b-ctx32k",
+    "quote_not_in_context": 0
+  }
+}

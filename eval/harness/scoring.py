@@ -59,6 +59,8 @@ def score(
 ) -> dict[str, Any]:
     """Score one run's saved outputs against the gold set; refuses a run marked incomplete."""
     provenance = RunProvenance.model_validate_json(_read(outputs_dir / "provenance.json"))
+    if provenance.status == "unseen":
+        return _score_unseen(outputs_dir, provenance, judge_file=judge_file, judge_id=judge_id)
     if provenance.status != "complete":
         reason = f" ({provenance.incomplete_reason})" if provenance.incomplete_reason else ""
         raise ValueError(f"run {outputs_dir.name} is {provenance.status}{reason}; not scored")
@@ -101,6 +103,88 @@ def score(
     context = load_context(outputs_dir)
     if context is not None:
         results["context"] = _context_section(extraction_gold, context)
+    return results
+
+
+def _score_unseen(
+    outputs_dir: Path,
+    provenance: RunProvenance,
+    *,
+    judge_file: Path = JUDGE_FILE,
+    judge_id: str | None = None,
+) -> dict[str, Any]:
+    """Score an unseen-papers run without screening or gold: found, evidence, faithfulness."""
+    extraction = TypeAdapter(dict[str, ExtractionOutput]).validate_json(
+        _read(outputs_dir / "extraction.json")
+    )
+    paper_keys = sorted(extraction)
+    found_per_paper = {
+        key: ratio(
+            sum(r.status == "found" for r in extraction[key].fields),
+            len(SCORED_FIELDS),
+        )
+        for key in paper_keys
+    }
+    found_records = [
+        record
+        for key in paper_keys
+        for record in extraction[key].fields
+        if record.status == "found"
+    ]
+    evidence: Any = (
+        {
+            "pooled": ratio(sum(r.evidence is not None for r in found_records), len(found_records)),
+            "fields": {
+                name: ratio(
+                    sum(r.evidence is not None for r in found_records if r.field == name),
+                    sum(1 for r in found_records if r.field == name),
+                )
+                for name in SCORED_FIELDS
+            },
+        }
+        if _has_evidence_recording(provenance)
+        else "not measured"
+    )
+    results: dict[str, Any] = {
+        "run_id": outputs_dir.name,
+        "status": provenance.status,
+        "provenance": provenance.model_dump(exclude_unset=True),
+        "extraction": {
+            "found": {
+                "pooled": ratio(len(found_records), len(paper_keys) * len(SCORED_FIELDS)),
+                "papers": found_per_paper,
+            },
+            "evidence": evidence,
+        },
+        "failures": {
+            "extraction": sum(1 for output in extraction.values() if output.error),
+        },
+    }
+    context = load_context(outputs_dir)
+    if context is not None:
+        results["context"] = {
+            "prompt_tokens": {
+                key: context[key].prompt_tokens for key in paper_keys if key in context
+            },
+            "tiers": {key: context[key].tier for key in paper_keys if key in context},
+        }
+    timings_path = outputs_dir / "timings.json"
+    if timings_path.is_file():
+        timings = Timings.model_validate_json(_read(timings_path))
+        results["timings"] = {
+            "retrieval_s": {
+                key: timings.retrieval_s[key] for key in paper_keys if key in timings.retrieval_s
+            },
+            "extraction_s": {
+                key: timings.extraction_s[key] for key in paper_keys if key in timings.extraction_s
+            },
+            "extraction_per_paper_s": mean(
+                timings.extraction_s[key] for key in paper_keys if key in timings.extraction_s
+            )
+            if timings.extraction_s
+            else 0.0,
+        }
+    results.update(_judgment_sections(outputs_dir, judge_file, [], extraction, judge_id=judge_id))
     return results
 
 

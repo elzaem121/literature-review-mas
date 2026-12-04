@@ -10,10 +10,11 @@ import asyncio
 import hashlib
 import subprocess
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, TypeAdapter
 
@@ -25,11 +26,13 @@ from eval.harness.gold import (
     ExtractionGold,
     PoolPaper,
     ScreeningGold,
+    UnseenPaper,
     load_extraction_gold,
     load_page_text,
     load_pool,
     load_screening_gold,
     load_search_snapshot,
+    load_unseen_papers,
 )
 from eval.harness.ollama_check import is_infrastructure_error, precheck_models
 from eval.harness.ollama_models import identity
@@ -182,7 +185,7 @@ def _paper_context(
 
 def _build_contexts(
     adapter: Adapter,
-    papers: list[ExtractionGold],
+    papers: Sequence[ExtractionGold | UnseenPaper],
     pools: dict[str, list[PoolPaper]],
     topics: dict[str, Topic],
     retrieved_by_paper: dict[str, Retrieval],
@@ -224,7 +227,7 @@ def _retrieve_gold_papers(
 async def _extract_gold_papers(
     adapter: Adapter,
     data_root: Path,
-    papers: list[ExtractionGold],
+    papers: Sequence[ExtractionGold | UnseenPaper],
     pools: dict[str, list[PoolPaper]],
     topics: dict[str, Topic],
     *,
@@ -331,6 +334,20 @@ def _save_retrieval_only(
     _save(run_dir, "context.json", extraction_run.context, dict[str, PaperContext])
 
 
+def _save_unseen(
+    run_dir: Path,
+    provenance: RunProvenance,
+    extraction_run: ExtractionRun,
+    timings: Timings,
+) -> None:
+    run_dir.mkdir(parents=True)
+    _save(run_dir, "provenance.json", provenance, RunProvenance)
+    _save(run_dir, "retrieval.json", extraction_run.retrieval, dict[str, list[RetrievedChunk]])
+    _save(run_dir, "context.json", extraction_run.context, dict[str, PaperContext])
+    _save(run_dir, "extraction.json", extraction_run.extraction, dict[str, ExtractionOutput])
+    _save(run_dir, "timings.json", timings, Timings)
+
+
 async def run_eval(
     adapter_name: str,
     data_root: Path,
@@ -340,6 +357,7 @@ async def run_eval(
     results_dir: Path = RESULTS_DIR,
     search_size: int = SEARCH_SET_SIZE,
     retrieval_only: bool = False,
+    papers: Literal["gold", "unseen"] = "gold",
     max_extraction_s: float | None = None,
 ) -> RunSummary:
     """Run the eval for one adapter and the configured models; score it if it is complete."""
@@ -348,6 +366,8 @@ async def run_eval(
         raise RuntimeError(
             "the eval run needs REPOSITORY_BACKEND=memory, so that it never touches the library"
         )
+    if retrieval_only and papers == "unseen":
+        raise ValueError("--retrieval-only cannot be combined with --papers unseen")
     adapter = get_adapter(adapter_name)
     system = adapter.provenance()
     started_at = datetime.now(UTC)
@@ -380,6 +400,69 @@ async def run_eval(
         )
         _save_retrieval_only(run_dir, provenance, extraction_run)
         return RunSummary(run_id=run_id, status="retrieval_only")
+
+    if papers == "unseen":
+        unseen_papers = load_unseen_papers(gold_dir)
+        extraction_model = system["models"]["extraction"]
+        unseen_models = [extraction_model]
+        _progress(f"checking extraction model for unseen run: {extraction_model}")
+        if settings.context_full_body and settings.min_context_length > 0:
+            context_lengths = check_context_lengths(
+                unseen_models,
+                settings.ollama_base_url,
+                settings.min_context_length,
+                model_minimums={
+                    extraction_model: max(settings.min_context_length, FULL_BODY_MIN_CONTEXT_LENGTH)
+                },
+            )
+        else:
+            context_lengths = check_context_lengths(
+                unseen_models, settings.ollama_base_url, settings.min_context_length
+            )
+        digests = precheck_models(unseen_models, settings.ollama_base_url)
+        context_length = context_lengths[extraction_model]
+        _progress(f"model ready, context length {context_length}")
+        extraction_run = await _extract_gold_papers(
+            adapter,
+            data_root,
+            unseen_papers,
+            pools,
+            topics,
+            max_extraction_s=max_extraction_s,
+        )
+        timings = Timings(
+            screening_pass_s=[],
+            screening_papers=0,
+            retrieval_s=extraction_run.retrieval_s,
+            extraction_s=extraction_run.extraction_s,
+        )
+        reason = extraction_run.time_guard_error or _incomplete_reason(
+            unseen_models, settings.ollama_base_url, [], extraction_run.extraction
+        )
+        status: RunStatus = "incomplete" if reason else "unseen"
+        provenance = RunProvenance(
+            status=status,
+            incomplete_reason=reason,
+            adapter=adapter.name,
+            git_commit=git_commit,
+            started_at=f"{started_at:%Y-%m-%dT%H:%M:%SZ}",
+            ollama_digests=digests,
+            context_length=context_length,
+            context_lengths=context_lengths,
+            model_identities={tag: identity(tag, digests) for tag in unseen_models},
+            ollama_version=ollama_version(settings.ollama_base_url),
+            gold_version=gold_dir.name,
+            snapshot_retrieved_at=snapshots,
+            **system,
+        )
+        _save_unseen(run_dir, provenance, extraction_run, timings)
+        results_path = None
+        if status == "unseen":
+            _progress("scoring unseen run")
+            results_path = score_run(run_dir, gold_dir, results_dir, search_size=search_size)
+        return RunSummary(
+            run_id=run_id, status=status, incomplete_reason=reason, results_path=results_path
+        )
 
     models = sorted(set(system["models"].values()))
     _progress(f"checking models: {', '.join(models)}")
@@ -460,6 +543,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run the eval for one pipeline adapter.")
     parser.add_argument("--adapter", default="phase1")
     parser.add_argument("--retrieval-only", action="store_true")
+    parser.add_argument("--papers", choices=["gold", "unseen"], default="gold")
     parser.add_argument("--max-extraction-s", type=float, default=None)
     args = parser.parse_args(argv)
     try:
@@ -468,6 +552,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.adapter,
                 data_dir(),
                 retrieval_only=args.retrieval_only,
+                papers=args.papers,
                 max_extraction_s=args.max_extraction_s,
             )
         )

@@ -1,15 +1,22 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-04 · state as of commit `e89e4de` (a commit cannot name its own hash)
+> Last updated: 2026-12-04 · state as of commit `1146c11` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A`–`D-D`, tolerant `quote_in_chunks` alignment, correctness judge `v3` fix + re-judging + blind audit, Block C extraction redesign + consolidated EGM review resolution, **Step R1** (`v2` section ingestion, migration `0003`, 3-tier 32k builder, `includes_text.py` + `unseen.json`), **Step R2** (`CR-R1` offline verification), **Step R3** (`D-E`/`D-F1`/`D-F2`), and **Step R4** (`gpt-oss-20b-ctx32k` Prompt `v3` promotion, `CX-M+FB` keep + defaults promoted, frozen baseline re-judged, `CD3` placebo, `CX-P3` `no change`, `CX-PF` not triggered) done. Ready to start **Step R5** (Block C closing checks: `CX7` offline evidence enforcement, `C8` Loop 2 check, `PAPERS=unseen` 5-paper run, owner-approved Claude Sonnet confirmation). Block A is closed.
+- **Block:** **Block C closed** (all cluster/offline checks, `C9` clean-up, `eval/reports/2b_block_c.md`, `docs/findings.md` F14, and `docs/notes/phase2b_explanations.md` done; Claude Sonnet CLI confirmation script `eval/harness/confirm.py` built & tested, deferred only by external Claude CLI 403 billing/OAuth error). Ready to start **Block B — Paper selection** (lightweight 80/20 design & implementation). Block A is closed.
 - **Reference run:** `eval/results/20261203T163148-phase1-8a13fd8.json` (`CX-M+FB`, kept 2026-12-03; `keep_threshold: 4`; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
+
+- **Block C Closing Checks (Step R5) & C9 Clean-Up — closes Block C** (`docs/designs/phase2b.md` Part 3 Steps 9–10 & Addendum CR6, `eval/reports/2b_block_c.md`, row `CX7` in `docs/experiments_2b.md`, 2026-12-04):
+  - **Offline evidence enforcement (`CX7`, `eval/harness/enforce.py` + `test_enforce.py`):** Built derived run `20261203T163148-phase1-8a13fd8-enforced` on the `CX-M+FB` reference (`gpt-oss-20b-ctx32k`, `repeat_diff=1`): dropped **1 unfaithful** (`W4414975314:limitations`, 1 paper) vs **7 faithful** (3 papers) → net **-6** (fails C6 bar `+3` across ≥ 2 papers); `eval-compare FIX=1` returned **reject** (`extraction_found` `-7`, 0W/7L). Enforcement not enabled in `src/`; reference unchanged.
+  - **`C8` Loop 2 trigger check:** **Not triggered** (`extraction_found` = **29/29**, `0` `not_found` fields).
+  - **Unseen 5-paper check (`PAPERS=unseen`, `20261204T152950-phase1-1146c11`):** Wired `--papers unseen` across `records.py`, `run.py`, `judge.py`, `scoring.py`, `score.py`, `Makefile` (+ `test_unseen.py`) and ran on the cluster (`3` Tier 1 `no_refs`, `1` Tier 2 `body_only`, `1` Tier 3 `fields` fallback, 0 failed calls, 0 judge format failures, mean extraction **12.7 s/paper**): `found` **22/25 (88.0%)**, verified `evidence` **19/22 (86.4%)**, `faithfulness` (`gpt-oss-20b-ctx32k` Prompt `v3`) **21/22 (95.5%, 0 `qnic`)**.
+  - **Claude Sonnet confirmation (`eval/harness/confirm.py` + `test_confirm.py`, `make eval-confirm`):** Implemented and unit-tested (1 call/paper, cached under `judgments/claude-sonnet-5-5/`, `>= 80%` agreement bar). Live run on baseline and final reference hit external Claude CLI HTTP 403 (`oauth_not_allowed_for_organization` — subscription billing past due / requires Anthropic API key); left ready to run once billing/auth is restored.
+  - **`C9` clean-up & closing docs:** Deleted temporary adapters (`oracle.py`, `full_paper.py`, `placebo.py`) and their tests, removed temporary `backfill` subcommand from `context_tools.py`, and removed unkept settings (`extraction_prompt_version`, `extraction_thinking`, `extraction_max_tokens`) from `src/`. Wrote concise `eval/reports/2b_block_c.md`, added `F14` to `docs/findings.md`, added Block C section to `docs/notes/phase2b_explanations.md`, updated `eval/README.md`, and ticked Block C boxes in `docs/plan_v2.md`.
 
 - **Block C Redesign Step R4 (Part 2 — closes Step R4) — Extraction Prompt `v3` (`CX-P3`) & `CX-PF` trigger check** (`docs/designs/phase2b.md`, Part 3 Addendum CR5, row `CX-P3` in `docs/experiments_2b.md`, 2026-12-04):
   - Recorded owner decisions in `docs/decisions.md` (confirmed `CX-M+FB` `9W/1L` gains under amendment g, settled `CD3` tripwire keeping `keep_threshold = 4` + amendment g, approved domain-generic extraction Prompt `v3`).
@@ -111,13 +118,14 @@
 
 ## Next step
 
-- Start **Step R5 — Block C closing checks** (`docs/designs/phase2b.md`, Part 3 Addendum CR6): `CX7` offline evidence enforcement (`C6`), `C8` Loop 2 trigger check, `PAPERS=unseen` 5-paper faithfulness run (`C7`), and owner-approved Claude Sonnet CLI confirmation (`eval/harness/confirm.py`, `>= 80%`).
-- The owner runs `make eval-sync` to back up the Step R4 outputs (`20261203T163148-phase1-8a13fd8`, `20261203T171202-placebo-8a13fd8`, `20261204T144734-phase1-e89e4de`, and `gpt-oss-20b-ctx32k` Prompt `v3` calibration/judgments) in `EVAL_DATA_DIR`.
+- Start **Block B — Paper selection** with a lightweight 80/20 design & implementation (`docs/plan_v2.md` section 10: screening per-criterion prompt `v2`, `screenings` & `extractions` tables migration `0004`, OpenAlex query/subfield/PDF fallback, search precision judge, Loop 1).
+- Once Claude CLI billing/API key is active, run `make eval-confirm RUN=20261127T160606-phase1-e7f7169` and `make eval-confirm RUN=20261203T163148-phase1-8a13fd8` to record the one-time Sonnet confirmation.
+- The owner runs `make eval-sync` to back up the Step R4/R5 outputs (`20261203T163148-phase1-8a13fd8-enforced`, `20261204T152950-phase1-1146c11`) in `EVAL_DATA_DIR`.
 
 ## Open decisions
 
-- The Sonnet confirmation in Step R5 sends chunks off the machine; the owner approves it when it runs. Optional: label `calibration_v2` (backlog #48).
+- Optional: label `calibration_v2` (backlog #48).
 
 ## Blockers
 
-- None.
+- **Claude CLI 403 (`oauth_not_allowed_for_organization`):** Claude subscription billing is past due (or requires an Anthropic API key), blocking live `make eval-confirm` runs. Does not block Block B.

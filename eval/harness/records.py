@@ -19,7 +19,7 @@ LabelSource = Literal["model", "model_verified", "human"]
 GoldDecision = Literal["include", "exclude", "uncertain"]
 ModelDecision = Literal["include", "exclude", "uncertain", "failed"]
 FieldStatus = Literal["found", "not_found"]
-RunStatus = Literal["complete", "incomplete", "retrieval_only"]
+RunStatus = Literal["complete", "incomplete", "retrieval_only", "unseen"]
 
 
 class SearchRecord(BaseModel):
@@ -118,8 +118,8 @@ class ExtractionOutput(BaseModel):
 class Timings(BaseModel):
     """Wall-clock seconds of one run; screening passes are listed in run order."""
 
-    screening_pass_s: list[float]
-    screening_papers: int = Field(gt=0)
+    screening_pass_s: list[float] = Field(default_factory=list)
+    screening_papers: int = Field(default=0, ge=0)
     retrieval_s: dict[str, float]
     extraction_s: dict[str, float]
 

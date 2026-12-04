@@ -8,19 +8,11 @@ import openai
 import pytest
 
 from eval.harness.adapters import ADAPTERS, get_adapter, phase1
-from eval.harness.adapters.full_paper import FullPaperThinkAdapter
-from eval.harness.adapters.oracle import (
-    OracleAdapter,
-    OracleNoThinkAdapter,
-    OracleRank1Adapter,
-    OracleThinkAdapter,
-)
 from eval.harness.adapters.phase1 import (
     Phase1Adapter,
     Phase1K2Adapter,
     Phase1K3Adapter,
 )
-from eval.harness.adapters.placebo import PlaceboAdapter
 from eval.harness.gold import load_page_text
 from eval.harness.ollama_check import is_infrastructure_error
 from eval.harness.records import SCORED_FIELDS, ContextBlock, EvidenceRecord
@@ -61,27 +53,14 @@ def test_the_registry_returns_a_fresh_adapter_and_rejects_other_names():
         "phase1",
         "phase1-k2",
         "phase1-k3",
-        "oracle",
-        "oracle-r1",
-        "oracle-nothink",
-        "oracle-think",
-        "full-think",
-        "placebo",
     ]
     assert isinstance(get_adapter("phase1"), Phase1Adapter)
     assert isinstance(get_adapter("phase1-k2"), Phase1K2Adapter)
-    assert isinstance(get_adapter("oracle"), OracleAdapter)
-    assert isinstance(get_adapter("oracle-r1"), OracleRank1Adapter)
-    assert isinstance(get_adapter("oracle-nothink"), OracleNoThinkAdapter)
-    assert isinstance(get_adapter("oracle-think"), OracleThinkAdapter)
-    assert isinstance(get_adapter("full-think"), FullPaperThinkAdapter)
-    assert isinstance(get_adapter("placebo"), PlaceboAdapter)
+    assert isinstance(get_adapter("phase1-k3"), Phase1K3Adapter)
     with pytest.raises(
         ValueError,
         match=(
-            "Unknown adapter 'phase9'; expected one of "
-            "\\['full-think', 'oracle', 'oracle-nothink', 'oracle-r1', 'oracle-think', "
-            "'phase1', 'phase1-k2', 'phase1-k3', 'placebo'\\]"
+            "Unknown adapter 'phase9'; expected one of \\['phase1', 'phase1-k2', 'phase1-k3'\\]"
         ),
     ):
         get_adapter("phase9")

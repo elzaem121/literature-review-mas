@@ -44,14 +44,8 @@ def context_settings() -> dict[str, Any]:
         active["full_body_chars_per_token"] = settings.full_body_chars_per_token
     if settings.retrieval_exclude_references:
         active["retrieval_exclude_references"] = True
-    if settings.extraction_prompt_version != "v2":
-        active["extraction_prompt_version"] = settings.extraction_prompt_version
     if settings.extraction_reasoning_effort is not None:
         active["extraction_reasoning_effort"] = settings.extraction_reasoning_effort
-    if settings.extraction_thinking is not None:
-        active["extraction_thinking"] = settings.extraction_thinking
-    if settings.extraction_max_tokens is not None:
-        active["extraction_max_tokens"] = settings.extraction_max_tokens
     return active
 
 

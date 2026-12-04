@@ -1,5 +1,5 @@
 .PHONY: up migrate test integration eval-run eval-score eval-sync hooks ollama-models eval-compare \
-	eval-judge eval-calibrate
+	eval-judge eval-calibrate eval-confirm
 
 ADAPTER ?= phase1
 
@@ -16,7 +16,7 @@ integration:
 	pytest -m integration
 
 eval-run:
-	REPOSITORY_BACKEND=memory python -m eval.harness.run --adapter $(ADAPTER) $(if $(RETRIEVAL_ONLY),--retrieval-only) $(if $(MAX_EXTRACTION_S),--max-extraction-s $(MAX_EXTRACTION_S))
+	REPOSITORY_BACKEND=memory python -m eval.harness.run --adapter $(ADAPTER) $(if $(RETRIEVAL_ONLY),--retrieval-only) $(if $(PAPERS),--papers $(PAPERS)) $(if $(MAX_EXTRACTION_S),--max-extraction-s $(MAX_EXTRACTION_S))
 
 eval-score:
 	python -m eval.harness.score $(RUN) $(if $(JUDGE),--judge $(JUDGE))
@@ -36,6 +36,9 @@ eval-judge:
 eval-calibrate:
 	$(if $(SET),,$(error SET is required, for example SET=calibration_v1))
 	python -m eval.harness.judge --calibration --judge $(JUDGE) $(if $(REPEAT),--repeat) $(if $(NO_SELECT),--no-select) $(if $(SET),--set $(SET))
+
+eval-confirm:
+	CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 python -m eval.harness.confirm $(RUN) $(if $(JUDGE),--judge $(JUDGE)) $(if $(FORCE),--force)
 
 hooks:
 	ln -sf "$(CURDIR)/scripts/check_status_updated.sh" "$$(git rev-parse --git-path hooks)/commit-msg"

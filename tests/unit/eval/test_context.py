@@ -6,13 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from eval.harness import context_tools
 from eval.harness.context import load_context, prompt_hit, require_context
 from eval.harness.context_tools import (
-    backfill_run,
     compare_contexts,
     render_context_comparison,
-    v1_blocks_from_retrieval,
 )
 from eval.harness.records import ContextBlock
 
@@ -63,49 +60,8 @@ def test_load_context_returns_none_when_absent_and_require_context_fails_clearly
     run_dir.mkdir()
 
     assert load_context(run_dir) is None
-    with pytest.raises(ValueError, match="has no context.json.*backfill r1"):
+    with pytest.raises(ValueError, match="run r1 has no context.json"):
         require_context(run_dir)
-
-
-def test_backfill_of_the_fixture_run_matches_the_captured_v1_context(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-):
-    run_dir = tmp_path / "complete"
-    shutil.copytree(EVAL_FIXTURES / "runs" / "complete", run_dir)
-    (run_dir / "context.json").unlink()
-    monkeypatch.setattr(
-        context_tools,
-        "tokenizer_prompt_tokens",
-        lambda messages, tokenizer_id="": sum(len(m["content"]) for m in messages) // 4,
-    )
-
-    contexts = backfill_run(
-        run_dir, gold_dir=EVAL_FIXTURES / "gold", topics_dir=EVAL_FIXTURES / "topics"
-    )
-
-    expected = json.loads((FIXTURES / "v1_context.json").read_text("utf-8"))
-    actual = {paper_key: [b.text for b in ctx.blocks] for paper_key, ctx in contexts.items()}
-    assert actual == expected
-    assert contexts["WA1"].mode == "fields"
-    assert contexts["WA1"].prompt_version == "v1"
-    assert [b.block_id for b in contexts["WA1"].blocks] == ["B1", "B2", "B3", "B4", "B5", "B6"]
-    assert contexts["WA1"].prompt_chars > 0 and contexts["WA1"].prompt_tokens > 0
-    assert load_context(run_dir) == contexts
-
-
-def test_v1_blocks_respects_top_k_and_renumbers_sequentially():
-    from pydantic import TypeAdapter
-
-    from eval.harness.records import RetrievedChunk
-
-    retrieval = TypeAdapter(dict[str, list[RetrievedChunk]]).validate_json(
-        (EVAL_FIXTURES / "runs" / "complete" / "retrieval.json").read_text("utf-8")
-    )
-
-    blocks = v1_blocks_from_retrieval(retrieval["WA1"], top_k=1)
-
-    assert all(b.rank == 1 for b in blocks)
-    assert [b.block_id for b in blocks] == [f"B{i}" for i in range(1, len(blocks) + 1)]
 
 
 def test_compare_contexts_reports_wins_losses_win_papers_equal_blocks_and_tokens(tmp_path: Path):

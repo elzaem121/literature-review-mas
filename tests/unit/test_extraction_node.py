@@ -132,8 +132,6 @@ def test_extraction_node_forwards_context_mode_and_configured_thinking_kwargs(
     )
     monkeypatch.setattr(extraction_node_module, "get_llm", lambda role: fake_llm)
     monkeypatch.setenv("EXTRACTION_REASONING_EFFORT", "none")
-    monkeypatch.setenv("EXTRACTION_THINKING", "false")
-    monkeypatch.setenv("EXTRACTION_MAX_TOKENS", "2048")
     get_settings.cache_clear()
 
     full_blocks = [
@@ -165,8 +163,6 @@ def test_extraction_node_forwards_context_mode_and_configured_thinking_kwargs(
     asyncio.run(extraction_node(state))
 
     assert captured["reasoning_effort"] == "none"
-    assert captured["max_tokens"] == 2048
-    assert captured["extra_body"] == {"think": False}
     assert "[B1 p.1 | Methods]" in captured["messages"][1]["content"]
 
 

@@ -3,15 +3,7 @@
 from pathlib import Path
 from typing import Any, Protocol
 
-from eval.harness.adapters.full_paper import FullPaperThinkAdapter
-from eval.harness.adapters.oracle import (
-    OracleAdapter,
-    OracleNoThinkAdapter,
-    OracleRank1Adapter,
-    OracleThinkAdapter,
-)
 from eval.harness.adapters.phase1 import Phase1Adapter, Phase1K2Adapter, Phase1K3Adapter
-from eval.harness.adapters.placebo import PlaceboAdapter
 from eval.harness.records import (
     ContextBlock,
     ContextMode,
@@ -73,12 +65,6 @@ ADAPTERS: dict[str, type[Adapter]] = {
     Phase1Adapter.name: Phase1Adapter,
     Phase1K2Adapter.name: Phase1K2Adapter,
     Phase1K3Adapter.name: Phase1K3Adapter,
-    OracleAdapter.name: OracleAdapter,
-    OracleRank1Adapter.name: OracleRank1Adapter,
-    OracleNoThinkAdapter.name: OracleNoThinkAdapter,
-    OracleThinkAdapter.name: OracleThinkAdapter,
-    FullPaperThinkAdapter.name: FullPaperThinkAdapter,
-    PlaceboAdapter.name: PlaceboAdapter,
 }
 
 

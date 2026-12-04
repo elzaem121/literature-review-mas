@@ -282,11 +282,11 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 - [x] Section-aware ingestion (`CHUNKER_VERSION="v2"`, migration `0003_chunk_sections.py`), 3-tier subtractive 32k builder, `includes_text.py` fit-rate check, and offline retrieval screen for Tier-3 fallback + Phase 3 RAG (`CR-R1`, conditional `CR-R2`/`CR-R3`)
 - [x] Diagnostics: calibrate `gpt-oss:20b-ctx32k` (`NO_SELECT=1`), run fast model/thinking diagnostics (`D-E`, `D-F1`, `D-F2`; `--correctness-only` first, then 32k faithfulness on top 1–2)
 - [x] S1 experiments & non-destructive placebo: paired `CX-M+FB` (`TARGET=correctness`), `CD3` placebo before `CX-P3`, fuller `v3` prompt `CX-P3` (`TARGET=complete`), conditional `CX-PF`
-- [ ] Evidence enforcement, decided offline on the reference's saved outputs (`CX7`)
-- [ ] Loop 2 for `missing` fields, only if 3 or more gold fields stay missing with their passage in the prompt
-- [ ] Faithfulness check on 5 unseen papers (with saved PDFs for PyMuPDF `v2` parsing)
-- [ ] Last step of the block: confirm the final faithfulness numbers (baseline against final) once with Claude Sonnet through the CLI, one call per paper (decision 2026-11-29); the chunks leave the machine, so the owner approves it first; confirmed at 80% agreement on the final reference's `found` values
-- [ ] Drift check and explanation notes
+- [x] Evidence enforcement, decided offline on the reference's saved outputs (`CX7` — rejected: drops 7 faithful vs 1 unfaithful, net -6)
+- [x] Loop 2 for `missing` fields, only if 3 or more gold fields stay missing with their passage in the prompt (not triggered: 29/29 found, 0 `not_found`)
+- [x] Faithfulness check on 5 unseen papers (with saved PDFs for PyMuPDF `v2` parsing — `20261204T152950-phase1-1146c11`, 21/22 = 95.5% faithful, 12.7 s/paper)
+- [ ] Last step of the block: confirm the final faithfulness numbers (baseline against final) once with Claude Sonnet through the CLI, one call per paper (decision 2026-11-29); the chunks leave the machine, so the owner approves it first; confirmed at 80% agreement on the final reference's `found` values *(script `eval/harness/confirm.py` built & tested; blocked externally on 2026-12-04 by Claude CLI 403 billing/OAuth error — run `make eval-confirm` once restored)*
+- [x] Drift check and explanation notes (`eval/reports/2b_block_c.md`, `docs/notes/phase2b_explanations.md`, `C9` clean-up)
 
 #### Block D — Models and close
 **Goal:** the model for each role is justified by numbers; end-to-end latency optimised alongside parallel extraction (revisiting the 7B-derived 174.48 s budget if quality justifies it; CG6 moved from Block C, decisions 2026-12-01 and 2026-12-02).

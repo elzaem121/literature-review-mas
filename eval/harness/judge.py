@@ -301,6 +301,8 @@ async def judge_run(
             ]
     correctness: list[Call] = []
     for gold in load_extraction_gold(gold_dir):
+        if gold.paper_key not in extraction:
+            continue
         reported = {r.field: r for r in extraction[gold.paper_key].fields if r.status == "found"}
         correctness += [
             correctness_call(
@@ -316,11 +318,11 @@ async def judge_run(
             if field.field in reported
         ]
     base = run_dir / JUDGMENTS_DIR / judge_id
-    targets: tuple[tuple[str, list[Call]], ...] = (
-        ((CORRECTNESS_FILE, correctness),)
-        if correctness_only
-        else ((FAITHFULNESS_FILE, faithfulness), (CORRECTNESS_FILE, correctness))
-    )
+    targets: list[tuple[str, list[Call]]] = []
+    if not correctness_only:
+        targets.append((FAITHFULNESS_FILE, faithfulness))
+    if correctness or correctness_only:
+        targets.append((CORRECTNESS_FILE, correctness))
     judged = {}
     for name, calls in targets:
         judged[name] = await _judge_file(
@@ -328,7 +330,7 @@ async def judge_run(
         )
     return {
         "faithfulness": len(judged.get(FAITHFULNESS_FILE, {})),
-        "correctness": len(judged[CORRECTNESS_FILE]),
+        "correctness": len(judged.get(CORRECTNESS_FILE, {})),
         "format_failures": sum(
             "format_failure" in j.flags for file in judged.values() for j in file.values()
         ),

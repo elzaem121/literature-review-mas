@@ -29,10 +29,7 @@ class Settings(BaseSettings):
     full_body_max_tokens: int = Field(default=DEFAULT_FULL_BODY_MAX_TOKENS, gt=0)
     full_body_chars_per_token: float = Field(default=DEFAULT_FULL_BODY_CHARS_PER_TOKEN, gt=0)
     retrieval_exclude_references: bool = False
-    extraction_prompt_version: Literal["v2", "v3"] = "v2"
     extraction_reasoning_effort: Literal["none", "low", "medium", "high"] | None = "none"
-    extraction_thinking: bool | None = None
-    extraction_max_tokens: int | None = Field(default=None, gt=0)
     repository_backend: Literal["memory", "postgres"] = "postgres"
     database_url: str | None = None
     openalex_email: str

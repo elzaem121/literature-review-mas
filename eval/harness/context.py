@@ -24,10 +24,7 @@ def require_context(run_dir: Path) -> dict[str, PaperContext]:
     """Read `<run_dir>/context.json`; fail clearly when it is missing."""
     context = load_context(run_dir)
     if context is None:
-        raise ValueError(
-            f"run {run_dir.name} has no {CONTEXT_FILE}; backfill it with "
-            f"`python -m eval.harness.context_tools backfill {run_dir.name}`"
-        )
+        raise ValueError(f"run {run_dir.name} has no {CONTEXT_FILE}")
     return context
 
 
