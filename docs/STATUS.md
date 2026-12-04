@@ -1,15 +1,22 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-03 · state as of commit `8a13fd8` (a commit cannot name its own hash)
+> Last updated: 2026-12-04 · state as of commit `e89e4de` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A`–`D-D`, tolerant `quote_in_chunks` alignment, correctness judge `v3` fix + re-judging + blind audit, Block C extraction redesign + consolidated EGM review resolution, **Step R1** (`v2` section ingestion, migration `0003`, 3-tier 32k builder, `includes_text.py` + `unseen.json`), **Step R2** (`CR-R1` offline verification), **Step R3** (`D-E`/`D-F1`/`D-F2`), and **Step R4 (Part 1: `gpt-oss-20b-ctx32k` Prompt `v3` promotion, `CX-M+FB` keep + defaults promoted, frozen baseline re-judged, and `CD3` non-destructive placebo)** done. Ready for owner review of `CD3` tripwire + drafted extraction Prompt `v3` before running **`CX-P3`** (and conditional `CX-PF`) to finish Step R4. Block A is closed.
+- **Block:** C — Paper reading (runs before Block B; decision 2026-11-29). Scaffolding (`CS`), Evidence fix (`CF`), Oracle diagnostic (`CD1`), extra diagnostics `D-A`–`D-D`, tolerant `quote_in_chunks` alignment, correctness judge `v3` fix + re-judging + blind audit, Block C extraction redesign + consolidated EGM review resolution, **Step R1** (`v2` section ingestion, migration `0003`, 3-tier 32k builder, `includes_text.py` + `unseen.json`), **Step R2** (`CR-R1` offline verification), **Step R3** (`D-E`/`D-F1`/`D-F2`), and **Step R4** (`gpt-oss-20b-ctx32k` Prompt `v3` promotion, `CX-M+FB` keep + defaults promoted, frozen baseline re-judged, `CD3` placebo, `CX-P3` `no change`, `CX-PF` not triggered) done. Ready to start **Step R5** (Block C closing checks: `CX7` offline evidence enforcement, `C8` Loop 2 check, `PAPERS=unseen` 5-paper run, owner-approved Claude Sonnet confirmation). Block A is closed.
 - **Reference run:** `eval/results/20261203T163148-phase1-8a13fd8.json` (`CX-M+FB`, kept 2026-12-03; `keep_threshold: 4`; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
+
+- **Block C Redesign Step R4 (Part 2 — closes Step R4) — Extraction Prompt `v3` (`CX-P3`) & `CX-PF` trigger check** (`docs/designs/phase2b.md`, Part 3 Addendum CR5, row `CX-P3` in `docs/experiments_2b.md`, 2026-12-04):
+  - Recorded owner decisions in `docs/decisions.md` (confirmed `CX-M+FB` `9W/1L` gains under amendment g, settled `CD3` tripwire keeping `keep_threshold = 4` + amendment g, approved domain-generic extraction Prompt `v3`).
+  - Implemented approved Prompt `v3` (`v3`/`v3-full`, 1–3 sentence synthesis, single-block verbatim `quote` anchor, tighter `limitations` excluding prior-work gaps, matching `schemas.py` descriptions) and ran **`CX-P3`** on the cluster (`20261204T144734-phase1-e89e4de`, 100% GPU at 22.2 GB, mean extraction 15.2 s/paper, 0 failed calls, 0 judge format failures), judged with `gpt-oss-20b-ctx32k` Prompt `v3`, and compared with `TARGET=complete`:
+    - `complete` **19/29 (65.5%, +0: 2W/2L)**, `correctness` **26/29 (89.7%, +0: 0W/0L)**, `faithfulness` **29/30 (96.7%, +0: 1W/1L, 30/30 `supported`, 1 `qnic`)**, `found` **29/29 (+0)**, `prompt_recall` **29/29 (+0)**, `evidence` **24/30 (80.0%, +2)**, latency `242 s` (report-only) → **Verdict: `no change`**.
+  - Reverted unkept `v3` prompt/schema code so `src/` stays aligned with the kept `CX-M+FB` reference (`20261203T163148-phase1-8a13fd8`).
+  - Checked conditional **`CX-PF`** trigger (`complete < 10/29` or `>= 2` cross-field synthesis misses): **NOT triggered** (`complete = 19/29`, `0` cross-field synthesis misses across all 10 non-`yes` fields). Ticked the Step R4 checklist item in `docs/plan_v2.md`.
 
 - **Block C Redesign Step R4 (Part 1) — 32k Judge Prompt `v3` promotion, `CX-M+FB` (`keep`), & `CD3` non-destructive placebo** (`docs/designs/phase2b.md`, Part 3 Addendum CR5, rows `CX-M+FB` and `CD3` in `docs/experiments_2b.md`, 2026-12-03):
   - Revised faithfulness judge prompt to **`v3`** (`eval/harness/judge_prompts.py`, SHA `d725892e…`, attempt 2 of 2 allowed by S3 for `gpt-oss-20b-ctx32k`) with explicit verbatim copying instructions, and updated `quote_in_chunks` (`eval/harness/judge.py`) per owner decisions (2026-12-03) to ignore case (`.lower()`) and accept multi-span spliced quotes when all spans match verbatim or `>= 50%` of non-empty spans match verbatim with at least one matched span `>= 20` squashed chars (single-span quotes stay 100% strict; 0 flips on `calibration_v1` `16k`/`32k` and `CF` Ref).
@@ -104,13 +111,12 @@
 
 ## Next step
 
-- Owner reviews the `CD3` `correctness` guard tripwire (`-3` uncalibrated judge noise; confirm `keep_threshold = 4` vs `3` for `TARGET=complete`), the `CX-M+FB` flipped `correctness` fields (`9W/1L`, amendment g), and the agent-drafted domain-generic extraction **Prompt `v3`** (`extraction.py` + `schemas.py:30`), then run **`CX-P3`** (`TARGET=complete`) and conditional **`CX-PF`** (only if triggered) to finish Step R4 (`docs/designs/phase2b.md`, Part 3 Addendum CR5).
-- The owner runs `make eval-sync` to back up the Step R4 outputs (`20261203T163148-phase1-8a13fd8`, `20261203T171202-placebo-8a13fd8`, `gpt-oss-20b-ctx32k` Prompt `v3` calibration/repeat and re-judged `CF`/`Baseline`/`D-F1` verdicts) in `EVAL_DATA_DIR`.
+- Start **Step R5 — Block C closing checks** (`docs/designs/phase2b.md`, Part 3 Addendum CR6): `CX7` offline evidence enforcement (`C6`), `C8` Loop 2 trigger check, `PAPERS=unseen` 5-paper faithfulness run (`C7`), and owner-approved Claude Sonnet CLI confirmation (`eval/harness/confirm.py`, `>= 80%`).
+- The owner runs `make eval-sync` to back up the Step R4 outputs (`20261203T163148-phase1-8a13fd8`, `20261203T171202-placebo-8a13fd8`, `20261204T144734-phase1-e89e4de`, and `gpt-oss-20b-ctx32k` Prompt `v3` calibration/judgments) in `EVAL_DATA_DIR`.
 
 ## Open decisions
 
-- **`CD3` `correctness` guard tripwire & `keep_threshold` before `CX-P3`:** `CD3` moved `correctness` by `-3` (0W/3L, all 3 uncalibrated judge noise on nearly identical extractions) and `complete` by `-2` (2W/4L); `keep_threshold` is currently set to `4` (`max_movement + 1`). Owner records tripwire response (and confirms `keep_threshold = 4` vs `3`) and approves drafted extraction Prompt `v3` before running `CX-P3`.
-- The Sonnet confirmation sends chunks off the machine; the owner approves it when it runs. Optional: label `calibration_v2` (backlog #48).
+- The Sonnet confirmation in Step R5 sends chunks off the machine; the owner approves it when it runs. Optional: label `calibration_v2` (backlog #48).
 
 ## Blockers
 
