@@ -11,7 +11,8 @@
 
 ## Last finished step
 
-- **Block B Step B4 — code for `BX-SC1` (per-criterion screening, prompt `v2`, `uncertain` downstream #37), cluster run pending** (`docs/designs/phase2b.md` Part 4 B4, 2026-12-05):
+- **Block B Step B4 — `BX-SC1` run: `reject`** (run `20261205T210315-phase1-b9d8c11`, commit `b9d8c11`, 2026-12-05): `screening_exclude` +11 (12W/1L, 19/36) but `screening_include` 0W/11L: include gate FAIL (10 gold includes `exclude`, 1 `failed`, 1 `uncertain`) and failed-calls gate FAIL (2 vs 0). 9 of the 10 excluded includes come from check `I4` marked `not_met` (6 times on a negated criterion, 3 times with "not stated" evidence); 1 from `E5` (review). Prompt `v2` stays off; reference unchanged. Details in row `BX-SC1`. `BX-SC2` waits for the owner.
+- **Block B Step B4 — code for `BX-SC1` (per-criterion screening, prompt `v2`, `uncertain` downstream #37)** (`docs/designs/phase2b.md` Part 4 B4, 2026-12-05):
   - `screening_prompt_version` setting (`v1` default); `PaperScreeningResponseV2` (checks first, no `decision`), `derive_screening_decision` (a skipped criterion is `unclear`), prompt `v2` with numbered criteria `I1..`/`E1..` and the `not_met` = explicit contradiction wording; `screen_papers` takes `Sequence[str] | str`; `screenings.criterion_checks` and `prompt_version` follow the active version; the eval `ScreeningRecord` carries `criterion_checks`.
   - `#37`: `document_processing_node` and `extraction_node` take `included_papers` and `uncertain_papers`, tag each entry `screening_decision`; the UI table has a `Screening` column. This changes the fake run (the uncertain fixture paper is now extracted): `golden_run.json` regenerated (additions only), counts in `test_fake_pipeline.py`, `test_duplicate_doi.py`, `test_duplicate_run.py`, `test_restart.py` updated.
   - `make test` 757 passed, `make integration` 28 passed, `ruff check` and `ruff format --check` clean. Reading rule for the run recorded in `docs/decisions.md` before the run.
@@ -156,7 +157,7 @@
 
 ## Next step
 
-- **Step B4 (Block B), run and verdict** per `docs/designs/phase2b.md` Part 4: screening experiment `BX-SC1` (per-criterion output, prompt `v2`, `uncertain` papers downstream, #37). Watch the include-bias margin (0) when spot-checking new papers (#43).
+- **Owner decision on `BX-SC2`** (one prompt `v2` revision: fix negated criteria and `not_met` on missing information; also the 2 schema-validation failures). Then Step B5. Original B4 text: per `docs/designs/phase2b.md` Part 4: screening experiment `BX-SC1` (per-criterion output, prompt `v2`, `uncertain` papers downstream, #37). Watch the include-bias margin (0) when spot-checking new papers (#43).
 - The owner runs `make eval-sync` to back up the Step R4/R5 outputs and the B3 run `20261205T133606-phase1-1dbfcd8` and the Sonnet confirmation judgments (`judgments/claude-sonnet-5-5/`) (`20261203T163148-phase1-8a13fd8-enforced`, `20261204T152950-phase1-1146c11`) in `EVAL_DATA_DIR`.
 
 ## Open decisions
