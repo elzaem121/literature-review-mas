@@ -353,3 +353,64 @@ def test_resolve_run_judge_preserves_legacy_selected_sha_and_validates_explicit_
 
     with pytest.raises(ValueError, match="unknown judge"):
         resolve_run_judge("bogus-judge", judge_file=judge_file, calibration_dir=cal_dir)
+
+
+def _second_run(run_dir: Path, name: str) -> Path:
+    """A copy of the fixture run under a later id in the same outputs folder, with no judgments."""
+    later = run_dir.parent / name
+    shutil.copytree(FIXTURES / "runs" / "complete", later)
+    return later
+
+
+def test_a_later_run_with_identical_outputs_reuses_the_earlier_verdicts_without_calls(
+    run_dir: Path,
+):
+    run(judge_run(run_dir, GOLD_DIR, FakeJudge(quote="x"), JUDGE_ID))
+    later = _second_run(run_dir, "zzz-later")
+    judge = FakeJudge()
+
+    counts = run(judge_run(later, GOLD_DIR, judge, JUDGE_ID))
+
+    assert judge.calls == []
+    assert counts["faithfulness"] == 5
+    for name in ("faithfulness.json", "correctness.json"):
+        first = load_judgments(run_dir / "judgments" / JUDGE_ID / name)
+        copied = load_judgments(later / "judgments" / JUDGE_ID / name)
+        assert {k: j.verdict for k, j in copied.items()} == {k: j.verdict for k, j in first.items()}
+
+
+def test_the_earliest_verdict_wins_over_a_later_run_that_judged_the_same_input_again(
+    run_dir: Path,
+):
+    run(judge_run(run_dir, GOLD_DIR, FakeJudge(quote="first"), JUDGE_ID))
+    later = _second_run(run_dir, "zzz-later")
+    isolated = run_dir.parent / "elsewhere" / "zzz-later"
+    shutil.copytree(later, isolated)
+    run(judge_run(isolated, GOLD_DIR, FakeJudge(quote="rolled again"), JUDGE_ID))
+    shutil.copytree(isolated / "judgments", later / "judgments")
+
+    run(judge_run(later, GOLD_DIR, FakeJudge(quote="third"), JUDGE_ID))
+
+    kept = load_judgments(later / "judgments" / JUDGE_ID / "faithfulness.json")
+    assert {j.verdict.support_quote for j in kept.values()} == {"first"}
+
+
+def test_a_changed_value_or_context_or_identity_is_judged_again_and_labels_follow_the_call(
+    run_dir: Path,
+):
+    run(judge_run(run_dir, GOLD_DIR, FakeJudge(), JUDGE_ID))
+    later = _second_run(run_dir, "zzz-later")
+    context = json.loads((later / "context.json").read_text(encoding="utf-8"))
+    first_paper = next(iter(context))
+    context[first_paper]["blocks"][0]["text"] += " changed"
+    (later / "context.json").write_text(json.dumps(context), encoding="utf-8")
+    judge = FakeJudge()
+
+    run(judge_run(later, GOLD_DIR, judge, JUDGE_ID))
+    other_identity = FakeJudge()
+    other_identity.identity = "another"
+    run(judge_run(later, GOLD_DIR, other_identity, JUDGE_ID, repeat=True))
+
+    changed = [c for c in judge.calls if c[2] is FaithfulnessVerdict]
+    assert 0 < len(changed) < 5
+    assert len(other_identity.calls) == 10

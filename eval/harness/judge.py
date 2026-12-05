@@ -224,7 +224,10 @@ async def run_calls(
     judgments: dict[str, Judgment] = {}
     for call in calls:
         if call.key in stored:
-            judgments[call.key] = _reflagged(stored[call.key], call.chunks)
+            # Content-addressed key: the verdict is reused, the labels are this call's
+            judgments[call.key] = _reflagged(stored[call.key], call.chunks).model_copy(
+                update={"paper_key": call.paper_key, "field": call.field, "value": call.value}
+            )
             continue
         verdict = await judge.judge(call.system, call.user, call.schema)
         judgments[call.key] = Judgment(
@@ -252,12 +255,32 @@ def save_judgments(path: Path, judgments: dict[str, Judgment]) -> None:
     write_json(path, JUDGMENTS_TYPE.dump_python(judgments, mode="json"))
 
 
+def earlier_judgments(runs_dir: Path, judge_id: str, file_name: str) -> dict[str, Judgment]:
+    """Every stored judgment of one judge and kind across all runs; the earliest run's verdict wins.
+
+    Keys hold the judge identity, prompt SHA, field, value and the exact context (or gold), so a
+    byte-identical input in a later run reuses the verdict of the first run that judged it.
+    """
+    found: dict[str, Judgment] = {}
+    for run_path in sorted(runs_dir.iterdir()) if runs_dir.is_dir() else []:
+        for key, judgment in load_judgments(
+            run_path / JUDGMENTS_DIR / judge_id / file_name
+        ).items():
+            found.setdefault(key, judgment)
+    return found
+
+
 async def _judge_file(
-    judge: Judge, calls: list[Call], path: Path, repeat_path: Path, repeat: bool
+    judge: Judge,
+    calls: list[Call],
+    path: Path,
+    repeat_path: Path,
+    repeat: bool,
+    stored: dict[str, Judgment],
 ) -> dict[str, Judgment]:
     """Judge the calls into one file; `repeat` ignores stored verdicts and writes elsewhere."""
     target = repeat_path if repeat else path
-    stored = {} if repeat else load_judgments(path)
+    stored = {} if repeat else stored
     judgments = await run_calls(judge, calls, stored, lambda done: save_judgments(target, done))
     save_judgments(target, judgments)
     return judgments
@@ -326,7 +349,12 @@ async def judge_run(
     judged = {}
     for name, calls in targets:
         judged[name] = await _judge_file(
-            judge, calls, base / name, base / REPEAT_DIR / name, repeat
+            judge,
+            calls,
+            base / name,
+            base / REPEAT_DIR / name,
+            repeat,
+            earlier_judgments(run_dir.parent, judge_id, name),
         )
     return {
         "faithfulness": len(judged.get(FAITHFULNESS_FILE, {})),
@@ -392,7 +420,9 @@ async def calibrate(
     ]
     first_path = _judgments_file(paths, judge_id, sha)
     repeat_path = first_path.parent / REPEAT_DIR / first_path.name
-    judged = await _judge_file(judge, calls, first_path, repeat_path, repeat)
+    judged = await _judge_file(
+        judge, calls, first_path, repeat_path, repeat, load_judgments(first_path)
+    )
     result = agreement(labels, {call.paper_key: judged[call.key] for call in calls}, key)
     if repeat:
         stored = load_judgments(first_path)

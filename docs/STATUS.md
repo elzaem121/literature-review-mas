@@ -1,7 +1,7 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-05 · state as of commit `1dbfcd8` (a commit cannot name its own hash)
+> Last updated: 2026-12-05 · state as of commit `871d6be` (a commit cannot name its own hash)
 
 ## Phase and block
 
@@ -11,12 +11,17 @@
 
 ## Last finished step
 
+- **Backlog #59 — content-addressed judge cache across runs** (`eval/harness/judge.py`, 2026-12-05, owner instruction: keep B3):
+  - The call keys were already content-addressed (judge id, identity, prompt SHA, field, value and the exact chunks; for correctness the gold value and quote). The gap was scope: only the run's own `judgments/` file was read, so every new run re-rolled the judge. `earlier_judgments` now reads that judge's files from all runs under `outputs/`, and the earliest run's verdict wins; reused verdicts get the call's `paper_key`, `field` and `value`, and their flags are derived again. `--repeat` and calibration keep their own behaviour.
+  - **B3 re-judged (`make eval-judge`, 0 calls), re-scored, `eval-compare FIX=1` against `20261203T163148-phase1-8a13fd8`: 0 wins and 0 losses on every metric, include and failed-calls gates pass, verdict `accept fix`.** The earlier re-rolled verdicts of this run are replaced by the reference's. Reference unchanged (a fix; no `keep` row, so `test_reference_sync` still holds).
+  - 3 new tests in `test_judge.py` (later run reuses with no call; earliest verdict wins; changed context or identity is judged again and labels follow the call). `make test` 734 passed, `ruff check` and `ruff format --check` clean. Decision row added; backlog #59 closed; `eval/README.md` updated.
+
 - **Block B Step B3 — ingestion fixes (#40 PDF fallback, #34, #35)** (`docs/designs/phase2b.md` Part 4 B3, 2026-12-05):
   - **#40:** `get_openalex_pdf_candidates` (best OA location, location PDFs with repository hosts first, OA URL, landing pages; replaces `get_openalex_pdf_url`), `%PDF-` check on download and cache, `citation_pdf_url` read with `html.parser` and followed once, http(s) only, 5 redirects, 50 MB / 2 MB caps, browser headers; `fetch_pdf` tries the stored URL, then up to 5 other candidates.
   - **BG3 (`python -m eval.gold_build.check_pdfs`, fresh temp dir): 17/22 gold includes retrievable — goal > 15/22 MET.** Rescue per stage: own URL `15`, other OpenAlex locations `1` (`W4393320957`, escholarship), `citation_pdf_url` `1` (`W7116046191`, a repository page), failed `5` (t1 `W3088040135`, `W3115830797`, `W4284884960`, `W4403274833`; t3 `W4221154976`). Per topic: t1 6/11, t2 9/9, t3 1/2. One attempt from one machine, as in the baseline; a repeat may differ.
   - **#34:** a paper without `openalex_id` is skipped as `Not Available` on both dict levels; the run no longer crashes. **#35:** `upsert_paper` merges the matched rows (a `chunked` row survives, else the oldest), re-points `screenings` and `extractions`, fills gaps, frees the DOI before writing it; the in-memory repository keeps monotonic ids. The chunk re-pointing in the design is not needed (a `chunked` row sorts first) — noted in the design.
   - **Duplicate extraction:** the #35 merge did **not** stop it. Two included entries with one DOI share a `paper_id` and were both extracted (the fixture pair `W9000000001` / `W9000000005` was, twice per run). Fixed with a small change: `extraction_node` skips a `paper_id` it already extracted. Effect: the fake end-to-end run now yields 1 extracted paper, not 2; `golden_run.json` regenerated (60 deleted lines, nothing added), and the counts in `test_fake_pipeline.py`, `test_duplicate_run.py` and `test_restart.py` updated.
-  - **Cluster check (`20261205T133606-phase1-1dbfcd8`, current settings, then `make eval-judge`):** `eval-compare FIX=1` against `20261203T163148-phase1-8a13fd8` printed **reject (fix)**: `faithfulness` -2 (0W/2L), `correctness` -2 (0W/2L), `complete` 1W/2L; `extraction_found` 29/29 (+0), `prompt_recall` +0, screening +0, include gate pass, 0 failed calls, latency 227 s (report-only). **This is judge noise, not a regression:** `context.json` and `extraction.json` are byte-identical to the reference, and the eval adapter never calls `fetch_pdf`, `upsert_paper` or `extraction_node`, so no step of B3 can change what the judge sees. The flips are 4 correctness verdicts, 1 faithfulness verdict (`W4405090304:dataset` supported to partial) and 1 `quote_not_in_context` flag (`W7127576860:dataset`, the judge rewrote its quote). I did not re-judge to get a better roll. Reference unchanged. Backlog #59 records that `eval-compare FIX=1` cannot tell this case apart.
+  - **Cluster check (`20261205T133606-phase1-1dbfcd8`, current settings, then `make eval-judge`):** `eval-compare FIX=1` against `20261203T163148-phase1-8a13fd8` printed **reject (fix)** at first (now `accept fix`, see the #59 entry above): `faithfulness` -2 (0W/2L), `correctness` -2 (0W/2L), `complete` 1W/2L; `extraction_found` 29/29 (+0), `prompt_recall` +0, screening +0, include gate pass, 0 failed calls, latency 227 s (report-only). **This is judge noise, not a regression:** `context.json` and `extraction.json` are byte-identical to the reference, and the eval adapter never calls `fetch_pdf`, `upsert_paper` or `extraction_node`, so no step of B3 can change what the judge sees. The flips are 4 correctness verdicts, 1 faithfulness verdict (`W4405090304:dataset` supported to partial) and 1 `quote_not_in_context` flag (`W7127576860:dataset`, the judge rewrote its quote). I did not re-judge to get a better roll. Reference unchanged. Backlog #59 records that `eval-compare FIX=1` cannot tell this case apart.
   - `make test` 731 passed, `make integration` 28 passed (2 new #35 tests), `ruff check` and `ruff format --check` clean. New tests: `test_pdf_download.py` (14), `eval/test_check_pdfs.py` (6), 4 in `test_ingestion_node.py`, 1 in `test_extraction_node.py`, 2 each in `test_memory_repository.py` and `test_repository.py`. Backlog #34, #35, #40 closed; `docs/plan_v2.md` box ticked; `docs/architecture.md`, `docs/findings.md` (F4), `eval/README.md`, row `B3` in `docs/experiments_2b.md` updated.
 
 - **Block B Step B2 — persistence (`screenings` and `extractions`, migration `0004`) and `store_node`** (`docs/designs/phase2b.md` Part 4 B2, 2026-12-05):
@@ -151,7 +156,6 @@
 
 ## Open decisions
 
-- **Owner:** B3's `eval-compare FIX=1` verdict is `reject (fix)` on judge noise alone (see Last finished step). I committed B3 anyway, because it is a fix with no change in what the eval measures. Confirm that, or tell me to treat the rule literally and revert.
 - Optional: label `calibration_v2` (backlog #48).
 
 ## Blockers

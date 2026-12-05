@@ -382,6 +382,114 @@
     "retrieval_extraction_per_paper_s": 16.620120562341373
   },
   "latency_budget_s": 224.61732742029002,
+  "faithfulness": {
+    "pooled": {
+      "k": 29,
+      "n": 30,
+      "rate": 0.9666666666666667
+    },
+    "fields": {
+      "method": {
+        "k": 6,
+        "n": 6,
+        "rate": 1.0
+      },
+      "dataset": {
+        "k": 6,
+        "n": 6,
+        "rate": 1.0
+      },
+      "task": {
+        "k": 6,
+        "n": 6,
+        "rate": 1.0
+      },
+      "main_findings": {
+        "k": 6,
+        "n": 6,
+        "rate": 1.0
+      },
+      "limitations": {
+        "k": 5,
+        "n": 6,
+        "rate": 0.8333333333333334
+      }
+    },
+    "format_failures": 0,
+    "judge_id": "gpt-oss-20b-ctx32k",
+    "quote_not_in_context": 0
+  },
+  "correctness": {
+    "pooled": {
+      "k": 26,
+      "n": 29,
+      "rate": 0.896551724137931
+    },
+    "fields": {
+      "method": {
+        "k": 6,
+        "n": 6,
+        "rate": 1.0
+      },
+      "dataset": {
+        "k": 5,
+        "n": 6,
+        "rate": 0.8333333333333334
+      },
+      "task": {
+        "k": 5,
+        "n": 6,
+        "rate": 0.8333333333333334
+      },
+      "main_findings": {
+        "k": 6,
+        "n": 6,
+        "rate": 1.0
+      },
+      "limitations": {
+        "k": 4,
+        "n": 5,
+        "rate": 0.8
+      }
+    },
+    "format_failures": 0,
+    "complete": {
+      "pooled": {
+        "k": 19,
+        "n": 29,
+        "rate": 0.6551724137931034
+      },
+      "fields": {
+        "method": {
+          "k": 4,
+          "n": 6,
+          "rate": 0.6666666666666666
+        },
+        "dataset": {
+          "k": 2,
+          "n": 6,
+          "rate": 0.3333333333333333
+        },
+        "task": {
+          "k": 3,
+          "n": 6,
+          "rate": 0.5
+        },
+        "main_findings": {
+          "k": 6,
+          "n": 6,
+          "rate": 1.0
+        },
+        "limitations": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8
+        }
+      }
+    },
+    "judge_id": "gpt-oss-20b-ctx32k",
+    "calibrated": false
+  },
   "context": {
     "prompt_recall": {
       "fields": {
