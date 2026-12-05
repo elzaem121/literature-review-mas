@@ -11,7 +11,9 @@
 
 ## Last finished step
 
-- **Block B Step B4 — `BX-SC2`: `reject`** (run `20261205T213021-phase1-ffe18e5`, commit `ffe18e5`): `screening_exclude` +7 (8W/1L), `screening_include` 0W/7L; include gate FAIL (7 excluded, 5 uncertain), failed-calls gate FAIL (1 vs 0). The safeguard moved 4 "not stated" `I4` cases to `uncertain`; the negated `I4` still fails on 6 gold includes. `make test` 768 passed. `BX-SC3` rule recorded; run pending.
+- **Block B Step B4 — `BX-SC3`: `reject`, by the include gate only** (run `20261205T213915-phase1-cb446f2`, `qwen3.6:35b-a3b-ctx32k` thinking off, prompt `v2` + safeguard): `screening_exclude` **+15** (16W/1L, 23/36), `screening_include` 0W/2L; include gate FAIL (2 gold includes `exclude`, **7** `uncertain` > 3); failed calls 0; 18 papers `uncertain` in total; screening 341 s/338 s per pass (7B about 180 s). Reference, default prompt `v1`, default model and plan box unchanged. Finding F15. All three B4 experiments rejected; the open question for the owner is in "Next step".
+
+- **Block B Step B4 — `BX-SC2`: `reject`** (run `20261205T213021-phase1-ffe18e5`, commit `ffe18e5`): `screening_exclude` +7 (8W/1L), `screening_include` 0W/7L; include gate FAIL (7 excluded, 5 uncertain), failed-calls gate FAIL (1 vs 0). The safeguard moved 4 "not stated" `I4` cases to `uncertain`; the negated `I4` still fails on 6 gold includes. `make test` 768 passed. 
 
 - **Block B Step B4 — `BX-SC1` run: `reject`** (run `20261205T210315-phase1-b9d8c11`, commit `b9d8c11`, 2026-12-05): `screening_exclude` +11 (12W/1L, 19/36) but `screening_include` 0W/11L: include gate FAIL (10 gold includes `exclude`, 1 `failed`, 1 `uncertain`) and failed-calls gate FAIL (2 vs 0). 9 of the 10 excluded includes come from check `I4` marked `not_met` (6 times on a negated criterion, 3 times with "not stated" evidence); 1 from `E5` (review). Prompt `v2` stays off; reference unchanged. Details in row `BX-SC1`. `BX-SC2` waits for the owner.
 - **Block B Step B4 — code for `BX-SC1` (per-criterion screening, prompt `v2`, `uncertain` downstream #37)** (`docs/designs/phase2b.md` Part 4 B4, 2026-12-05):
@@ -159,7 +161,7 @@
 
 ## Next step
 
-- **Owner decision on `BX-SC2`** (one prompt `v2` revision: fix negated criteria and `not_met` on missing information; also the 2 schema-validation failures). Then Step B5. Original B4 text: per `docs/designs/phase2b.md` Part 4: screening experiment `BX-SC1` (per-criterion output, prompt `v2`, `uncertain` papers downstream, #37). Watch the include-bias margin (0) when spot-checking new papers (#43).
+- **Owner decision on how Block B closes screening** (BG4 is not met: three rejected runs, F15), then Step B5. B4 text: per `docs/designs/phase2b.md` Part 4: screening experiment `BX-SC1` (per-criterion output, prompt `v2`, `uncertain` papers downstream, #37). Watch the include-bias margin (0) when spot-checking new papers (#43).
 - The owner runs `make eval-sync` to back up the Step R4/R5 outputs and the B3 run `20261205T133606-phase1-1dbfcd8` and the Sonnet confirmation judgments (`judgments/claude-sonnet-5-5/`) (`20261203T163148-phase1-8a13fd8-enforced`, `20261204T152950-phase1-1146c11`) in `EVAL_DATA_DIR`.
 
 ## Open decisions
