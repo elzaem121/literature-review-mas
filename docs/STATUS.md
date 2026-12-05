@@ -11,7 +11,7 @@
 
 ## Last finished step
 
-- **Block B Step B4 — `BX-SC2` code (prompt `v2` revised, evidence safeguard, `screening_reasoning_effort` setting for `BX-SC3`)**: reading rule in `docs/decisions.md`; `make test` 768 passed; run pending.
+- **Block B Step B4 — `BX-SC2`: `reject`** (run `20261205T213021-phase1-ffe18e5`, commit `ffe18e5`): `screening_exclude` +7 (8W/1L), `screening_include` 0W/7L; include gate FAIL (7 excluded, 5 uncertain), failed-calls gate FAIL (1 vs 0). The safeguard moved 4 "not stated" `I4` cases to `uncertain`; the negated `I4` still fails on 6 gold includes. `make test` 768 passed. `BX-SC3` rule recorded; run pending.
 
 - **Block B Step B4 — `BX-SC1` run: `reject`** (run `20261205T210315-phase1-b9d8c11`, commit `b9d8c11`, 2026-12-05): `screening_exclude` +11 (12W/1L, 19/36) but `screening_include` 0W/11L: include gate FAIL (10 gold includes `exclude`, 1 `failed`, 1 `uncertain`) and failed-calls gate FAIL (2 vs 0). 9 of the 10 excluded includes come from check `I4` marked `not_met` (6 times on a negated criterion, 3 times with "not stated" evidence); 1 from `E5` (review). Prompt `v2` stays off; reference unchanged. Details in row `BX-SC1`. `BX-SC2` waits for the owner.
 - **Block B Step B4 — code for `BX-SC1` (per-criterion screening, prompt `v2`, `uncertain` downstream #37)** (`docs/designs/phase2b.md` Part 4 B4, 2026-12-05):
