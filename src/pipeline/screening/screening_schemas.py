@@ -1,5 +1,6 @@
+from collections.abc import Sequence
 from enum import Enum
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -74,6 +75,51 @@ class SearchAgentOutput(BaseModel):
     papers: List[ResearchPaper] = Field(default_factory=list)
 
 
+class InclusionCheck(BaseModel):
+    """The model's verdict on one numbered inclusion criterion."""
+
+    criterion_id: str = Field(..., description="The criterion's id, e.g. I1.")
+    status: Literal["met", "not_met", "unclear"]
+    evidence: str = Field(..., description="A brief phrase from the title/abstract.")
+
+
+class ExclusionCheck(BaseModel):
+    """The model's verdict on one numbered exclusion criterion."""
+
+    criterion_id: str = Field(..., description="The criterion's id, e.g. E1.")
+    status: Literal["triggered", "not_triggered", "unclear"]
+    evidence: str = Field(..., description="A brief phrase from the title/abstract.")
+
+
+def derive_screening_decision(
+    inclusion_checks: Sequence[InclusionCheck],
+    exclusion_checks: Sequence[ExclusionCheck],
+    *,
+    expected_inclusions: int,
+    expected_exclusions: int,
+) -> ScreeningDecision:
+    """Derive the decision from the checks; a criterion the model skipped counts as unclear."""
+    inclusion = _status_by_id(inclusion_checks, "I", expected_inclusions)
+    exclusion = _status_by_id(exclusion_checks, "E", expected_exclusions)
+    if "not_met" in inclusion.values() or "triggered" in exclusion.values():
+        return ScreeningDecision.EXCLUDE
+    if not inclusion and not exclusion:
+        return ScreeningDecision.UNCERTAIN
+    all_met = all(status == "met" for status in inclusion.values())
+    none_triggered = all(status == "not_triggered" for status in exclusion.values())
+    return ScreeningDecision.INCLUDE if all_met and none_triggered else ScreeningDecision.UNCERTAIN
+
+
+def _status_by_id(
+    checks: Sequence[InclusionCheck | ExclusionCheck], prefix: str, expected: int
+) -> dict[str, str]:
+    """Map each expected id (I1..In or E1..Em) to its first reported status, else unclear."""
+    reported: dict[str, str] = {}
+    for check in checks:
+        reported.setdefault(check.criterion_id.strip().upper(), check.status)
+    return {f"{prefix}{n}": reported.get(f"{prefix}{n}", "unclear") for n in range(1, expected + 1)}
+
+
 class PaperScreeningResult(BaseModel):
     """
     Structured LLM decision for a single paper.
@@ -93,6 +139,26 @@ class PaperScreeningResult(BaseModel):
     reasoning: str = Field(
         ..., description="Short evidence-based explanation using only title/abstract/metadata."
     )
+    inclusion_checks: Optional[List[InclusionCheck]] = Field(
+        default=None, description="Per-criterion verdicts (prompt v2 only)."
+    )
+    exclusion_checks: Optional[List[ExclusionCheck]] = Field(
+        default=None, description="Per-criterion verdicts (prompt v2 only)."
+    )
+
+
+class PaperScreeningResponseV2(BaseModel):
+    """Prompt v2 LLM answer: per-criterion checks first; the decision is derived in Python."""
+
+    inclusion_checks: List[InclusionCheck]
+    exclusion_checks: List[ExclusionCheck]
+    reasoning: str = Field(
+        ..., description="Short evidence-based explanation using only title/abstract/metadata."
+    )
+    confidence_score: int = Field(
+        ..., ge=1, le=10, description="Confidence in the checks from 1 to 10."
+    )
+    relevance_score: int = Field(..., ge=1, le=10, description="Topic relevance from 1 to 10.")
 
 
 class ScreenedPaper(BaseModel):

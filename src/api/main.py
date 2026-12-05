@@ -49,7 +49,7 @@ def build_provenance() -> dict[str, Any]:
         },
         "prompt_versions": {
             "search": search_prompts.PROMPT_VERSION,
-            "screening": screening_prompts.PROMPT_VERSION,
+            "screening": screening_prompts.active_prompt_version(),
             "extraction": extraction_prompts.PROMPT_VERSION,
         },
         "profile": settings.profile,

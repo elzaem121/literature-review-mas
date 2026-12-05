@@ -42,8 +42,15 @@ def test_full_fake_run_completes_with_the_v1_state_shape(final_state):
         "uncertain_papers": 1,
         "failed_papers": 1,
     }
-    # The two included records share a DOI: one library paper, extracted once
-    assert len(final_state["extracted_papers"]) == 1
+    # The two included records share a DOI: one library paper, extracted once; the uncertain
+    # paper goes downstream too (#37) and keeps its tag
+    assert [
+        (entry["paper"]["title"], entry["screening_decision"])
+        for entry in final_state["extracted_papers"]
+    ] == [
+        (buckets["included_papers"][0]["paper"]["title"], "include"),
+        (buckets["uncertain_papers"][0]["paper"]["title"], "uncertain"),
+    ]
     for paper in buckets["included_papers"]:
         assert paper["paper"]["pdf_status"] == "Downloaded"
         assert paper["context_mode"] == "full"

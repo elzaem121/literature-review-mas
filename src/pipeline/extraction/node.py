@@ -16,6 +16,7 @@ from src.llm.tracing import traceable_stage
 from src.pipeline.extraction.evidence import has_evidence
 from src.pipeline.extraction.schemas import SCORED_FIELDS, ExtractedField, ExtractedPaperInfo
 from src.pipeline.ingestion.chunking import CHUNKER_VERSION
+from src.pipeline.screening.screening_schemas import ScreeningDecision
 
 
 def _verify_evidence(
@@ -84,16 +85,22 @@ async def extraction_node(state: dict) -> dict:
 
     research_question = state.get("research_question", "")
 
-    # 1. Retrieve only the papers accepted from the Screening phase
+    # 1. Retrieve the papers the Screening phase sent downstream
     screening_results = state.get("screening_results", {})
 
-    included_papers = screening_results.get("included_papers", [])
+    candidates = [
+        (paper, ScreeningDecision.INCLUDE.value)
+        for paper in screening_results.get("included_papers", [])
+    ] + [
+        (paper, ScreeningDecision.UNCERTAIN.value)
+        for paper in screening_results.get("uncertain_papers", [])
+    ]
 
     results = []
     extracted_ids: set[int] = set()
 
-    # 2. Iterate through the accepted papers and extract data
-    for paper in included_papers:
+    # 2. Iterate through the included and uncertain papers (#37) and extract data
+    for paper, decision in candidates:
         paper_info = paper.get("paper", paper)
 
         if "pdf_path" not in paper and "pdf_path" not in paper_info:
@@ -127,6 +134,7 @@ async def extraction_node(state: dict) -> dict:
             paper_id=paper_id,
             openalex_id=paper_info.get("openalex_id"),
             context_mode=mode,
+            screening_decision=decision,
             model=get_settings().extraction_model,
             prompt_version=FULL_PROMPT_VERSION if mode == "full" else PROMPT_VERSION,
             chunker_version=CHUNKER_VERSION,

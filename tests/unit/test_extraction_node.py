@@ -69,6 +69,7 @@ def test_canned_extraction_round_trips_into_the_state_shape_with_verified_eviden
             "paper_id": None,
             "openalex_id": None,
             "context_mode": "fields",
+            "screening_decision": "include",
             "model": get_settings().extraction_model,
             "prompt_version": "v2",
             "chunker_version": CHUNKER_VERSION,
@@ -217,3 +218,25 @@ def test_a_paper_id_seen_twice_is_extracted_once():
         ("First record", 7),
         ("Other paper", 8),
     ]
+
+
+def test_uncertain_papers_with_a_pdf_are_extracted_and_tagged():
+    state = {
+        "research_question": "RQ",
+        "screening_results": {
+            "included_papers": [
+                _included("Included", pdf_path="a.pdf", context_blocks=BLOCKS, paper_id=1)
+            ],
+            "uncertain_papers": [
+                _included("Uncertain", pdf_path="b.pdf", context_blocks=BLOCKS, paper_id=2),
+                _included("Uncertain without PDF"),
+            ],
+        },
+    }
+
+    result = asyncio.run(extraction_node(state))
+
+    assert [
+        (entry["paper"]["title"], entry["screening_decision"])
+        for entry in result["extracted_papers"]
+    ] == [("Included", "include"), ("Uncertain", "uncertain")]

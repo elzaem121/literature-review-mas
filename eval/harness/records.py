@@ -39,6 +39,7 @@ class ScreeningRecord(BaseModel):
     reasoning: str = ""
     matched_inclusion: list[str] = Field(default_factory=list)
     matched_exclusion: list[str] = Field(default_factory=list)
+    criterion_checks: dict[str, Any] | None = None
 
 
 class RetrievedChunk(BaseModel):

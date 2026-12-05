@@ -65,7 +65,8 @@ def test_the_same_review_twice_keeps_one_paper_and_one_chunk_set(
     paper_ids, chunks = library_after_first
     assert first["current_step"] == second["current_step"] == "completed"
     assert len(paper_ids) == 4  # every screened paper is stored once; the merged pair counts once
-    assert len({paper_id for _, paper_id, _ in chunks}) == 1  # only the included paper has chunks
+    # the included paper and the uncertain one (#37) have chunks
+    assert len({paper_id for _, paper_id, _ in chunks}) == 2
     assert chunks, "the first run stored no chunks"
     assert _library(sessions) == library_after_first  # same rows, same chunk ids: nothing rebuilt
     assert len(downloads) == downloads_after_first
@@ -77,8 +78,8 @@ def test_the_same_review_twice_keeps_one_paper_and_one_chunk_set(
     with sessions() as session:
         assert session.scalar(select(func.count()).select_from(Screening)) == 2 * 5
         assert (
-            session.scalar(select(func.count()).select_from(Extraction)) == 2 * 1 * 6
-        )  # runs x extracted papers (the two included entries share a DOI) x fields
+            session.scalar(select(func.count()).select_from(Extraction)) == 2 * 2 * 6
+        )  # runs x extracted papers (two included entries share a DOI, plus one uncertain) x fields
         extraction_papers = set(session.scalars(select(Extraction.paper_id)))
-    assert len(extraction_papers) == 1
-    assert len(repository.list_latest_extractions(extraction_papers.pop())) == 6
+    assert len(extraction_papers) == 2
+    assert all(len(repository.list_latest_extractions(i)) == 6 for i in extraction_papers)

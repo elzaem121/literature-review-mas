@@ -63,7 +63,69 @@
           "status": "found",
           "value": "how adolescents experience social media"
         }
-      }
+      },
+      "screening_decision": "include"
+    },
+    {
+      "chunker_version": "v2",
+      "context_mode": "full",
+      "evidence": {
+        "dataset": null,
+        "limitations": null,
+        "main_findings": null,
+        "method": null,
+        "task": null
+      },
+      "model": "qwen3.6:35b-a3b-ctx32k",
+      "openalex_id": "W9000000003",
+      "paper": {
+        "authors": [
+          "Dan Placeholder",
+          "Eve Mock"
+        ],
+        "doi": "https://doi.org/10.1000/fixture.3",
+        "title": "Online Communities and Young Adults: A Borderline Case",
+        "url": "https://openalex.org/W9000000003",
+        "year": 2021
+      },
+      "paper_id": 2,
+      "prompt_version": "v2-full",
+      "rag_extraction": {
+        "confidence": "medium",
+        "dataset": {
+          "block_id": "B1",
+          "quote": "We interviewed twenty adolescents.",
+          "status": "found",
+          "value": "interviews with adolescents"
+        },
+        "limitations": {
+          "block_id": null,
+          "quote": null,
+          "status": "not_found",
+          "value": ""
+        },
+        "main_findings": {
+          "block_id": "B1",
+          "quote": "We interviewed twenty adolescents.",
+          "status": "found",
+          "value": "Adolescents use social media to negotiate identity and belonging."
+        },
+        "method": {
+          "block_id": "B1",
+          "quote": "We interviewed twenty adolescents.",
+          "status": "found",
+          "value": "semi-structured interviews"
+        },
+        "paper_type": "qualitative interview study",
+        "relevance_to_research_question": "Directly addresses the research question.",
+        "task": {
+          "block_id": "B1",
+          "quote": "We interviewed twenty adolescents.",
+          "status": "found",
+          "value": "how adolescents experience social media"
+        }
+      },
+      "screening_decision": "uncertain"
     }
   ],
   "inclusion_criteria": [
@@ -166,6 +228,8 @@
         "screening": {
           "confidence_score": 8,
           "decision": "exclude",
+          "exclusion_checks": null,
+          "inclusion_checks": null,
           "matched_exclusion_criteria": [],
           "matched_inclusion_criteria": [],
           "reasoning": "Fake screening decision: exclude.",
@@ -253,6 +317,7 @@
           "pdf_status": "Downloaded",
           "pdf_url": "https://fixtures.invalid/pdf/1.pdf",
           "relevance_score": 0,
+          "screening_decision": "include",
           "title": "Social Media Use and Everyday Identity Work Among Teenagers",
           "url": "https://openalex.org/W9000000001",
           "venue": "Journal of Fixture Studies",
@@ -264,11 +329,14 @@
         "screening": {
           "confidence_score": 8,
           "decision": "include",
+          "exclusion_checks": null,
+          "inclusion_checks": null,
           "matched_exclusion_criteria": [],
           "matched_inclusion_criteria": [],
           "reasoning": "Fake screening decision: include.",
           "relevance_score": 8
-        }
+        },
+        "screening_decision": "include"
       },
       {
         "context_blocks": [
@@ -330,6 +398,7 @@
           "pdf_status": "Downloaded",
           "pdf_url": "https://fixtures.invalid/pdf/5.pdf",
           "relevance_score": 0,
+          "screening_decision": "include",
           "title": "Social Media Use and Everyday Identity Work Among Teenagers (Preprint)",
           "url": "https://openalex.org/W9000000005",
           "venue": "Fixture Preprint Server",
@@ -341,38 +410,97 @@
         "screening": {
           "confidence_score": 8,
           "decision": "include",
+          "exclusion_checks": null,
+          "inclusion_checks": null,
           "matched_exclusion_criteria": [],
           "matched_inclusion_criteria": [],
           "reasoning": "Fake screening decision: include.",
           "relevance_score": 8
-        }
+        },
+        "screening_decision": "include"
       }
     ],
     "uncertain_papers": [
       {
+        "context_blocks": [
+          {
+            "block_id": "B1",
+            "ordinal": 0,
+            "page": 1,
+            "rank": null,
+            "section": "full",
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
+          },
+          {
+            "block_id": "B2",
+            "ordinal": 1,
+            "page": 2,
+            "rank": null,
+            "section": "full",
+            "section_role": "front_matter",
+            "section_title": "Front Matter",
+            "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
+          }
+        ],
+        "context_mode": "full",
         "paper": {
           "abstract": "[FAKE:UNCERTAIN] Young adults between eighteen and twenty-five describe their use of online communities, but the sample is not clearly adolescent.",
           "authors": [
             "Dan Placeholder",
             "Eve Mock"
           ],
+          "context_blocks": [
+            {
+              "block_id": "B1",
+              "ordinal": 0,
+              "page": 1,
+              "rank": null,
+              "section": "full",
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Online Communities and Young Adults. Abstract. This conceptual paper discusses how online communities\nsupport young adults. The aim is theoretical: we review prior literature and propose a framework linking\nparticipation, trust and wellbeing. No new data are collected. Introduction. Researchers have studied forums,\ngroups and chat servers separately; this paper brings the strands together. Online Communities and Young\nAdults. Abstract. This conceptual paper discusses how online communities support young adults. The aim is\ntheoretical: we review prior literature and propose a framework linking participation, trust and wellbeing. No new\ndata are collected. Introduction. Researchers have studied forums, groups and chat servers separately; this\npaper brings the strands together. Online Communities and Young Adults. Abstract. This conceptual paper\ndiscusses how online communities support young adults. The aim is theoretical: we review prior literature and\npropose a framework linking participation, trust and wellbeing. No new data are collected. Introduction.\nResearchers have studied forums, groups and chat servers separately; this paper brings the strands together."
+            },
+            {
+              "block_id": "B2",
+              "ordinal": 1,
+              "page": 2,
+              "rank": null,
+              "section": "full",
+              "section_role": "front_matter",
+              "section_title": "Front Matter",
+              "text": "Framework. We distinguish three mechanisms: shared interest, mutual support and visible reputation. The\ntheoretical discussion draws on earlier qualitative and quantitative studies. Findings and implications. The\nframework implies that moderation practices shape wellbeing outcomes. Limitations. The framework is untested\nand needs empirical validation in future work. Framework. We distinguish three mechanisms: shared interest,\nmutual support and visible reputation. The theoretical discussion draws on earlier qualitative and quantitative\nstudies. Findings and implications. The framework implies that moderation practices shape wellbeing outcomes.\nLimitations. The framework is untested and needs empirical validation in future work. Framework. We\ndistinguish three mechanisms: shared interest, mutual support and visible reputation. The theoretical discussion\ndraws on earlier qualitative and quantitative studies. Findings and implications. The framework implies that\nmoderation practices shape wellbeing outcomes. Limitations. The framework is untested and needs empirical\nvalidation in future work."
+            }
+          ],
+          "context_mode": "full",
           "doi": "https://doi.org/10.1000/fixture.3",
           "openalex_id": "W9000000003",
+          "paper_id": 2,
+          "pdf_path": "<PDF_PATH>",
+          "pdf_status": "Downloaded",
           "pdf_url": "https://fixtures.invalid/pdf/3.pdf",
           "relevance_score": 0,
+          "screening_decision": "uncertain",
           "title": "Online Communities and Young Adults: A Borderline Case",
           "url": "https://openalex.org/W9000000003",
           "venue": "Fixture Quarterly",
           "year": 2021
         },
+        "paper_id": 2,
+        "pdf_path": "<PDF_PATH>",
+        "pdf_status": "Downloaded",
         "screening": {
           "confidence_score": 8,
           "decision": "uncertain",
+          "exclusion_checks": null,
+          "inclusion_checks": null,
           "matched_exclusion_criteria": [],
           "matched_inclusion_criteria": [],
           "reasoning": "Fake screening decision: uncertain.",
           "relevance_score": 5
-        }
+        },
+        "screening_decision": "uncertain"
       }
     ]
   },

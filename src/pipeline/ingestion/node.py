@@ -17,6 +17,7 @@ from src.pipeline.ingestion.pdf import (
 )
 from src.pipeline.retrieval.context import build_context
 from src.pipeline.retrieval.embedding import embed_texts
+from src.pipeline.screening.screening_schemas import ScreeningDecision
 
 logger = logging.getLogger(__name__)
 
@@ -131,8 +132,8 @@ async def ingest_paper(repository: Repository, paper_id: int) -> str:
 @traceable_stage("document_processing")
 async def document_processing_node(state: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Stores each included paper in the library, downloads and chunks its PDF unless that is already
-    done, and retrieves the most relevant chunks per field via pgvector.
+    Stores each included or uncertain paper in the library, downloads and chunks its PDF unless
+    that is already done, and retrieves the most relevant chunks per field via pgvector.
     Keeps all papers in the state to ensure accurate tracking, but flags missing PDFs.
     """
     print("--- RUNNING DOCUMENT PROCESSING & RAG RETRIEVAL ---")
@@ -142,11 +143,15 @@ async def document_processing_node(state: Dict[str, Any]) -> Dict[str, Any]:
     # 1. Shallow-copy the screening results to preserve all data (included, excluded, etc.)
     current_screening = state.get("screening_results", {}).copy()
     included_papers = current_screening.get("included_papers", [])
+    uncertain_papers = current_screening.get("uncertain_papers", [])
+    candidates = [(paper, ScreeningDecision.INCLUDE.value) for paper in included_papers] + [
+        (paper, ScreeningDecision.UNCERTAIN.value) for paper in uncertain_papers
+    ]
 
     processed_count = 0
 
-    # 2. Iterate over the included papers without removing any from the list
-    for paper in included_papers:
+    # 2. Iterate over the included and uncertain papers (#37) without removing any from the lists
+    for paper, decision in candidates:
         # Handle potential nesting depending on how Screening Agent dumped the data
         paper_info = paper.get("paper", paper)
 
@@ -156,6 +161,7 @@ async def document_processing_node(state: Dict[str, Any]) -> Dict[str, Any]:
             logger.warning("Skipping '%s': no openalex_id", paper_info.get("title", "unknown"))
             for level in (paper, paper_info):
                 level["pdf_status"] = NOT_AVAILABLE
+                level["screening_decision"] = decision
             print(f"[SKIPPED] {NOT_AVAILABLE}.")
             continue
 
@@ -167,6 +173,7 @@ async def document_processing_node(state: Dict[str, Any]) -> Dict[str, Any]:
         for level in (paper, paper_info):
             level["paper_id"] = paper_id
             level["pdf_status"] = pdf_status
+            level["screening_decision"] = decision
 
         if pdf_status != DOWNLOADED:
             print(f"[SKIPPED] {pdf_status}.")
@@ -191,13 +198,14 @@ async def document_processing_node(state: Dict[str, Any]) -> Dict[str, Any]:
 
     # 3. Update the copied dictionary with the modified list (still holds all initial papers)
     current_screening["included_papers"] = included_papers
+    current_screening["uncertain_papers"] = uncertain_papers
 
     # 4. Return the updated screening dictionary back to the LangGraph state
     return {
         "screening_results": current_screening,
         "current_step": "document_processing",
         "status_message": (
-            f"Document processing complete: {processed_count} out of {len(included_papers)} "
+            f"Document processing complete: {processed_count} out of {len(candidates)} "
             "PDFs ready for extraction."
         ),
     }

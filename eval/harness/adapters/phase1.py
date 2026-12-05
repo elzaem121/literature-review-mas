@@ -24,7 +24,7 @@ from eval.harness.records import (
 from eval.harness.topics import Topic, render_screener_input
 from src.db.memory_repository import InMemoryRepository
 from src.db.records import NewChunk
-from src.graph.nodes import screening_node
+from src.graph.nodes import criterion_checks_of, screening_node
 from src.llm.client import get_llm
 from src.llm.ollama import PromptTruncatedError
 from src.llm.prompts import extraction as extraction_prompt
@@ -238,7 +238,7 @@ class Phase1Adapter:
         settings = get_settings()
         prompt_versions = {
             "search": search_prompt.PROMPT_VERSION,
-            "screening": screening_prompt.PROMPT_VERSION,
+            "screening": screening_prompt.active_prompt_version(),
             "extraction": extraction_prompt.PROMPT_VERSION,
         }
         if settings.context_full_body:
@@ -311,6 +311,7 @@ def _screening_records(results: dict[str, list[dict[str, Any]]]) -> dict[str, Sc
                 reasoning=screening["reasoning"],
                 matched_inclusion=screening["matched_inclusion_criteria"],
                 matched_exclusion=screening["matched_exclusion_criteria"],
+                criterion_checks=criterion_checks_of(screening),
             )
     for item in results["failed_papers"]:
         key = item["paper"]["openalex_id"]

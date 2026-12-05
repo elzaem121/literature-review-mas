@@ -19,6 +19,7 @@ from eval.harness.records import SCORED_FIELDS, ContextBlock, EvidenceRecord
 from eval.harness.topics import Topic, load_topic
 from src.llm.fake import get_fake_answers, set_fake_answers
 from src.llm.ollama import PromptTruncatedError
+from src.llm.settings import get_settings
 from src.pipeline.extraction.schemas import ExtractedField, ExtractedPaperInfo
 from src.pipeline.ingestion.chunking import chunk_pages
 from src.pipeline.retrieval.context import RETRIEVAL_TOP_K
@@ -158,8 +159,27 @@ def test_screen_maps_all_four_buckets_in_input_order(topic: Topic):
     included, failed = records[0], records[3]
     assert included.reasoning == "Fake screening decision: include."
     assert included.error is None
+    assert included.criterion_checks is None
     assert "Simulated LLM API error" in failed.error
     assert failed.reasoning == ""
+
+
+def test_prompt_v2_records_carry_the_checks_and_the_provenance_names_v2(
+    topic: Topic, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("SCREENING_PROMPT_VERSION", "v2")
+    get_settings.cache_clear()
+    papers = json.loads((FIXTURES / "search_results.json").read_text("utf-8"))["papers"]
+
+    records = run(Phase1Adapter().screen(papers, topic))
+
+    assert [r.decision for r in records] == ["include", "exclude", "uncertain", "failed", "include"]
+    checks = records[0].criterion_checks
+    assert [c["criterion_id"] for c in checks["inclusion"]] == [
+        f"I{n}" for n in range(1, len(topic.checks) + 1)
+    ]
+    assert records[3].criterion_checks is None
+    assert Phase1Adapter().provenance()["prompt_versions"]["screening"] == "v2"
 
 
 def test_screen_stops_when_the_node_does_not_return_every_paper(

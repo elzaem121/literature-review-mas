@@ -7,7 +7,7 @@ from src.graph.state import PipelineState
 
 # 1. IMPORT FIX: Import the actual extraction node we created earlier
 # (Note: Ensure the file name matches your actual file structure, e.g., rag_extraction_main)
-from src.llm.prompts.screening import PROMPT_VERSION as SCREENING_PROMPT_VERSION
+from src.llm.prompts.screening import active_prompt_version
 from src.llm.settings import get_settings
 from src.llm.tracing import traceable_stage
 from src.pipeline.extraction.schemas import SCORED_FIELDS
@@ -75,18 +75,11 @@ async def screening_node(state: PipelineState) -> PipelineState:
     raw_papers_list = state.get("raw_papers", [])
     papers_objects = [ResearchPaper(**paper_dict) for paper_dict in raw_papers_list]
 
-    inc_criteria = (
-        "\n".join([f"- {i}" for i in state.get("inclusion_criteria") or []]) or "None specified."
-    )
-    exc_criteria = (
-        "\n".join([f"- {i}" for i in state.get("exclusion_criteria") or []]) or "None specified."
-    )
-
     result = await agent.screen_papers(
         papers=papers_objects,
         research_question=state.get("research_question"),
-        inclusion_criteria=inc_criteria,
-        exclusion_criteria=exc_criteria,
+        inclusion_criteria=state.get("inclusion_criteria") or [],
+        exclusion_criteria=state.get("exclusion_criteria") or [],
         additional_instructions=state.get("additional_info"),
         pre_excluded=[],
     )
@@ -120,15 +113,31 @@ def _store_screenings(
                     item["screening"]["decision"],
                     item["screening"]["reasoning"],
                     model,
+                    criterion_checks_of(item["screening"]),
                 )
             )
     for item in screening_results["failed_papers"]:
-        rows.append(_screening_row(repository, item["paper"], "failed", item["error"], model))
+        rows.append(_screening_row(repository, item["paper"], "failed", item["error"], model, None))
     repository.add_screenings(review_id, [row for row in rows if row is not None])
 
 
+def criterion_checks_of(screening: dict[str, Any]) -> dict[str, Any] | None:
+    """The per-criterion checks of a prompt v2 screening, or None for v1."""
+    if screening.get("inclusion_checks") is None and screening.get("exclusion_checks") is None:
+        return None
+    return {
+        "inclusion": screening.get("inclusion_checks") or [],
+        "exclusion": screening.get("exclusion_checks") or [],
+    }
+
+
 def _screening_row(
-    repository: Repository, paper: dict[str, Any], decision: str, reason: str, model: str
+    repository: Repository,
+    paper: dict[str, Any],
+    decision: str,
+    reason: str,
+    model: str,
+    criterion_checks: dict[str, Any] | None,
 ) -> NewScreening | None:
     """Upsert the paper and build its screening row; None for a paper without an OpenAlex id."""
     if not paper.get("openalex_id"):
@@ -138,9 +147,9 @@ def _screening_row(
         paper_id=paper_id,
         decision=decision,
         reason=reason,
-        criterion_checks=None,
+        criterion_checks=criterion_checks,
         model=model,
-        prompt_version=SCREENING_PROMPT_VERSION,
+        prompt_version=active_prompt_version(),
     )
 
 

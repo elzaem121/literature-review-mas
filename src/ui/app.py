@@ -66,6 +66,9 @@ with st.sidebar.form("protocol_form", clear_on_submit=False):
 # ---------------------------------------------------------
 # 3. HELPER FUNCTIONS (Formatting & UI)
 # ---------------------------------------------------------
+SCREENING_BADGES = {"include": "✅ included", "uncertain": "❓ uncertain"}
+
+
 def format_extracted_field(answer, evidence) -> str:
     """Format one scored field's value with its verified page number when available."""
     if isinstance(answer, dict):
@@ -247,6 +250,7 @@ if "results" in st.session_state and st.session_state.results:
             table_data.append(
                 {
                     "Titel": paper_info.get("title", "N/A"),
+                    "Screening": SCREENING_BADGES.get(item.get("screening_decision"), "N/A"),
                     "Paper Type": rag_info.get("paper_type", "N/A"),
                     "Method": format_extracted_field(
                         rag_info.get("method"), evidence_info.get("method")
@@ -273,6 +277,7 @@ if "results" in st.session_state and st.session_state.results:
             hide_index=True,
             column_config={
                 "Titel": st.column_config.TextColumn("Titel", width="medium"),
+                "Screening": st.column_config.TextColumn("Screening"),
                 "Paper Type": st.column_config.TextColumn("Type"),
                 "Method": st.column_config.TextColumn("Method"),
                 "Dataset": st.column_config.TextColumn("Dataset"),

@@ -1,12 +1,20 @@
 import asyncio
 import json
 import logging
+from collections.abc import Sequence
 from pathlib import Path
 from typing import List, Optional
 
 from src.llm.client import get_llm
-from src.llm.prompts.screening import render_system_prompt, render_user_prompt
+from src.llm.prompts.screening import (
+    PROMPT_VERSION_V2,
+    active_prompt_version,
+    criteria_items,
+    render_system_prompt,
+    render_user_prompt,
+)
 from src.pipeline.screening.screening_schemas import (
+    PaperScreeningResponseV2,
     PaperScreeningResult,
     ResearchPaper,
     ReviewProtocol,
@@ -15,6 +23,7 @@ from src.pipeline.screening.screening_schemas import (
     ScreeningError,
     ScreeningOutput,
     SearchAgentOutput,
+    derive_screening_decision,
 )
 
 logger = logging.getLogger(__name__)
@@ -153,40 +162,96 @@ class AcademicScreeningAgent:
         self,
         paper: ResearchPaper,
         research_question: str,
-        inclusion_criteria: str,
-        exclusion_criteria: str,
+        inclusion_criteria: Sequence[str] | str,
+        exclusion_criteria: Sequence[str] | str,
         additional_instructions: Optional[str] = None,
     ) -> ScreenedPaper:
+        version = active_prompt_version()
+        messages = [
+            {"role": "system", "content": render_system_prompt(additional_instructions, version)},
+            {
+                "role": "user",
+                "content": render_user_prompt(
+                    research_question=research_question,
+                    inclusion_criteria=inclusion_criteria,
+                    exclusion_criteria=exclusion_criteria,
+                    title=paper.title,
+                    year=paper.year,
+                    authors=paper.authors,
+                    doi=paper.doi,
+                    url=paper.url,
+                    abstract=paper.abstract,
+                    version=version,
+                ),
+            },
+        ]
+        if version == PROMPT_VERSION_V2:
+            return await self._screen_with_checks(
+                paper,
+                messages,
+                criteria_items(inclusion_criteria),
+                criteria_items(exclusion_criteria),
+            )
         result = await self.client.chat.completions.create(
             model=self.model_name,
             response_model=PaperScreeningResult,
-            messages=[
-                {"role": "system", "content": render_system_prompt(additional_instructions)},
-                {
-                    "role": "user",
-                    "content": render_user_prompt(
-                        research_question=research_question,
-                        inclusion_criteria=inclusion_criteria,
-                        exclusion_criteria=exclusion_criteria,
-                        title=paper.title,
-                        year=paper.year,
-                        authors=paper.authors,
-                        doi=paper.doi,
-                        url=paper.url,
-                        abstract=paper.abstract,
-                    ),
-                },
-            ],
+            messages=messages,
             temperature=0,
         )
         return ScreenedPaper(paper=paper, screening=result)
+
+    async def _screen_with_checks(
+        self,
+        paper: ResearchPaper,
+        messages: list[dict[str, str]],
+        inclusion: list[str],
+        exclusion: list[str],
+    ) -> ScreenedPaper:
+        """Ask for per-criterion checks (prompt v2) and derive the decision from them."""
+        response = await self.client.chat.completions.create(
+            model=self.model_name,
+            response_model=PaperScreeningResponseV2,
+            messages=messages,
+            temperature=0,
+        )
+        decision = derive_screening_decision(
+            response.inclusion_checks,
+            response.exclusion_checks,
+            expected_inclusions=len(inclusion),
+            expected_exclusions=len(exclusion),
+        )
+        met = {
+            check.criterion_id.strip().upper()
+            for check in response.inclusion_checks
+            if check.status == "met"
+        }
+        triggered = {
+            check.criterion_id.strip().upper()
+            for check in response.exclusion_checks
+            if check.status == "triggered"
+        }
+        screening = PaperScreeningResult(
+            decision=decision,
+            confidence_score=response.confidence_score,
+            relevance_score=response.relevance_score,
+            matched_inclusion_criteria=[
+                text for number, text in enumerate(inclusion, start=1) if f"I{number}" in met
+            ],
+            matched_exclusion_criteria=[
+                text for number, text in enumerate(exclusion, start=1) if f"E{number}" in triggered
+            ],
+            reasoning=response.reasoning,
+            inclusion_checks=response.inclusion_checks,
+            exclusion_checks=response.exclusion_checks,
+        )
+        return ScreenedPaper(paper=paper, screening=screening)
 
     async def screen_papers(
         self,
         papers: List[ResearchPaper],
         research_question: str,
-        inclusion_criteria: str,
-        exclusion_criteria: str,
+        inclusion_criteria: Sequence[str] | str,
+        exclusion_criteria: Sequence[str] | str,
         additional_instructions: Optional[str] = None,
         pre_excluded: Optional[List[ScreenedPaper]] = None,
     ) -> ScreeningOutput:

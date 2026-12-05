@@ -11,6 +11,11 @@
 
 ## Last finished step
 
+- **Block B Step B4 — code for `BX-SC1` (per-criterion screening, prompt `v2`, `uncertain` downstream #37), cluster run pending** (`docs/designs/phase2b.md` Part 4 B4, 2026-12-05):
+  - `screening_prompt_version` setting (`v1` default); `PaperScreeningResponseV2` (checks first, no `decision`), `derive_screening_decision` (a skipped criterion is `unclear`), prompt `v2` with numbered criteria `I1..`/`E1..` and the `not_met` = explicit contradiction wording; `screen_papers` takes `Sequence[str] | str`; `screenings.criterion_checks` and `prompt_version` follow the active version; the eval `ScreeningRecord` carries `criterion_checks`.
+  - `#37`: `document_processing_node` and `extraction_node` take `included_papers` and `uncertain_papers`, tag each entry `screening_decision`; the UI table has a `Screening` column. This changes the fake run (the uncertain fixture paper is now extracted): `golden_run.json` regenerated (additions only), counts in `test_fake_pipeline.py`, `test_duplicate_doi.py`, `test_duplicate_run.py`, `test_restart.py` updated.
+  - `make test` 757 passed, `make integration` 28 passed, `ruff check` and `ruff format --check` clean. Reading rule for the run recorded in `docs/decisions.md` before the run.
+
 - **Backlog #59 — content-addressed judge cache across runs** (`eval/harness/judge.py`, 2026-12-05, owner instruction: keep B3):
   - The call keys were already content-addressed (judge id, identity, prompt SHA, field, value and the exact chunks; for correctness the gold value and quote). The gap was scope: only the run's own `judgments/` file was read, so every new run re-rolled the judge. `earlier_judgments` now reads that judge's files from all runs under `outputs/`, and the earliest run's verdict wins; reused verdicts get the call's `paper_key`, `field` and `value`, and their flags are derived again. `--repeat` and calibration keep their own behaviour.
   - **B3 re-judged (`make eval-judge`, 0 calls), re-scored, `eval-compare FIX=1` against `20261203T163148-phase1-8a13fd8`: 0 wins and 0 losses on every metric, include and failed-calls gates pass, verdict `accept fix`.** The earlier re-rolled verdicts of this run are replaced by the reference's. Reference unchanged (a fix; no `keep` row, so `test_reference_sync` still holds).
@@ -151,7 +156,7 @@
 
 ## Next step
 
-- **Step B4 (Block B)** per `docs/designs/phase2b.md` Part 4: screening experiment `BX-SC1` (per-criterion output, prompt `v2`, `uncertain` papers downstream, #37). Watch the include-bias margin (0) when spot-checking new papers (#43).
+- **Step B4 (Block B), run and verdict** per `docs/designs/phase2b.md` Part 4: screening experiment `BX-SC1` (per-criterion output, prompt `v2`, `uncertain` papers downstream, #37). Watch the include-bias margin (0) when spot-checking new papers (#43).
 - The owner runs `make eval-sync` to back up the Step R4/R5 outputs and the B3 run `20261205T133606-phase1-1dbfcd8` and the Sonnet confirmation judgments (`judgments/claude-sonnet-5-5/`) (`20261203T163148-phase1-8a13fd8-enforced`, `20261204T152950-phase1-1146c11`) in `EVAL_DATA_DIR`.
 
 ## Open decisions

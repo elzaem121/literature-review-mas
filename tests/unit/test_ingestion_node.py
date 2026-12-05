@@ -287,3 +287,27 @@ def test_a_later_candidate_rescues_the_paper(source: PdfSource):
 
     assert source.downloads[-1] == "https://f.invalid/2.pdf"
     assert _status(result) == "Downloaded"
+
+
+def test_uncertain_papers_are_ingested_and_tagged_like_included_ones(source: PdfSource):
+    state = {
+        "screening_results": {
+            "included_papers": [_paper("W1", "10.1/a", "https://x.invalid/1.pdf")],
+            "uncertain_papers": [_paper("W2", "10.1/b", "https://x.invalid/2.pdf")],
+            "excluded_papers": [_paper("W3", "10.1/c", "https://x.invalid/3.pdf")],
+        }
+    }
+
+    result = asyncio.run(ingestion_node.document_processing_node(state))
+
+    screening = result["screening_results"]
+    included, uncertain = screening["included_papers"][0], screening["uncertain_papers"][0]
+    assert source.downloads == ["https://x.invalid/1.pdf", "https://x.invalid/2.pdf"]
+    assert (included["screening_decision"], uncertain["screening_decision"]) == (
+        "include",
+        "uncertain",
+    )
+    assert uncertain["paper"]["pdf_status"] == "Downloaded"
+    assert uncertain["context_blocks"]
+    assert "pdf_status" not in screening["excluded_papers"][0]["paper"]
+    assert "2 out of 2" in result["status_message"]
