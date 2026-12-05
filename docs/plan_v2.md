@@ -285,7 +285,7 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 - [x] Evidence enforcement, decided offline on the reference's saved outputs (`CX7` — rejected: drops 7 faithful vs 1 unfaithful, net -6)
 - [x] Loop 2 for `missing` fields, only if 3 or more gold fields stay missing with their passage in the prompt (not triggered: 29/29 found, 0 `not_found`)
 - [x] Faithfulness check on 5 unseen papers (with saved PDFs for PyMuPDF `v2` parsing — `20261204T152950-phase1-1146c11`, 21/22 = 95.5% faithful, 12.7 s/paper)
-- [ ] Last step of the block: confirm the final faithfulness numbers (baseline against final) once with Claude Sonnet through the CLI, one call per paper (decision 2026-11-29); the chunks leave the machine, so the owner approves it first; confirmed at 80% agreement on the final reference's `found` values *(script `eval/harness/confirm.py` built & tested; blocked externally on 2026-12-04 by Claude CLI 403 billing/OAuth error — run `make eval-confirm` once restored)*
+- [x] Last step of the block: confirm the final faithfulness numbers (baseline against final) once with Claude Sonnet through the CLI, one call per paper (decision 2026-11-29); the chunks leave the machine, so the owner approves it first; confirmed at 80% agreement on the final reference's `found` values *(run 2026-12-05: agreement 24/30 = 80.0% on the final reference, confirmed at the bar; baseline 18/25 = 72.0%; Sonnet is stricter than the judge, see `eval/reports/2b_block_c.md`)*
 - [x] Drift check and explanation notes (`eval/reports/2b_block_c.md`, `docs/notes/phase2b_explanations.md`, `C9` clean-up)
 
 #### Block D — Models and close

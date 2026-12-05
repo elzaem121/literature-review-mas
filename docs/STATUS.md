@@ -1,7 +1,7 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-05 · state as of commit `840a95a` (a commit cannot name its own hash)
+> Last updated: 2026-12-05 · state as of commit `50234f0` (a commit cannot name its own hash)
 
 ## Phase and block
 
@@ -10,6 +10,8 @@
 - **Reference run:** `eval/results/20261203T163148-phase1-8a13fd8.json` (`CX-M+FB`, kept 2026-12-03; `keep_threshold: 4`; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
+
+- **Block C Claude Sonnet confirmation (`C7`, `make eval-confirm`, owner-approved, 2026-12-05):** `claude-sonnet-5-5`, 1 call/paper. Final reference `20261203T163148-phase1-8a13fd8`: agreement **24/30 (80.0%) — CONFIRMED at the `>= 80%` bar, zero margin** (judge faithful 29/30, Sonnet 25/30 = 83.3%; 5 of 6 disagreements are judge `supported` vs Sonnet `partial`, 1 the reverse). Baseline `20261127T160606-phase1-e7f7169`: 18/25 (72.0%), informational. Updated `eval/reports/2b_block_c.md` (CG7 now met), `docs/plan_v2.md`, `docs/notes/phase2b_explanations.md`, and a `docs/decisions.md` row. No code, judge or reference change.
 
 - **Block B Brainstorm, Design (Part 4), & Consolidated EGM Review** (`docs/reviews/2b_block_b_concepts_brief.md`, `docs/designs/phase2b.md` Part 1 S1 & Part 4, `docs/reviews/2b_block_b_consolidated_review_report.md`, `docs/decisions.md` 2026-12-05 rows, 2026-12-05):
   - Completed Block B brainstorm (`1a`–`6a`) and drafted `docs/designs/phase2b.md` Part 4 (`BG1`–`BG6`, Steps `B1`–`B7`).
@@ -124,8 +126,7 @@
 ## Next step
 
 - **Step B1 (Block B):** S1 amendments, `eval/harness/search_judge.py` (`gpt-oss-20b-ctx32k` + optional Claude backend, 60-paper validation gate, `#43` summary table), `--run-search`/`--search-only` live-search harness scaffolding, backlog `#47` `test_reference_sync.py`, and cluster `make eval-search-judge-validate` (`docs/designs/phase2b.md` Part 4, Step B1).
-- Once Claude CLI billing/API key is active, run `make eval-confirm RUN=20261127T160606-phase1-e7f7169` and `make eval-confirm RUN=20261203T163148-phase1-8a13fd8` to record the one-time Sonnet confirmation.
-- The owner runs `make eval-sync` to back up the Step R4/R5 outputs (`20261203T163148-phase1-8a13fd8-enforced`, `20261204T152950-phase1-1146c11`) in `EVAL_DATA_DIR`.
+- The owner runs `make eval-sync` to back up the Step R4/R5 outputs and the Sonnet confirmation judgments (`judgments/claude-sonnet-5-5/`) (`20261203T163148-phase1-8a13fd8-enforced`, `20261204T152950-phase1-1146c11`) in `EVAL_DATA_DIR`.
 
 ## Open decisions
 
@@ -133,4 +134,4 @@
 
 ## Blockers
 
-- **Claude CLI 403 (`oauth_not_allowed_for_organization`):** Claude subscription billing is past due (or requires an Anthropic API key), blocking live `make eval-confirm` runs. Does not block Block B.
+- None.

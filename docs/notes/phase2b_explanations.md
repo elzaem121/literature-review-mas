@@ -86,4 +86,4 @@ Block C fixed the two biggest extraction problems from Phase 2a: retrieval misse
 
 ### Open caveat & next step
 
-The one-time Claude Sonnet confirmation (`eval/harness/confirm.py`, `make eval-confirm`) is built and tested, but hit an external Claude CLI HTTP 403 (`oauth_not_allowed_for_organization` — billing past due) on 2026-12-04. Once billing/API auth is restored, run `make eval-confirm RUN=20261127T160606-phase1-e7f7169` and `make eval-confirm RUN=20261203T163148-phase1-8a13fd8`, and run `make eval-sync`. Next up: lightweight Block B (Paper selection) design and implementation.
+The one-time Claude Sonnet confirmation (`eval/harness/confirm.py`, `make eval-confirm`) ran on 2026-12-05. Sonnet agreed with the judge on 24/30 (80.0%) of the final reference's values, exactly at the bar, and on 18/25 (72.0%) of the baseline's. Sonnet is the stricter reader: 5 of the 6 disagreements are the judge saying `supported` where Sonnet says `partial`, so read the judge's 96.7% as an upper bound (Sonnet: 83.3%). Next up: lightweight Block B (Paper selection) design and implementation.
