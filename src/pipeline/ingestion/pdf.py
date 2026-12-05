@@ -1,15 +1,51 @@
+import logging
 import re
 from collections import Counter
 from dataclasses import dataclass
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urljoin, urlparse
 
 import fitz  # PyMuPDF
 import requests
 
+from src.db.records import normalize_doi
 from src.llm.settings import get_settings
 
-PDF_MAGIC = b"%PDF"
+logger = logging.getLogger(__name__)
+
+PDF_MAGIC = b"%PDF-"
+ALLOWED_SCHEMES = ("http", "https")
+MAX_REDIRECTS = 5
+MAX_PDF_BYTES = 50 * 1024 * 1024
+MAX_HTML_BYTES = 2 * 1024 * 1024
+STREAM_CHUNK_BYTES = 64 * 1024
+DOWNLOAD_TIMEOUT_S = 30
+OPENALEX_TIMEOUT_S = 20
+OPENALEX_WORKS_URL = "https://api.openalex.org/works"
+OPENALEX_ID_PREFIX = "https://openalex.org/"
+CITATION_META_NAME = "citation_pdf_url"
+DOWNLOAD_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+    ),
+    "Accept": "application/pdf,text/html;q=0.9,*/*;q=0.8",
+}
+REPOSITORY_HOSTS = (
+    "arxiv.org",
+    "pmc.ncbi.nlm.nih.gov",
+    "ncbi.nlm.nih.gov",
+    "osf.io",
+    "hal.science",
+    "europepmc.org",
+    "zenodo.org",
+    "biorxiv.org",
+    "medrxiv.org",
+)
+
+PdfRoute = Literal["direct", "citation_pdf_url"]
 
 SectionRole = Literal[
     "front_matter",
@@ -144,57 +180,144 @@ def is_cached_pdf(path: Path) -> bool:
         return file.read(len(PDF_MAGIC)) == PDF_MAGIC
 
 
-def get_openalex_pdf_url(doi: str) -> str | None:
-    if not doi:
-        return None
-    doi_clean = doi.replace("https://doi.org/", "").replace("http://dx.doi.org/", "")
-    openalex_url = f"https://api.openalex.org/works/https://doi.org/{doi_clean}"
+def _hostname(url: str) -> str:
+    return (urlparse(url).hostname or "").lower()
 
+
+def _is_repository_host(url: str) -> bool:
+    host = _hostname(url)
+    return any(host == known or host.endswith(f".{known}") for known in REPOSITORY_HOSTS)
+
+
+def _is_http_url(url: str) -> bool:
+    return urlparse(url).scheme in ALLOWED_SCHEMES
+
+
+def _openalex_work_url(openalex_id: str | None, doi: str | None) -> str | None:
+    if openalex_id:
+        return f"{OPENALEX_WORKS_URL}/{openalex_id.removeprefix(OPENALEX_ID_PREFIX)}"
+    clean_doi = normalize_doi(doi)
+    return f"{OPENALEX_WORKS_URL}/https://doi.org/{clean_doi}" if clean_doi else None
+
+
+def _candidates_from_work(work: dict) -> list[str]:
+    """Order a work's URLs: best OA PDF, location PDFs (repositories first), OA URL, landing."""
+    locations = work.get("locations") or []
+    location_pdfs = [loc.get("pdf_url") for loc in locations if loc.get("pdf_url")]
+    location_pdfs.sort(key=lambda url: not _is_repository_host(url))
+    ordered = [
+        (work.get("best_oa_location") or {}).get("pdf_url"),
+        *location_pdfs,
+        (work.get("open_access") or {}).get("oa_url"),
+        *(loc.get("landing_page_url") for loc in locations),
+    ]
+    unique: dict[str, None] = {}
+    for url in ordered:
+        if url and _is_http_url(url):
+            unique.setdefault(url)
+    return list(unique)
+
+
+def get_openalex_pdf_candidates(
+    openalex_id: str | None,
+    doi: str | None,
+    *,
+    email: str | None = None,
+    api_key: str | None = None,
+) -> list[str]:
+    """Return the work's candidate PDF or landing-page URLs in priority order; empty on any miss."""
+    url = _openalex_work_url(openalex_id, doi)
+    if url is None:
+        return []
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    params = {"mailto": email} if email else {}
     try:
-        response = requests.get(openalex_url, timeout=20)
+        response = requests.get(url, params=params, headers=headers, timeout=OPENALEX_TIMEOUT_S)
         if response.status_code != 200:
-            return None
+            return []
+        return _candidates_from_work(response.json())
+    except (requests.RequestException, ValueError) as error:
+        logger.warning("OpenAlex lookup failed for %s: %s", url, error)
+        return []
 
-        work = response.json()
-        open_access = work.get("open_access") or {}
-        locations = work.get("locations") or []
 
-        candidates = []
-        if open_access.get("oa_url"):
-            candidates.append(open_access["oa_url"])
+class _CitationPdfParser(HTMLParser):
+    """Collects the `content` of the first `<meta name="citation_pdf_url">` tag."""
 
-        for loc in locations:
-            pdf_url = loc.get("pdf_url")
-            landing_page_url = loc.get("landing_page_url")
-            if pdf_url:
-                candidates.append(pdf_url)
-            if landing_page_url and landing_page_url.endswith(".pdf"):
-                candidates.append(landing_page_url)
+    def __init__(self) -> None:
+        super().__init__()
+        self.pdf_url: str | None = None
 
-        for url in candidates:
-            if url and (".pdf" in url.lower() or "download" in url.lower() or "pdf" in url.lower()):
-                return url
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        is_citation_tag = tag == "meta" and (values.get("name") or "").lower() == CITATION_META_NAME
+        if is_citation_tag and self.pdf_url is None and values.get("content"):
+            self.pdf_url = values["content"].strip()
 
-        return candidates[0] if candidates else None
-    except Exception as e:
-        print(f"[API ERROR] OpenAlex fetch failed: {e}")
+
+def find_citation_pdf_url(html: bytes, base_url: str) -> str | None:
+    """Return the page's `citation_pdf_url` resolved against `base_url`, if it is http(s)."""
+    parser = _CitationPdfParser()
+    parser.feed(html.decode("utf-8", errors="replace"))
+    if not parser.pdf_url:
         return None
+    resolved = urljoin(base_url, parser.pdf_url)
+    return resolved if _is_http_url(resolved) else None
+
+
+def _fetch_capped(session: requests.Session, url: str) -> tuple[bytes, str, str] | None:
+    """GET `url`; return (body, content type, final URL), or None on error or an oversize body.
+
+    The cap is the HTML cap for an HTML response and the PDF cap otherwise.
+    """
+    if not _is_http_url(url):
+        return None
+    try:
+        with session.get(url, timeout=DOWNLOAD_TIMEOUT_S, stream=True) as response:
+            if response.status_code != 200:
+                return None
+            content_type = response.headers.get("Content-Type", "").lower()
+            limit = MAX_HTML_BYTES if "html" in content_type else MAX_PDF_BYTES
+            body = bytearray()
+            for chunk in response.iter_content(STREAM_CHUNK_BYTES):
+                body.extend(chunk)
+                if len(body) > limit:
+                    return None
+            return bytes(body), content_type, response.url
+    except requests.RequestException:
+        return None
+
+
+def download_pdf_via(url: str, output_path: Path) -> PdfRoute | None:
+    """Download a PDF to `output_path` and say how it was reached; None if it could not be.
+
+    Only http(s) URLs, at most 5 redirects, size-capped, and the bytes must start with `%PDF-`.
+    An HTML page may point to the PDF through `citation_pdf_url`, which is followed once.
+    """
+    session = requests.Session()
+    session.max_redirects = MAX_REDIRECTS
+    session.headers.update(DOWNLOAD_HEADERS)
+    fetched = _fetch_capped(session, url)
+    if fetched is None:
+        return None
+    body, content_type, final_url = fetched
+    route: PdfRoute = "direct"
+    if not body.startswith(PDF_MAGIC) and "html" in content_type:
+        pdf_url = find_citation_pdf_url(body, final_url)
+        fetched = _fetch_capped(session, pdf_url) if pdf_url else None
+        if fetched is None:
+            return None
+        body, route = fetched[0], "citation_pdf_url"
+    if not body.startswith(PDF_MAGIC):
+        return None
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_bytes(body)
+    return route
 
 
 def download_pdf(url: str, output_path: Path) -> bool:
-    try:
-        headers = {"User-Agent": "Mozilla/5.0"}
-        response = requests.get(url, headers=headers, timeout=30, allow_redirects=True)
-        if response.status_code != 200:
-            return False
-        content_type = response.headers.get("Content-Type", "").lower()
-        if "pdf" not in content_type and not response.content.startswith(PDF_MAGIC):
-            return False
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_bytes(response.content)
-        return True
-    except Exception:
-        return False
+    """Download a PDF to `output_path`; True if a real PDF was written."""
+    return download_pdf_via(url, output_path) is not None
 
 
 def extract_pages_from_pdf(pdf_path: Path) -> list[str]:

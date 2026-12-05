@@ -1,15 +1,23 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-05 · state as of commit `129ac78` (a commit cannot name its own hash)
+> Last updated: 2026-12-05 · state as of commit `1dbfcd8` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** **Block B — Paper selection** (`docs/designs/phase2b.md` Part 4; Steps B1 and B2 done, B3 next). Block A and Block C are closed.
+- **Block:** **Block B — Paper selection** (`docs/designs/phase2b.md` Part 4; Steps B1, B2 and B3 done, B4 next). Block A and Block C are closed.
 - **Reference run:** `eval/results/20261203T163148-phase1-8a13fd8.json` (`CX-M+FB`, kept 2026-12-03; `keep_threshold: 4`; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
+
+- **Block B Step B3 — ingestion fixes (#40 PDF fallback, #34, #35)** (`docs/designs/phase2b.md` Part 4 B3, 2026-12-05):
+  - **#40:** `get_openalex_pdf_candidates` (best OA location, location PDFs with repository hosts first, OA URL, landing pages; replaces `get_openalex_pdf_url`), `%PDF-` check on download and cache, `citation_pdf_url` read with `html.parser` and followed once, http(s) only, 5 redirects, 50 MB / 2 MB caps, browser headers; `fetch_pdf` tries the stored URL, then up to 5 other candidates.
+  - **BG3 (`python -m eval.gold_build.check_pdfs`, fresh temp dir): 17/22 gold includes retrievable — goal > 15/22 MET.** Rescue per stage: own URL `15`, other OpenAlex locations `1` (`W4393320957`, escholarship), `citation_pdf_url` `1` (`W7116046191`, a repository page), failed `5` (t1 `W3088040135`, `W3115830797`, `W4284884960`, `W4403274833`; t3 `W4221154976`). Per topic: t1 6/11, t2 9/9, t3 1/2. One attempt from one machine, as in the baseline; a repeat may differ.
+  - **#34:** a paper without `openalex_id` is skipped as `Not Available` on both dict levels; the run no longer crashes. **#35:** `upsert_paper` merges the matched rows (a `chunked` row survives, else the oldest), re-points `screenings` and `extractions`, fills gaps, frees the DOI before writing it; the in-memory repository keeps monotonic ids. The chunk re-pointing in the design is not needed (a `chunked` row sorts first) — noted in the design.
+  - **Duplicate extraction:** the #35 merge did **not** stop it. Two included entries with one DOI share a `paper_id` and were both extracted (the fixture pair `W9000000001` / `W9000000005` was, twice per run). Fixed with a small change: `extraction_node` skips a `paper_id` it already extracted. Effect: the fake end-to-end run now yields 1 extracted paper, not 2; `golden_run.json` regenerated (60 deleted lines, nothing added), and the counts in `test_fake_pipeline.py`, `test_duplicate_run.py` and `test_restart.py` updated.
+  - **Cluster check (`20261205T133606-phase1-1dbfcd8`, current settings, then `make eval-judge`):** `eval-compare FIX=1` against `20261203T163148-phase1-8a13fd8` printed **reject (fix)**: `faithfulness` -2 (0W/2L), `correctness` -2 (0W/2L), `complete` 1W/2L; `extraction_found` 29/29 (+0), `prompt_recall` +0, screening +0, include gate pass, 0 failed calls, latency 227 s (report-only). **This is judge noise, not a regression:** `context.json` and `extraction.json` are byte-identical to the reference, and the eval adapter never calls `fetch_pdf`, `upsert_paper` or `extraction_node`, so no step of B3 can change what the judge sees. The flips are 4 correctness verdicts, 1 faithfulness verdict (`W4405090304:dataset` supported to partial) and 1 `quote_not_in_context` flag (`W7127576860:dataset`, the judge rewrote its quote). I did not re-judge to get a better roll. Reference unchanged. Backlog #59 records that `eval-compare FIX=1` cannot tell this case apart.
+  - `make test` 731 passed, `make integration` 28 passed (2 new #35 tests), `ruff check` and `ruff format --check` clean. New tests: `test_pdf_download.py` (14), `eval/test_check_pdfs.py` (6), 4 in `test_ingestion_node.py`, 1 in `test_extraction_node.py`, 2 each in `test_memory_repository.py` and `test_repository.py`. Backlog #34, #35, #40 closed; `docs/plan_v2.md` box ticked; `docs/architecture.md`, `docs/findings.md` (F4), `eval/README.md`, row `B3` in `docs/experiments_2b.md` updated.
 
 - **Block B Step B2 — persistence (`screenings` and `extractions`, migration `0004`) and `store_node`** (`docs/designs/phase2b.md` Part 4 B2, 2026-12-05):
   - Migration `0004_screenings_extractions.py` (reversible), models `Screening` and `Extraction`, records, and five repository methods on both repositories (`add_screenings`, `list_screened_paper_keys`, `list_latest_screenings`, `add_extractions`, `list_latest_extractions`), scoped by `user_id` taken from the review; the in-memory repository seeds `user_id=1` and keeps monotonic ids.
@@ -138,11 +146,12 @@
 
 ## Next step
 
-- **Step B3 (Block B)** per `docs/designs/phase2b.md` Part 4: ingestion fixes (#40 PDF fallback, #34 missing `openalex_id`, #35 upsert duplicate). Watch the include-bias margin (0) when spot-checking new papers (#43).
-- The owner runs `make eval-sync` to back up the Step R4/R5 outputs and the Sonnet confirmation judgments (`judgments/claude-sonnet-5-5/`) (`20261203T163148-phase1-8a13fd8-enforced`, `20261204T152950-phase1-1146c11`) in `EVAL_DATA_DIR`.
+- **Step B4 (Block B)** per `docs/designs/phase2b.md` Part 4: screening experiment `BX-SC1` (per-criterion output, prompt `v2`, `uncertain` papers downstream, #37). Watch the include-bias margin (0) when spot-checking new papers (#43).
+- The owner runs `make eval-sync` to back up the Step R4/R5 outputs and the B3 run `20261205T133606-phase1-1dbfcd8` and the Sonnet confirmation judgments (`judgments/claude-sonnet-5-5/`) (`20261203T163148-phase1-8a13fd8-enforced`, `20261204T152950-phase1-1146c11`) in `EVAL_DATA_DIR`.
 
 ## Open decisions
 
+- **Owner:** B3's `eval-compare FIX=1` verdict is `reject (fix)` on judge noise alone (see Last finished step). I committed B3 anyway, because it is a fix with no change in what the eval measures. Confirm that, or tell me to treat the rule literally and revert.
 - Optional: label `calibration_v2` (backlog #48).
 
 ## Blockers

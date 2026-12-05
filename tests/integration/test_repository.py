@@ -256,3 +256,48 @@ def test_migration_0003_downgrade_and_upgrade_round_trip(
     with sessions() as session:
         columns_0003 = {col["name"] for col in inspect(session.bind).get_columns("chunks")}
     assert {"section_title", "section_role"} <= columns_0003
+
+
+def _bridge_scenario(repository: PostgresRepository, *, chunk_second: bool) -> tuple[int, int, int]:
+    """Two rows, one per identifier; screenings and extractions point at both."""
+    from src.db.records import NewExtraction, NewScreening
+
+    review_id = repository.get_run(repository.create_run("Q", {}, {})).review_id
+    first = _paper(repository, openalex_id="W1", doi=None, year=2020, venue=None)
+    second = _paper(repository, openalex_id="W2", doi="10.1000/x", year=None, venue="V")
+    repository.add_screenings(review_id, [NewScreening(first, "include", "r", None, "m", "v1")])
+    repository.add_screenings(review_id, [NewScreening(second, "include", "r", None, "m", "v1")])
+    repository.add_extractions(
+        first, [NewExtraction("method", "found", "a", None, None, None, "v2", "m", "p")]
+    )
+    if chunk_second:
+        repository.replace_chunks(second, [NewChunk(1, 0, "text", _unit_vector(0))], "e", "v2")
+    return review_id, first, second
+
+
+def test_a_bridging_upsert_merges_two_rows_into_the_oldest_and_repoints_their_history(
+    repository: PostgresRepository,
+):
+    review_id, first, second = _bridge_scenario(repository, chunk_second=False)
+
+    merged = _paper(repository, openalex_id="W1", doi="https://doi.org/10.1000/X")
+
+    assert merged == first
+    assert repository.get_paper(second) is None
+    paper = repository.get_paper(first)
+    assert (paper.openalex_id, paper.doi, paper.year, paper.venue) == ("W1", "10.1000/x", 2020, "V")
+    assert {row.paper_id for row in repository.list_latest_screenings(review_id)} == {first}
+    assert [row.field for row in repository.list_latest_extractions(first)] == ["method"]
+
+
+def test_a_bridging_upsert_keeps_the_chunked_row_and_its_chunks(repository: PostgresRepository):
+    review_id, first, second = _bridge_scenario(repository, chunk_second=True)
+
+    merged = _paper(repository, openalex_id="W1", doi="10.1000/x")
+
+    assert merged == second
+    assert repository.get_paper(first) is None
+    assert repository.get_paper(second).ingestion_status == "chunked"
+    assert repository.get_paper(second).year == 2020
+    assert len(repository.list_chunks(second)) == 1
+    assert {row.paper_id for row in repository.list_latest_screenings(review_id)} == {second}

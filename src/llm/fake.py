@@ -79,9 +79,15 @@ def fake_execute_retrieval(
     return works[:limit]
 
 
-def fake_pdf_url(doi: str | None) -> str | None:
-    """Replacement for the DOI-to-PDF-URL lookup: a stable fake URL for any DOI."""
-    return f"https://fixtures.invalid/doi/{doi}" if doi else None
+def fake_pdf_candidates(
+    openalex_id: str | None,
+    doi: str | None,
+    *,
+    email: str | None = None,
+    api_key: str | None = None,
+) -> list[str]:
+    """Replacement for the OpenAlex PDF lookup: one stable fake URL for any DOI."""
+    return [f"https://fixtures.invalid/doi/{doi}"] if doi else []
 
 
 def fake_download_pdf(url: str, output_path: Path) -> bool:

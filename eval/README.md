@@ -64,6 +64,7 @@ python -m eval.harness.enforce <run_id>     # offline evidence enforcement deriv
 python -m eval.harness.context_tools compare <run_id> [--base <run_id>]   # offline prompt_recall, block equality and tokens
 python -m eval.gold_build.check_sections_tokens [--verbose]               # offline v2 section parsing, 3-tier 32k fit, strict 29/29 prompt_hit
 python -m eval.gold_build.includes_text [--no-write-unseen]               # freeze screening-set gold includes, Tier 1/2/3 fit report, write unseen.json
+python -m eval.gold_build.check_pdfs                                      # BG3: retrievable PDFs of the 22 gold includes by stage, fresh temp dir (network, no model)
 make eval-judge RUN=<run_id> [JUDGE=<judge_id>] [CORRECTNESS_ONLY=1]      # judge saved outputs (cluster port-forward needed; cached)
 make eval-confirm RUN=<run_id>              # Claude Sonnet CLI faithfulness confirmation (1 call/paper; needs owner approval)
 make eval-run RUN_SEARCH=1                  # also run the live search per topic (writes search.json; judge new papers next)

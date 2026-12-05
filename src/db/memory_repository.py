@@ -34,6 +34,8 @@ from src.db.records import (
     StoredChunk,
     StoredExtraction,
     StoredScreening,
+    first_known,
+    merge_order,
     normalize_doi,
 )
 
@@ -51,6 +53,7 @@ class InMemoryRepository:
         self._reviews: dict[int, Review] = {}
         self._runs: dict[uuid.UUID, Run] = {}
         self._papers: dict[int, Paper] = {}
+        self._last_paper_id = 0
         self._chunks: dict[int, list[Chunk]] = {}
         self._screenings: list[Screening] = []
         self._extractions: list[Extraction] = []
@@ -130,8 +133,9 @@ class InMemoryRepository:
             if paper.openalex_id == openalex_id or (normalized_doi and paper.doi == normalized_doi)
         ]
         if not matches:
+            self._last_paper_id += 1
             paper = Paper(
-                id=len(self._papers) + 1,
+                id=self._last_paper_id,
                 openalex_id=openalex_id,
                 doi=normalized_doi,
                 title=title,
@@ -143,13 +147,25 @@ class InMemoryRepository:
             )
             self._papers[paper.id] = paper
             return paper.id
-        paper = matches[0]
-        if paper.doi is None and len(matches) == 1:
-            paper.doi = normalized_doi
-        paper.year = paper.year if paper.year is not None else year
-        paper.venue = paper.venue or venue
-        paper.pdf_url = paper.pdf_url or pdf_url
+        paper, *duplicates = sorted(matches, key=merge_order)
+        inherited = [self._absorb_duplicate(paper, dup) for dup in duplicates]
+        for fields in (*inherited, {"doi": normalized_doi}):
+            paper.doi = paper.doi or fields["doi"]
+        paper.year = first_known(paper.year, *(f["year"] for f in inherited), year)
+        paper.venue = first_known(paper.venue, *(f["venue"] for f in inherited), venue)
+        paper.pdf_url = first_known(paper.pdf_url, *(f["pdf_url"] for f in inherited), pdf_url)
         return paper.id
+
+    def _absorb_duplicate(self, survivor: Paper, duplicate: Paper) -> dict[str, Any]:
+        """Re-point the duplicate's screenings and extractions to `survivor`, delete it, and return
+        its fields so the survivor can fill gaps (its chunks go with it: `chunked` sorts first)."""
+        for row in (*self._screenings, *self._extractions):
+            if row.paper_id == duplicate.id:
+                row.paper_id = survivor.id
+        inherited = {name: getattr(duplicate, name) for name in ("doi", "year", "venue", "pdf_url")}
+        del self._papers[duplicate.id]
+        self._chunks.pop(duplicate.id, None)
+        return inherited
 
     def get_paper(self, paper_id: int) -> Paper | None:
         """Return a paper by id, or None if it does not exist."""

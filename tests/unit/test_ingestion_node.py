@@ -23,12 +23,17 @@ class PdfSource:
     def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         self.downloads: list[str] = []
         self.failing_urls: set[str] = set()
-        self.fallback_url: str | None = None
+        self.fallback_urls: list[str] = []
+        self.lookups: list[tuple[str | None, str | None]] = []
         self.writer = lambda path: shutil.copyfile(FIXTURE_PDF, path)
         monkeypatch.setenv("PDF_DIR", str(tmp_path))
         get_settings.cache_clear()
         monkeypatch.setattr(ingestion_node, "download_pdf", self._download)
-        monkeypatch.setattr(ingestion_node, "get_openalex_pdf_url", lambda doi: self.fallback_url)
+        monkeypatch.setattr(ingestion_node, "get_openalex_pdf_candidates", self._candidates)
+
+    def _candidates(self, openalex_id, doi, *, email=None, api_key=None) -> list[str]:
+        self.lookups.append((openalex_id, doi))
+        return self.fallback_urls
 
     def _download(self, url: str, path: Path) -> bool:
         self.downloads.append(url)
@@ -114,9 +119,9 @@ def test_two_openalex_records_with_one_doi_become_one_paper_with_one_download(so
     assert get_repository().get_paper(2) is None
 
 
-def test_the_doi_lookup_is_the_fallback_when_the_stored_url_fails(source: PdfSource):
+def test_the_openalex_lookup_is_the_fallback_when_the_stored_url_fails(source: PdfSource):
     source.failing_urls = {"https://x.invalid/a.pdf"}
-    source.fallback_url = "https://fallback.invalid/a.pdf"
+    source.fallback_urls = ["https://fallback.invalid/a.pdf"]
 
     result = _run(_paper("W1", "10.1/a"))
 
@@ -139,7 +144,7 @@ def test_a_paper_without_any_pdf_url_is_flagged_not_available(source: PdfSource)
 
 def test_a_paper_whose_downloads_all_fail_is_flagged_download_failed(source: PdfSource):
     source.failing_urls = {"https://x.invalid/a.pdf", "https://fallback.invalid/a.pdf"}
-    source.fallback_url = "https://fallback.invalid/a.pdf"
+    source.fallback_urls = ["https://fallback.invalid/a.pdf"]
 
     result = _run(_paper("W1", "10.1/a"))
 
@@ -229,14 +234,6 @@ def test_a_new_embedding_model_rechunks_from_the_cached_pdf(
     assert get_repository().is_chunked(1, "other-model", CHUNKER_VERSION)
 
 
-def test_a_paper_without_an_openalex_id_fails_loudly(source: PdfSource):
-    paper = _paper("W1", "10.1/a")
-    paper["paper"]["openalex_id"] = None
-
-    with pytest.raises(ValueError, match="Paper 'Paper W1' has no openalex_id"):
-        _run(paper)
-
-
 def test_paper_id_and_pdf_status_are_written_on_both_levels_on_success_and_failure(
     source: PdfSource,
 ):
@@ -250,3 +247,43 @@ def test_paper_id_and_pdf_status_are_written_on_both_levels_on_success_and_failu
         "Not Available",
         "Not Available",
     )
+
+
+def test_a_paper_without_openalex_id_is_skipped_without_failing_the_run(source: PdfSource):
+    result = _run(_paper(None, "10.1/a"), _paper("W2", "10.1/b", "https://x.invalid/2.pdf"))
+
+    first, second = result["screening_results"]["included_papers"]
+    assert first["pdf_status"] == first["paper"]["pdf_status"] == "Not Available"
+    assert "paper_id" not in first
+    assert second["paper"]["pdf_status"] == "Downloaded"
+    assert source.downloads == ["https://x.invalid/2.pdf"]
+    assert "1 out of 2" in result["status_message"]
+
+
+def test_the_lookup_gets_the_openalex_id_and_the_doi(source: PdfSource):
+    source.failing_urls = {"https://x.invalid/a.pdf"}
+
+    _run(_paper("W1", "https://doi.org/10.1/A"))
+
+    assert source.lookups == [("W1", "10.1/a")]
+
+
+def test_fallbacks_skip_the_stored_url_and_stop_after_five_attempts(source: PdfSource):
+    stored = "https://x.invalid/a.pdf"
+    source.fallback_urls = [stored] + [f"https://f.invalid/{i}.pdf" for i in range(8)]
+    source.failing_urls = {stored, *source.fallback_urls}
+
+    result = _run(_paper("W1", "10.1/a"))
+
+    assert source.downloads == [stored, *source.fallback_urls[1:6]]
+    assert _status(result) == "Download Failed"
+
+
+def test_a_later_candidate_rescues_the_paper(source: PdfSource):
+    source.fallback_urls = ["https://f.invalid/1.pdf", "https://f.invalid/2.pdf"]
+    source.failing_urls = {"https://x.invalid/a.pdf", "https://f.invalid/1.pdf"}
+
+    result = _run(_paper("W1", "10.1/a"))
+
+    assert source.downloads[-1] == "https://f.invalid/2.pdf"
+    assert _status(result) == "Downloaded"

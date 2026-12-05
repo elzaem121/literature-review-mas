@@ -42,7 +42,8 @@ def test_full_fake_run_completes_with_the_v1_state_shape(final_state):
         "uncertain_papers": 1,
         "failed_papers": 1,
     }
-    assert len(final_state["extracted_papers"]) == 2
+    # The two included records share a DOI: one library paper, extracted once
+    assert len(final_state["extracted_papers"]) == 1
     for paper in buckets["included_papers"]:
         assert paper["paper"]["pdf_status"] == "Downloaded"
         assert paper["context_mode"] == "full"

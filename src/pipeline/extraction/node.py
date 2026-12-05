@@ -90,6 +90,7 @@ async def extraction_node(state: dict) -> dict:
     included_papers = screening_results.get("included_papers", [])
 
     results = []
+    extracted_ids: set[int] = set()
 
     # 2. Iterate through the accepted papers and extract data
     for paper in included_papers:
@@ -105,6 +106,13 @@ async def extraction_node(state: dict) -> dict:
             print(f"[SKIPPED] No retrieved chunks: {paper_info.get('title')}")
             continue
 
+        paper_id = paper.get("paper_id") or paper_info.get("paper_id")
+        if paper_id is not None:
+            if paper_id in extracted_ids:
+                print(f"[SKIPPED] Already extracted as paper {paper_id}: {paper_info.get('title')}")
+                continue
+            extracted_ids.add(paper_id)
+
         print(f"[RAG EXTRACTION] {paper_info.get('title')}")
 
         mode: ContextMode = paper.get("context_mode") or paper_info.get("context_mode") or "fields"
@@ -116,7 +124,7 @@ async def extraction_node(state: dict) -> dict:
 
         # Provenance for the store node; the UI keys of `extraction` stay unchanged
         extraction.update(
-            paper_id=paper.get("paper_id") or paper_info.get("paper_id"),
+            paper_id=paper_id,
             openalex_id=paper_info.get("openalex_id"),
             context_mode=mode,
             model=get_settings().extraction_model,

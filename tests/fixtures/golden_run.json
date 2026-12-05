@@ -64,66 +64,6 @@
           "value": "how adolescents experience social media"
         }
       }
-    },
-    {
-      "chunker_version": "v2",
-      "context_mode": "full",
-      "evidence": {
-        "dataset": null,
-        "limitations": null,
-        "main_findings": null,
-        "method": null,
-        "task": null
-      },
-      "model": "qwen3.6:35b-a3b-ctx32k",
-      "openalex_id": "W9000000005",
-      "paper": {
-        "authors": [
-          "Alice Example",
-          "Bob Sample"
-        ],
-        "doi": "https://doi.org/10.1000/fixture.shared.1",
-        "title": "Social Media Use and Everyday Identity Work Among Teenagers (Preprint)",
-        "url": "https://openalex.org/W9000000005",
-        "year": 2023
-      },
-      "paper_id": 1,
-      "prompt_version": "v2-full",
-      "rag_extraction": {
-        "confidence": "medium",
-        "dataset": {
-          "block_id": "B1",
-          "quote": "We interviewed twenty adolescents.",
-          "status": "found",
-          "value": "interviews with adolescents"
-        },
-        "limitations": {
-          "block_id": null,
-          "quote": null,
-          "status": "not_found",
-          "value": ""
-        },
-        "main_findings": {
-          "block_id": "B1",
-          "quote": "We interviewed twenty adolescents.",
-          "status": "found",
-          "value": "Adolescents use social media to negotiate identity and belonging."
-        },
-        "method": {
-          "block_id": "B1",
-          "quote": "We interviewed twenty adolescents.",
-          "status": "found",
-          "value": "semi-structured interviews"
-        },
-        "paper_type": "qualitative interview study",
-        "relevance_to_research_question": "Directly addresses the research question.",
-        "task": {
-          "block_id": "B1",
-          "quote": "We interviewed twenty adolescents.",
-          "status": "found",
-          "value": "how adolescents experience social media"
-        }
-      }
     }
   ],
   "inclusion_criteria": [

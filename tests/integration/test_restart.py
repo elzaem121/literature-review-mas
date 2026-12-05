@@ -58,7 +58,7 @@ def test_completed_run_and_library_survive_a_restart_and_unfinished_runs_are_int
         job_id = _start_and_finish_run(first_instance)
         before_restart = first_instance.get(f"/status/{job_id}").json()
     assert before_restart["current_step"] == "completed"
-    assert len(before_restart["extracted_papers"]) == 2
+    assert len(before_restart["extracted_papers"]) == 1  # the two included entries share a DOI
     library_before_restart = _library_rows(sessions)
     assert all(library_before_restart), "the run stored no papers or chunks"
     running_id = _new_unfinished_run(repository, started=True)

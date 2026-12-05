@@ -6,7 +6,7 @@ from src.db.repository import get_repository
 from src.llm.fake import (
     fake_download_pdf,
     fake_execute_retrieval,
-    fake_pdf_url,
+    fake_pdf_candidates,
     set_fake_answers,
 )
 from src.llm.settings import Settings, get_settings
@@ -45,7 +45,7 @@ def fake_surface(monkeypatch: pytest.MonkeyPatch, tmp_path):
     from src.pipeline.search.api_client import OpenAlexClient
 
     monkeypatch.setattr(OpenAlexClient, "execute_retrieval", fake_execute_retrieval)
-    monkeypatch.setattr(ingestion_node, "get_openalex_pdf_url", fake_pdf_url)
+    monkeypatch.setattr(ingestion_node, "get_openalex_pdf_candidates", fake_pdf_candidates)
     monkeypatch.setattr(ingestion_node, "download_pdf", fake_download_pdf)
     monkeypatch.setenv("PDF_DIR", str(tmp_path))
     get_settings.cache_clear()

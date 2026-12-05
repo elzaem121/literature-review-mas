@@ -94,6 +94,16 @@ class StoredExtraction:
     created_at: datetime
 
 
+def merge_order(paper: Any) -> tuple[bool, int]:
+    """Sort key for the survivor of duplicate papers: a `chunked` one first, then the oldest."""
+    return (paper.ingestion_status != "chunked", paper.id)
+
+
+def first_known(*values: Any) -> Any:
+    """Return the first value that is not None, or None."""
+    return next((value for value in values if value is not None), None)
+
+
 def normalize_doi(doi: str | None) -> str | None:
     """Lowercase a DOI and strip its resolver URL prefix; empty values become None."""
     if not doi:

@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from pathlib import Path
 from typing import Any, Dict
 
@@ -10,12 +11,16 @@ from src.pipeline.ingestion.chunking import CHUNKER_VERSION, chunk_structured_pa
 from src.pipeline.ingestion.pdf import (
     download_pdf,
     extract_structured_pages,
-    get_openalex_pdf_url,
+    get_openalex_pdf_candidates,
     is_cached_pdf,
     pdf_path_for,
 )
 from src.pipeline.retrieval.context import build_context
 from src.pipeline.retrieval.embedding import embed_texts
+
+logger = logging.getLogger(__name__)
+
+MAX_FALLBACK_CANDIDATES = 5
 
 # The `pdf_status` values of the v1 state contract.
 DOWNLOADED = "Downloaded"
@@ -41,7 +46,7 @@ def paper_fields(paper_info: Dict[str, Any]) -> Dict[str, Any]:
 
 
 async def fetch_pdf(repository: Repository, paper_id: int, path: Path) -> str:
-    """Make the paper's PDF available at `path`: cached file, stored URL, then the DOI lookup."""
+    """Make the paper's PDF available at `path`: cache, stored URL, then OpenAlex locations."""
     if await asyncio.to_thread(is_cached_pdf, path):
         return DOWNLOADED
     paper = await asyncio.to_thread(repository.get_paper, paper_id)
@@ -50,10 +55,18 @@ async def fetch_pdf(repository: Repository, paper_id: int, path: Path) -> str:
         tried.append(paper.pdf_url)
         if await asyncio.to_thread(download_pdf, paper.pdf_url, path):
             return DOWNLOADED
-    fallback_url = await asyncio.to_thread(get_openalex_pdf_url, paper.doi)
-    if fallback_url and fallback_url not in tried:
-        tried.append(fallback_url)
-        if await asyncio.to_thread(download_pdf, fallback_url, path):
+    settings = get_settings()
+    candidates = await asyncio.to_thread(
+        get_openalex_pdf_candidates,
+        paper.openalex_id,
+        paper.doi,
+        email=settings.openalex_email,
+        api_key=settings.openalex_api_key,
+    )
+    fallbacks = [url for url in candidates if url not in tried][:MAX_FALLBACK_CANDIDATES]
+    for url in fallbacks:
+        tried.append(url)
+        if await asyncio.to_thread(download_pdf, url, path):
             return DOWNLOADED
     if tried:
         status, error = DOWNLOAD_FAILED, f"PDF download failed for: {', '.join(tried)}"
@@ -138,6 +151,13 @@ async def document_processing_node(state: Dict[str, Any]) -> Dict[str, Any]:
         paper_info = paper.get("paper", paper)
 
         print(f"[PROCESSING] {paper_info.get('title', 'unknown')}")
+
+        if not paper_info.get("openalex_id"):
+            logger.warning("Skipping '%s': no openalex_id", paper_info.get("title", "unknown"))
+            for level in (paper, paper_info):
+                level["pdf_status"] = NOT_AVAILABLE
+            print(f"[SKIPPED] {NOT_AVAILABLE}.")
+            continue
 
         # Step A: Store the paper (merged by OpenAlex id or DOI), then download and chunk it
         paper_id = await asyncio.to_thread(repository.upsert_paper, **paper_fields(paper_info))

@@ -2011,6 +2011,8 @@ Shared rules [S1–S3](#part-1--shared-rules-all-blocks) apply as amended below.
         *   Delete `dup` (in `InMemoryRepository`, also `self._chunks.pop(dup.id, None)` and use monotonic `_next_paper_id` so IDs never collide after deletion) and `session.flush()` **before** writing `doi` onto `survivor` (preventing Postgres `UNIQUE` violation on `papers.doi`).
     3.  Fill any missing fields on `survivor` from the incoming payload and return `survivor.id`.
 
+*Built as follows (Step B3, 2026-12-05):* the chunk re-pointing in step 2 is not needed, because the sort puts a `chunked` row first, so a duplicate that still holds chunks cannot exist; the duplicate's chunks go with it (`ON DELETE CASCADE`). `download_pdf_via` returns how a PDF was reached (`direct` or `citation_pdf_url`) so `check_pdfs` can count rescues per stage; `download_pdf` wraps it. `extraction_node` also skips a `paper_id` it already extracted: the merge makes two included entries share one `paper_id`, and the fixture pair did get extracted twice before.
+
 ---
 
 ### B4. Screening Experiment (`BX-SC1`): Per-Criterion Output, Prompt `v2`, & `uncertain` Downstream (#37)

@@ -200,3 +200,20 @@ def test_extract_from_retrieved_chunks_omits_thinking_kwargs_when_unset(
     assert "reasoning_effort" not in captured
     assert "max_tokens" not in captured
     assert "extra_body" not in captured
+
+
+def test_a_paper_id_seen_twice_is_extracted_once():
+    first = _included("First record", pdf_path="a.pdf", paper_id=7, context_blocks=BLOCKS)
+    second = _included("Second record", pdf_path="a.pdf", paper_id=7, context_blocks=BLOCKS)
+    other = _included("Other paper", pdf_path="b.pdf", paper_id=8, context_blocks=BLOCKS)
+    state = {
+        "research_question": "RQ",
+        "screening_results": {"included_papers": [first, second, other]},
+    }
+
+    result = asyncio.run(extraction_node(state))
+
+    assert [(p["paper"]["title"], p["paper_id"]) for p in result["extracted_papers"]] == [
+        ("First record", 7),
+        ("Other paper", 8),
+    ]

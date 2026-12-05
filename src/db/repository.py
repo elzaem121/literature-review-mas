@@ -22,6 +22,8 @@ from src.db.records import (
     StoredChunk,
     StoredExtraction,
     StoredScreening,
+    first_known,
+    merge_order,
     normalize_doi,
 )
 from src.db.session import create_session_factory
@@ -134,13 +136,27 @@ class PostgresRepository:
                 session.add(paper)
                 session.flush()
                 return paper.id
-            paper = matches[0]
-            if paper.doi is None and len(matches) == 1:
-                paper.doi = normalized_doi
-            paper.year = paper.year if paper.year is not None else year
-            paper.venue = paper.venue or venue
-            paper.pdf_url = paper.pdf_url or pdf_url
+            paper, *duplicates = sorted(matches, key=merge_order)
+            inherited = [self._absorb_duplicate(session, paper, dup) for dup in duplicates]
+            session.flush()  # the duplicate's DOI must be free before it is written onto `paper`
+            for fields in (*inherited, {"doi": normalized_doi}):
+                paper.doi = paper.doi or fields["doi"]
+            paper.year = first_known(paper.year, *(f["year"] for f in inherited), year)
+            paper.venue = first_known(paper.venue, *(f["venue"] for f in inherited), venue)
+            paper.pdf_url = first_known(paper.pdf_url, *(f["pdf_url"] for f in inherited), pdf_url)
             return paper.id
+
+    @staticmethod
+    def _absorb_duplicate(session: Session, survivor: Paper, duplicate: Paper) -> dict[str, Any]:
+        """Re-point the duplicate's screenings and extractions to `survivor`, delete it, and return
+        its fields so the survivor can fill gaps (its chunks go with it: `chunked` sorts first)."""
+        for table in (Screening, Extraction):
+            session.execute(
+                update(table).where(table.paper_id == duplicate.id).values(paper_id=survivor.id)
+            )
+        inherited = {name: getattr(duplicate, name) for name in ("doi", "year", "venue", "pdf_url")}
+        session.delete(duplicate)
+        return inherited
 
     def get_paper(self, paper_id: int) -> Paper | None:
         """Return a paper by id, or None if it does not exist."""

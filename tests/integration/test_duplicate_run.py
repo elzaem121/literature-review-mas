@@ -77,8 +77,8 @@ def test_the_same_review_twice_keeps_one_paper_and_one_chunk_set(
     with sessions() as session:
         assert session.scalar(select(func.count()).select_from(Screening)) == 2 * 5
         assert (
-            session.scalar(select(func.count()).select_from(Extraction)) == 2 * 2 * 6
-        )  # runs x included entries x fields
+            session.scalar(select(func.count()).select_from(Extraction)) == 2 * 1 * 6
+        )  # runs x extracted papers (the two included entries share a DOI) x fields
         extraction_papers = set(session.scalars(select(Extraction.paper_id)))
     assert len(extraction_papers) == 1
     assert len(repository.list_latest_extractions(extraction_papers.pop())) == 6

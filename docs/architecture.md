@@ -92,7 +92,13 @@ on process start the lifespan marks unfinished runs `interrupted`. `src/ui/app.p
 3. **Document processing** (`src/pipeline/ingestion/`) — `node.py` mutates
    `screening_results["included_papers"]` in place. Per paper: upserts it into `papers` (merged by OpenAlex
    id or normalized DOI), downloads its PDF to `settings.pdf_dir/{paper_id}.pdf` (`pdf.py`: cached file with
-   `%PDF` header, else the stored search-time `pdf_url`, else the OpenAlex DOI lookup), extracts section-tagged
+   `%PDF-` header, else the stored search-time `pdf_url`, else up to 5 other OpenAlex candidates from
+   `get_openalex_pdf_candidates`: best OA location, location PDFs with repository hosts first, OA URL, landing
+   pages; an HTML page is followed once through its `citation_pdf_url` meta tag; http(s) only, at most 5
+   redirects, 50 MB per PDF and 2 MB per HTML page, and the bytes must start with `%PDF-`). A paper without an
+   `openalex_id` is skipped as `Not Available`. When two OpenAlex ids and one DOI meet in `upsert_paper`, the
+   rows merge into one (a `chunked` row survives, else the oldest) and their `screenings` and `extractions` move
+   with it; `extraction_node` extracts a `paper_id` once even if two included entries point at it. Extracts section-tagged
    lines with PyMuPDF (`extract_structured_pages` using PDF ToC + font prominence/bold heuristics), chunks them
    page-aware (`chunk_structured_pages`, `CHUNKER_VERSION="v2"`, splitting mid-page only on `section_role`
    change with `\n` preserved), embeds the chunks with `get_embedder()` and stores them (with `section_title`
