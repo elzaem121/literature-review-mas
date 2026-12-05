@@ -1,15 +1,20 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-04 · state as of commit `1146c11` (a commit cannot name its own hash)
+> Last updated: 2026-12-05 · state as of commit `840a95a` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** **Block C closed** (all cluster/offline checks, `C9` clean-up, `eval/reports/2b_block_c.md`, `docs/findings.md` F14, and `docs/notes/phase2b_explanations.md` done; Claude Sonnet CLI confirmation script `eval/harness/confirm.py` built & tested, deferred only by external Claude CLI 403 billing/OAuth error). Ready to start **Block B — Paper selection** (lightweight 80/20 design & implementation). Block A is closed.
+- **Block:** **Block B — Paper selection** (`docs/designs/phase2b.md` Part 4, reviewed and ready for Step B1). Block A and Block C are closed.
 - **Reference run:** `eval/results/20261203T163148-phase1-8a13fd8.json` (`CX-M+FB`, kept 2026-12-03; `keep_threshold: 4`; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
+
+- **Block B Brainstorm, Design (Part 4), & Consolidated EGM Review** (`docs/reviews/2b_block_b_concepts_brief.md`, `docs/designs/phase2b.md` Part 1 S1 & Part 4, `docs/reviews/2b_block_b_consolidated_review_report.md`, `docs/decisions.md` 2026-12-05 rows, 2026-12-05):
+  - Completed Block B brainstorm (`1a`–`6a`) and drafted `docs/designs/phase2b.md` Part 4 (`BG1`–`BG6`, Steps `B1`–`B7`).
+  - Ran all 5 EGM review stages (Stages 5–9) via 3 independent fresh-context Goldfish reviewers in consolidated mode (**11 Blockers**, **9 Majors**, **7 Nits** verified against the codebase).
+  - Applied owner review decisions **`1a`–`4a`** (tightened 60-paper search-judge bias gate + `temp=0` + same-session `BX-SE0` live control; `uncertain` on gold `include` non-loss on `screening_include` with `0` `exclude`/`failed` and `<= 3` `uncertain` Include gate; split `BX-SE1a` dedup & `BX-SE1b` all-`locations` PDF check; lightweight `#43` spot-check table; `correctness` kept as guard for any ingestion/PDF/document-processing/extraction change and report-only only for search/screening changes) and all remaining review fixes (`B1`–`B2`, `B4`, `B6`–`B11`, `M3`–`M9`, `N1`–`N7`) to `docs/designs/phase2b.md` and synced `docs/plan_v2.md`.
 
 - **Block C Closing Checks (Step R5) & C9 Clean-Up — closes Block C** (`docs/designs/phase2b.md` Part 3 Steps 9–10 & Addendum CR6, `eval/reports/2b_block_c.md`, row `CX7` in `docs/experiments_2b.md`, 2026-12-04):
   - **Offline evidence enforcement (`CX7`, `eval/harness/enforce.py` + `test_enforce.py`):** Built derived run `20261203T163148-phase1-8a13fd8-enforced` on the `CX-M+FB` reference (`gpt-oss-20b-ctx32k`, `repeat_diff=1`): dropped **1 unfaithful** (`W4414975314:limitations`, 1 paper) vs **7 faithful** (3 papers) → net **-6** (fails C6 bar `+3` across ≥ 2 papers); `eval-compare FIX=1` returned **reject** (`extraction_found` `-7`, 0W/7L). Enforcement not enabled in `src/`; reference unchanged.
@@ -118,7 +123,7 @@
 
 ## Next step
 
-- Start **Block B — Paper selection** with a lightweight 80/20 design & implementation (`docs/plan_v2.md` section 10: screening per-criterion prompt `v2`, `screenings` & `extractions` tables migration `0004`, OpenAlex query/subfield/PDF fallback, search precision judge, Loop 1).
+- **Step B1 (Block B):** S1 amendments, `eval/harness/search_judge.py` (`gpt-oss-20b-ctx32k` + optional Claude backend, 60-paper validation gate, `#43` summary table), `--run-search`/`--search-only` live-search harness scaffolding, backlog `#47` `test_reference_sync.py`, and cluster `make eval-search-judge-validate` (`docs/designs/phase2b.md` Part 4, Step B1).
 - Once Claude CLI billing/API key is active, run `make eval-confirm RUN=20261127T160606-phase1-e7f7169` and `make eval-confirm RUN=20261203T163148-phase1-8a13fd8` to record the one-time Sonnet confirmation.
 - The owner runs `make eval-sync` to back up the Step R4/R5 outputs (`20261203T163148-phase1-8a13fd8-enforced`, `20261204T152950-phase1-1146c11`) in `EVAL_DATA_DIR`.
 

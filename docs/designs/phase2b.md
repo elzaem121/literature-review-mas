@@ -1,9 +1,10 @@
-# Phase 2b — Shared rules, Block A (Setup and judges) and Block C (Paper reading)
+# Phase 2b — Shared rules, Block A (Setup and judges), Block C (Paper reading), and Block B (Paper selection)
 
 *   **Owner and author:** Mohamed Elsayed ("the owner" below)
-*   **Status:** Block A implemented and closed 2026-11-29 (G5 met with caveats, see [the report](../../eval/reports/2b_block_a.md));
-    Block C (Part 3) reviewed 2026-11-30; **Part 3 Addendum (Block C Extraction Redesign)** reviewed 2026-12-02 and revised with all review action items (`B1`–`B8`, `M1`–`M10`, `N1`–`N7`)
-*   **Date:** 2026-11-28 (Part 3 Addendum: 2026-12-02)
+*   **Status:** Block A closed 2026-11-29 ([report](../../eval/reports/2b_block_a.md));
+    Block C closed 2026-12-04 ([report](../../eval/reports/2b_block_c.md));
+    **Part 4 (Block B — Paper selection)** reviewed 2026-12-05 ([consolidated review](../reviews/2b_block_b_consolidated_review_report.md); ready for Step B1)
+*   **Date:** 2026-11-28 (Part 3 Addendum: 2026-12-02; Part 4: 2026-12-05)
 *   **Predecessor:** [Block A concepts brief](../reviews/2b_block_a_concepts_brief.md); owner decisions in
     [decisions.md](../decisions.md) (2026-11-28 rows)
 *   **Review:** [consolidated review report](../reviews/2b_block_a_consolidated_review_report.md); this revision
@@ -226,9 +227,9 @@ only in Block C (amendment g).
 | `faithfulness` | (Paper, field) that **both** runs report `found` | Cand faithful, ref unfaithful | The reverse | Target or guard |
 | `correctness` | (Paper, field) gold `found` and reported `found` by both | Cand `yes` or `partial`, ref `no` | The reverse | Guard in Block C, target for Block C extraction experiments (`CX-M+FB`; amendment i, extended 2026-12-02); report only before (uncalibrated) |
 | `complete` (from 2026-12-02) | (Paper, field) gold `found` and reported `found` by both | Cand `yes`, ref not `yes` | The reverse | Report only as guard; target for Block C synthesis experiments (`CX-P3`, conditional `CX-PF`; amendment i, 2026-12-02) |
-| Include gate | Gold includes | — | Any gold include that ref includes and cand does not | Gate: 0 allowed |
+| Include gate | Gold includes | — | Any gold include that ref keeps (`include`/`uncertain`) and cand marks `exclude`/`failed` (from Block B); plus `<= 3` gold includes `uncertain` | Gate: 0 `exclude`/`failed`, `<= 3` `uncertain` |
 | Failed-calls gate | `screening_1` `failed` records plus extraction errors | — | Cand count > ref count | Gate |
-| Latency gate | The candidate run's latency estimate (the harness formula, stored as `latency_budget_s` in its results file) | — | Above the budget in S2 | Report only in Block C (no reject rule, decision 2026-12-01); gate in Block D |
+| Latency gate | The candidate run's latency estimate (the harness formula, stored as `latency_budget_s` in its results file) | — | Above the budget in S2 | Report only in Blocks C and B (decisions 2026-12-01, 2026-12-05); gate in Block D |
 
 **Verdict.** A metric is **worse** when losses − wins ≥ 2.
 
@@ -243,8 +244,10 @@ Notes on the table:
 
 *   Screening reads `screening_1.json`. The harness screens every paper twice to measure noise within a run; the
     scores use pass 1.
-*   Gold `uncertain` papers (2) are left out of both screening metrics. A model `uncertain` counts as "not include" and
-    "not exclude". If Block B sends `uncertain` papers downstream (#37), it revisits this with a `decisions.md` row.
+*   Gold `uncertain` papers (2) are left out of both screening metrics. A model `uncertain` counts as "not exclude";
+    from Block B (decisions 2026-12-05), `#37` sends `uncertain` papers downstream, so model `uncertain` on a gold
+    `include` is non-loss on `screening_include` and capped by the Include gate (`<= 3` `uncertain`, `0`
+    `exclude`/`failed`).
 *   The include gate is the hard version of the `screening_include` loss: any single newly missed gold include fails
     the experiment, whatever else improves. This settles #41: pooled counts can no longer trade a lost include for
     gained excludes.
@@ -273,6 +276,14 @@ Notes on the table:
     conditional `CX-PF`) may serve as the target for Block C's redesigned extraction experiments, with all other metrics
     as guards and owner review of flipped fields per amendment g (extended 2026-12-02). Recall depth stays 5 whatever
     top-k a setting uses. Amendments g and h were revised after the design review (2026-11-30).
+*   **Block B amendments (2026-12-05).** Settled in [Part 4, B1](#b1-s1-amendments--eval-scaffolding) and
+    `docs/decisions.md`: Include gate rejects `ref not in {"exclude", "failed"} and cand in {"exclude", "failed"}` (`0`
+    allowed) or `> 3` gold includes `uncertain` (`uncertain` on gold `include` is non-loss on `screening_include`;
+    `uncertain` on gold `exclude` is not a win); `search_precision` is enabled (unpaired, `MIN_WIN_PAPERS` skipped,
+    `not measured` when candidate lacks live `search.json`); `correctness` stays a guard for any Block B experiment
+    that touches ingestion, PDF download, document processing or extraction code (and in `FIX=1` runs), and is
+    report-only only for search and screening changes (`target in {"screening_include", "screening_exclude",
+    "search_precision"}`); latency stays report-only.
 
 The rule replaces `docs/designs/eval.md`, "Model-selection rule for Phase 2b (G10)", which is marked superseded. The
 macOS memory gate is dropped, because all Phase 2b runs are on the cluster.
@@ -1849,6 +1860,345 @@ Each step ends with `make test`, `ruff check src tests eval`, `ruff format --che
 *   **Unit & integration:** `make test`, `make integration` (`0003_chunk_sections.py` + `rank_chunks(exclude_roles=...)` including `NULL` rows), `ruff check` + `ruff format --check`.
 *   **Offline PDF check:** `python -m eval.gold_build.check_sections_tokens` passes `29/29` strict `prompt_hit` and `6/6` Tier 1–2; `python -m eval.gold_build.includes_text` reports Tier 1/2/3 split on screening-set gold includes.
 *   **Cluster & S1:** every run `complete` with 100% GPU (`ollama ps`), 0 failed calls, `gpt-oss:20b-ctx32k` faithfulness guard active, owner review of flipped `correctness`/`complete` verdicts (amendment g), and `eval/reports/2b_block_c.md` checking `CG2`–`CG5` and `CG7`.
+
+--------------------------------------------------------------------------------
+
+## Part 4 — Block B: Paper Selection (2026-12-05)
+
+*   **Status:** Reviewed 2026-12-05 via consolidated EGM review ([report](../reviews/2b_block_b_consolidated_review_report.md); review decisions `1a`–`4a` and all 11 Blockers, 9 Majors, and 7 Nits applied; ready for Step B1)
+*   **Predecessors:** [Block B concepts brief](../reviews/2b_block_b_concepts_brief.md), owner decisions `1a`–`6a` and review decisions `1a`–`4a` (2026-12-05) in [decisions.md](../decisions.md), [Phase 2a baseline report](../../eval/reports/2a_baseline.md) (F1–F4, F9–F10), [plan section 10](../plan_v2.md#block-b--paper-selection)
+*   **Reference run at start:** `eval/results/20261203T163148-phase1-8a13fd8.json` (`CX-M+FB`; screening and search are unchanged from the frozen cluster baseline `20261127T160606-phase1-e7f7169`)
+
+Shared rules [S1–S3](#part-1--shared-rules-all-blocks) apply as amended below.
+
+### Goals (Block B)
+
+*   **BG1. Search judge & Block B eval scaffolding.** Judge ID `gpt-oss-20b-ctx32k` (Ollama model `gpt-oss:20b-ctx32k`) passes **≥ 80% agreement (≥ 48/60)**, **`0` format failures**, `|judge_includes - gold_includes| <= 2`, and binary `include` agreement **≥ 52/60** on the 60 gold screening papers before judging any search run; `--run-search` (`RUN_SEARCH=1`) and `--search-only` (`SEARCH_ONLY=1`) run live search; `scoring.py` and `compare.py` measure `search_precision` and apply the amended Include gate; a unit test enforces backlog #47 (`eval/reference.json` matches the last `keep` row in `experiments_2b.md`).
+*   **BG2. Persistence & ingestion hygiene.** Migration `0004` adds append-only `screenings` and `extractions` tables (settling all three data rules of `plan_v2.md` section 6); a `store` node persists extractions; screening persists screenings; missing `openalex_id` (#34) skips cleanly; duplicate `openalex_id`/DOI upserts (#35) merge into one canonical row.
+*   **BG3. Retrievable PDFs > 15/22 gold includes (#40).** Multi-location OpenAlex fallback + `%PDF-` verification + `html.parser` `citation_pdf_url` extraction beats the 15/22 baseline on the 22 screening-set gold includes (measured in a fresh temp dir with per-stage rescue counts).
+*   **BG4. Screening exclude recall > 8/36 with include recall kept.** Per-criterion output + deterministic decision derivation + prompt `v2` improves `screening_exclude` under S1 with 0 newly missed gold includes (`exclude`/`failed`), `<= 3` gold includes `uncertain`, and sends `uncertain` papers downstream (#37).
+*   **BG5. Search pooled `precision@10` > 12/30.** Same-session live control (`BX-SE0`), deduplication (`BX-SE1a`), all-`locations` PDF check (`BX-SE1b`), and search prompt `v2` (`BX-SE2`) improve `search_precision` under S1; OpenAlex HTTP 429 retries are capped; optional `subfield_id` filter (#7) is wired from `reviews.criteria` to `OpenAlexClient`.
+*   **BG6. Loop 1 re-search.** Conditional edge after `document_processing_node` rewrites the query from exclusion reasons when usable `include` PDFs `< target_included` (default 10), skips already-screened papers from `screenings`, stops at `max_search_iterations` (default 2) or 0 new papers, and reports any shortfall.
+
+### Non-Goals
+
+*   **Model swaps for screening or search.** Prompt/schema changes are measured first on `qwen2.5-coder:7b-ctx16k`; cross-family model benchmarking belongs to Block D.
+*   **Latency gate enforcement.** Latency stays report-only in Block B (decision `6a`); end-to-end latency optimisation and budget review stay in Block D.
+*   **Modifying Block C's kept extraction prompt.** `src/llm/prompts/extraction.py` and `src/pipeline/extraction/schemas.py` stay untouched (decision `4a`), preserving Block C's 96.7% faithfulness / 89.7% correctness.
+*   **Phase 3 UI views.** Domain disambiguation chat UI (#7 UI) and screening-log / evidence-table views stay in Phase 3.
+*   **External paper/PDF APIs beyond OpenAlex** (e.g., Unpaywall, Semantic Scholar).
+
+---
+
+### B1. S1 Amendments & Eval Scaffolding
+
+**S1 amendments (decisions `2a`, `3a`, `6a` and review decisions `1a`, `2a`, 2026-12-05):**
+
+*   **Include gate & `screening_include` (amends `S1` for #37):** Because `uncertain` papers now proceed downstream to ingestion and extraction, `_gates` inspects `screening_1.json` directly (not `metrics["screening_include"].losses`) and trips the hard Include gate if any gold `include` has `ref not in {"exclude", "failed"} and cand in {"exclude", "failed"}` (`0` allowed) **OR** if more than `3` gold includes are marked `uncertain` (`<= 3` anti-gaming cap). Model `uncertain` on a gold `include` is **non-loss** on `screening_include` (preventing a 1-paper rejection cliff when `ref` has 22/22 includes), and model `uncertain` on a gold `exclude` is NOT a `screening_exclude` win.
+*   **`search_precision` enabled:** `compare.py` removes the `NOT_MEASURED_TILL_BLOCK_B` block and passes `base_scores`/`cand_scores` into `_metrics`. `search_precision` is unpaired pooled relevant (`decision == "include"` only) top-10 slots over 3 topics (`30` slots total, fixed denominator `size=10`): `wins = max(cand_k - base_k, 0)`, `losses = max(base_k - cand_k, 0)`. Because it is unpaired, `_verdict` and `render()` skip `MIN_WIN_PAPERS` for `target == "search_precision"`; keep requires `wins - losses >= 2` and all guards/gates passing. Whenever `cand` has no live `search.json`, `search_precision` is marked `not measured` (skipped as a guard; refused if `TARGET`) so non-search runs after a kept search reference are never falsely rejected.
+*   **`correctness` guard scope & reference judgments:** `correctness` stays an active guard for any Block B experiment that touches ingestion, PDF download, document processing, or extraction code (including `FIX=1` comparisons), and is report-only in `compare.py` **only** for pure search or screening changes (`target in {"screening_include", "screening_exclude", "search_precision"}` with extraction provenance unchanged). Every run that moves `eval/reference.json` still runs `make eval-judge RUN=<id>` (0 LLM calls on extraction cache hit) so Block D keeps reference judgments.
+*   **Latency:** Remains report-only in Block B (`report_only=True` in `compare.py`, same as Block C). Add optional `search_s: dict[str, float] | None = None` to `Timings` (`records.py`); when `--run-search` is active, live mean `SearchSnapshot.duration_s` replaces the frozen 27.9 s constant in `timings.json` and `scoring.py::_latency_budget`.
+
+**Search judge (`eval/harness/search_judge.py`, decision `3a` & review decisions `1a`, `4a`):**
+
+*   **Primary backend — judge ID `gpt-oss-20b-ctx32k` (Ollama model `gpt-oss:20b-ctx32k`):** Calls cluster Ollama via a new `OllamaJudge.judge_with_usage()` method on `eval/harness/judge_clients.py` (using `create_with_completion` to return `(result, prompt_tokens, completion_tokens)`, `reasoning_effort="low"`, `temperature=0`, non-Qwen family check via `families.py` applied to Ollama judges only), sending `render_labeling_prompt(topic)` + `paper_input_text(title, abstract)` (moved from `eval/gold_build/label_prepare.py` into `eval/harness/topics.py`) with a per-`Topic` Pydantic response model validating exact `topic.checks` IDs and deriving `include | exclude | uncertain` via `derive_decision(answers)`.
+*   **Optional Claude backend (`--search-judge claude`):** Reuses `eval/gold_build/claude_cli.py::run_claude` with `labeling_json_schema(topic)` and `claude-opus-5-5` once CLI auth is restored (reading `output["structured_output"]["answers"]` and `output["modelUsage"][model]["inputTokens" | "outputTokens"]`; skips Ollama `check_judge_family`).
+*   **Mandatory 60-paper validation gate (safeguard):** `make eval-search-judge-validate` runs the search judge on all 60 gold screening papers (`in_screening_set=True` across `t1`, `t2`, `t3`), computes exact 3-way decision agreement (`include | exclude | uncertain`), binary `include` agreement (`include` vs non-`include`, reporting FP/FN and `include` counts), `format_failures` (any `None`/validation failure counts as disagreement), and the 3×3 confusion matrix, writing `eval/calibration/search_judge/<judge_id>.json` (`judge_id`, `identity`, `prompt_sha`, `agree_k`, `agree_n`, `include_agree_k`, `judge_includes`, `gold_includes`, `format_failures`, `confusion_matrix`, `prompt_tokens`, `completion_tokens`, `passed`). **Gate: `agree_k >= 48` (≥ 80% of 60), `format_failures == 0`, `|judge_includes - gold_includes| <= 2`, and `include_agree_k >= 52`.** `eval-search-judge` refuses to judge any search run unless a passed validation file exists matching the judge's `identity` and `prompt_sha`. If `gpt-oss-20b-ctx32k` fails, stop and consult the owner (e.g., try `phi4:14b` or wait for Claude CLI).
+*   **Caching, new-papers-only rule & `#43` spot-check:** `make eval-search-judge RUN=<run_id>` reads `outputs/<run_id>/search.json` (top 10 per topic). For each paper (`paper_key = openalex_id or normalized_doi or eval.harness.text.normalize_title(title)`):
+    1.  If matched in `eval/gold/v0/<topic>/pool.json` (by `paper_key`, `openalex_id`, `aliases`, normalized DOI, or `eval/harness/text.py::normalize_title`) and present in `eval/gold/v0/screening.json`, reuse its gold label (0 judge calls).
+    2.  Otherwise, check cache at `EVAL_DATA_DIR/search_judgments/<judge_id>/<topic_id>/<cache_key>.json` (where `cache_key` = SHA-256 of canonical JSON of `judge_id`, `identity`, `prompt_sha`, `topic_id`, `title`, `abstract`). Call the judge only on cache miss; fail `eval-search-judge` clearly on unrecoverable format/validation failure (never silently score an unjudged paper as non-relevant).
+    3.  Write `outputs/<run_id>/search_judgments.json` as nested JSON `dict[topic_id, dict[paper_key, {decision, source: "gold"|"judge", answers, prompt_tokens, completion_tokens}]]` plus totals (`new_papers_judged`, `cache_hits`, `prompt_tokens`, `completion_tokens`), and print a compact summary table of newly judged top-10 papers (title, decision, per-check reasons) for owner spot-check before moving `eval/reference.json` (backlog #43).
+
+**Live search in harness (`eval/harness/run.py`, `scoring.py`, `error_report.py`, `Makefile`):**
+
+*   `eval/harness/run.py` adds `--run-search` (`RUN_SEARCH=1`) and `--search-only` (`SEARCH_ONLY=1`, skips screening/extraction for ~1 min search experiment screening before promoting a keeper with a full `RUN_SEARCH=1` run). When set, runs `adapter.search(topic)` for each of the 3 topics, times each call into `Timings.search_s`, and writes `outputs/<run_id>/search.json` (`dict[topic_id, SearchSnapshot]`). OpenAlex transport / 429-exhaustion errors or `fallback_used=True` mark the run `incomplete` in `_incomplete_reason`. When `--run-search` / `--search-only` has unjudged new papers, `run.py` skips auto-`score_run` and prints `Next: make eval-search-judge RUN=<id> && make eval-score RUN=<id>`. Default `make eval-run` skips live search so screening experiments are never perturbed by live OpenAlex index drift.
+*   `scoring.py::_search_section` and `error_report.py::_search_section` read `outputs/<run_id>/search.json` if present (else frozen `eval/gold/v0/<topic>/search.json`). For live `search.json`, resolve decisions from `eval/gold/v0` + `outputs/<run_id>/search_judgments.json` (failing clearly if new papers are unjudged), mark any second copy of the same study within a topic's top-10 (matching normalized base DOI or normalized title) as not relevant (matching Phase 2a), and report `search.precision_at_10` and `search.judge_tokens`.
+*   **Backlog #47 hygiene test:** `tests/unit/eval/test_reference_sync.py` parses `eval/reference.json` and `docs/experiments_2b.md` (stripping `**` in `Decision`, selecting rows whose decision starts with `keep` or `accept fix`, and extracting the run ID via `\d{8}T\d{6}-[a-z0-9_-]+-[0-9a-f]+` from the last matching row's `Change` column) and asserts it equals `reference_run`.
+
+---
+
+### B2. Persistence (`screenings` & `extractions`, Migration `0004`) & Store Node
+
+**Migration `src/db/migrations/versions/0004_screenings_extractions.py`** (`revision = "0004"`, `down_revision = "0003"`, reversible `downgrade()`):
+
+*   **`screenings` table** (private, append-only):
+    *   `id`: `Integer`, `Identity()`, PK
+    *   `user_id`: `Integer`, FK `users.id` (`ondelete="RESTRICT"`), NOT NULL
+    *   `review_id`: `Integer`, FK `reviews.id` (`ondelete="CASCADE"`), NOT NULL
+    *   `paper_id`: `Integer`, FK `papers.id` (`ondelete="CASCADE"`), NOT NULL
+    *   `decision`: `Text`, NOT NULL, `CheckConstraint("decision IN ('include', 'exclude', 'uncertain', 'failed')")`
+    *   `reason`: `Text`, NOT NULL
+    *   `criterion_checks`: `JSONB`, nullable (stores `{"inclusion": [...], "exclusion": [...]}` when prompt `v2` runs)
+    *   `model`: `Text`, NOT NULL
+    *   `prompt_version`: `Text`, NOT NULL
+    *   `created_at`: `DateTime(timezone=True)`, `server_default=func.now()`, NOT NULL
+    *   Index: `ix_screenings_review_paper_latest` on `(review_id, paper_id, created_at DESC, id DESC)`.
+*   **`extractions` table** (shared, append-only, review-independent):
+    *   `id`: `Integer`, `Identity()`, PK
+    *   `paper_id`: `Integer`, FK `papers.id` (`ondelete="CASCADE"`), NOT NULL
+    *   `field`: `Text`, NOT NULL, `CheckConstraint("field IN ('paper_type', 'method', 'dataset', 'task', 'main_findings', 'limitations')")`
+    *   `status`: `Text`, NOT NULL, `CheckConstraint("status IN ('found', 'not_reported', 'missing')")`
+    *   `value`: `Text`, nullable
+    *   `evidence_quote`: `Text`, nullable
+    *   `evidence_page`: `Integer`, nullable
+    *   `evidence_ordinal`: `Integer`, nullable
+    *   `chunker_version`: `Text`, NOT NULL
+    *   `model`: `Text`, NOT NULL
+    *   `prompt_version`: `Text`, NOT NULL
+    *   `created_at`: `DateTime(timezone=True)`, `server_default=func.now()`, NOT NULL
+    *   Index: `ix_extractions_paper_field_latest` on `(paper_id, field, created_at DESC, id DESC)`.
+
+**Settled data rules (`plan_v2.md` section 6, decision `4a`):**
+
+1.  **Append-only & current-row rule:** Inserts never overwrite existing rows. The current row for `(review_id, paper_id)` or `(paper_id, field)` is the one with the largest `(created_at, id)` (`ORDER BY created_at DESC, id DESC LIMIT 1`).
+2.  **Three-state status mapping at store time (no extraction prompt change):**
+    *   `ExtractedField.status == "found"` → `"found"` (with `value`, and `evidence_quote`, `evidence_page`, `evidence_ordinal` populated from the verified `evidence[field]` dict when present, else `None`).
+    *   `ExtractedField.status == "not_found"` in `context_mode == "full"` (Tier 1/2: whole paper body read) → `"not_reported"`.
+    *   `ExtractedField.status == "not_found"` in `context_mode == "fields"` (Tier 3 RAG fallback: partial context) → `"missing"`.
+    *   `paper_type`: `"found"` with `value=paper_type` when non-empty, else `"not_reported"` (`full`) / `"missing"` (`fields`).
+3.  **Review-independent fields only:** Shared `extractions` stores only `paper_type`, `method`, `dataset`, `task`, `main_findings`, and `limitations`. `relevance_to_research_question` and `confidence` stay in `runs.result` only. *(Note: decision `4a` intentionally amends `plan_v2.md:267` by keeping `research_question` in the extraction prompt untouched to protect Block C's kept scores.)*
+4.  **Evidence pointer stability:** Storing `(evidence_page, evidence_ordinal, chunker_version)` instead of a `chunks.id` FK avoids breaking `extractions` when `replace_chunks` re-chunks a paper.
+
+**Repository contract (`src/db/records.py`, `repository.py`, `memory_repository.py`):**
+
+*   New dataclasses in `records.py`: `NewScreening` (`paper_id`, `decision`, `reason`, `criterion_checks`, `model`, `prompt_version`), `StoredScreening`, `NewExtraction` (`field`, `status`, `value`, `evidence_quote`, `evidence_page`, `evidence_ordinal`, `chunker_version`, `model`, `prompt_version`), `StoredExtraction`.
+*   Methods on both `PostgresRepository` and `InMemoryRepository`:
+    *   `add_screenings(review_id: int, screenings: Sequence[NewScreening]) -> None` (derives `user_id` from the `reviews` row; raises `ValueError` if `review_id` not found; `InMemoryRepository` seeds `user_id=1` on `Review`/`Run`, uses monotonic ID counters + UTC timestamps, and round-trips `criterion_checks` via `_json_round_trip`).
+    *   `list_screened_paper_keys(review_id: int) -> tuple[set[str], set[str]]` (joins `screenings` → `papers`, scoped by `Screening.user_id == review.user_id` per `plan_v2.md:159`, returning `(openalex_ids, normalized_dois)` for rows with `decision != "failed"` so Loop 1 skips DOI-merged duplicates too).
+    *   `list_latest_screenings(review_id: int) -> list[StoredScreening]` (latest row per `paper_id`, scoped by `Screening.user_id == review.user_id`).
+    *   `add_extractions(paper_id: int, extractions: Sequence[NewExtraction]) -> None`.
+    *   `list_latest_extractions(paper_id: int) -> list[StoredExtraction]` (latest row per `field`).
+
+**Pipeline persistence & `store_node`:**
+
+*   `src/api/main.py::start_pipeline` reads `review_id` from the created `Run` (`repository.get_run(run_id).review_id`) and passes `"review_id": review_id` into `initial_state` (preserving `create_run`'s return signature).
+*   `screening_node` (`src/graph/nodes.py`): when `review_id` is present in state, upserts every screened paper that has an `openalex_id` into `papers` (status `pending` if new) and writes its `NewScreening` row (including `failed_papers` with `decision="failed"`, `reason=item.error`, `criterion_checks=None`, and active `prompt_version` from settings) via `await asyncio.to_thread(repository.add_screenings, review_id, ...)` immediately after screening. *(Intentional adjustment to `plan_v2.md:266`: persisting here satisfies `plan_v2.md:120` so Loop 1 reads `screenings` before extraction, and interrupted runs keep their screening log; synced in B7.)*
+*   `document_processing_node` (`src/pipeline/ingestion/node.py`): writes `paper_id` and `pdf_status` onto **both** `paper` and `paper_info` on success and failure (ensuring `extraction_node`/`store_node` always receive `paper_id` and Loop 1 checks `pdf_status` consistently).
+*   `extraction_node` (`src/pipeline/extraction/node.py`): returns `current_step = "extraction"` (not `"completed"`, preventing UI polling from exiting before `store_node` runs) and includes `paper_id`, `openalex_id`, `context_mode`, `model`, `prompt_version` (`"v2-full"` in `full` mode, `"v2"` in `fields` mode), and `chunker_version` on each entry in `extracted_papers` (keeping existing UI keys unchanged).
+*   `store_node` (`src/graph/nodes.py`, wired after `extraction_node` → `store_node` → `END` in `src/graph/graph.py`): persists `NewExtraction` rows via `await asyncio.to_thread(repository.add_extractions, paper_id, ...)` for every non-error extracted paper with a `paper_id`, appends `loop1_shortfall` to the final `status_message` when set, and sets `current_step = "completed"`.
+
+---
+
+### B3. Ingestion Fixes (#40 PDF Fallback, #34 Missing `openalex_id`, #35 Upsert Duplicate)
+
+**PDF fallback (`src/pipeline/ingestion/pdf.py`, `node.py`, decision `5a` + safeguards):**
+
+*   **Strict magic bytes & HTTP safety guards (safeguard):** Tighten `PDF_MAGIC = b"%PDF-"` (5 bytes). `download_pdf` MUST restrict URLs (including resolved `citation_pdf_url`) to `http`/`https`, cap redirects (5), stream with size limits (`50 MB` PDF, `2 MB` HTML), and verify `content.startswith(PDF_MAGIC)` before writing the file (never trust `Content-Type: application/pdf` alone without checking `%PDF-`). `is_cached_pdf` checks the same 5-byte prefix.
+*   **Multi-candidate OpenAlex lookup:** Replace single-URL `get_openalex_pdf_url(doi)` with `get_openalex_pdf_candidates(openalex_id: str | None, doi: str | None, *, email: str | None = None, api_key: str | None = None) -> list[str]`:
+    1.  Normalize `openalex_id` (`.removeprefix("https://openalex.org/")`) and `doi` (`src.db.records.normalize_doi`). Fetch `https://api.openalex.org/works/{openalex_id}` when `openalex_id` is given (else `https://api.openalex.org/works/https://doi.org/{doi_clean}`), passing `params={"mailto": email}` (from settings) and `Authorization: Bearer <api_key>` when configured.
+    2.  Collect unique non-empty URLs in priority order:
+        1.  `best_oa_location.pdf_url`
+        2.  `locations[*].pdf_url` — ordering repository hosts (`arxiv.org`, `pmc.ncbi.nlm.nih.gov`, `ncbi.nlm.nih.gov`, `osf.io`, `hal.science`, `europepmc.org`, `zenodo.org`, `biorxiv.org`, `medrxiv.org`) before publisher domains that frequently return 403
+        3.  `open_access.oa_url`
+        4.  `locations[*].landing_page_url` (candidates for `citation_pdf_url` extraction)
+    3.  Delete `get_openalex_pdf_url(doi)` and update callers/fakes/tests (`tests/conftest.py`, `src/llm/fake.py::fake_pdf_candidates`, `test_ingestion_node.py`) per YAGNI.
+*   **Built-in `html.parser` `citation_pdf_url` extraction (safeguard):** Implement `_CitationPdfParser(HTMLParser)` in `pdf.py` (using Python's stdlib `html.parser`, zero new dependencies). On an HTML `200 OK` response (`"html"` in `Content-Type`, ≤ `2 MB`), scan `<meta>` tags for `name.lower() == "citation_pdf_url"` and extract `content`, resolved against `response.url` via `urllib.parse.urljoin` (`http`/`https` only). `download_pdf` makes at most **one** follow-up GET to that resolved URL and verifies `content.startswith(b"%PDF-")`.
+*   **Headers & attempt cap:** `download_pdf` sends a standard browser `User-Agent` and `Accept: application/pdf,text/html;q=0.9,*/*;q=0.8`. `fetch_pdf` passes `settings.openalex_email`/`openalex_api_key`, tries `paper.pdf_url` first, then up to **5** unique fallback candidates from `get_openalex_pdf_candidates` (skipping any URL already tried).
+*   **Goal check (`BG3`):** Add `python -m eval.gold_build.check_pdfs` downloading into a **fresh temporary directory** (never `EVAL_DATA_DIR/pdfs/`, whose SHA-256s are pinned) and reporting `primary_ok`, `fallback_locations_rescued`, `citation_pdf_url_rescued`, and `failed` across the 22 screening-set gold includes (`> 15/22`, recorded in `eval/reports/2b_block_b.md`).
+
+**Missing `openalex_id` (#34):**
+
+*   In `document_processing_node` (`src/pipeline/ingestion/node.py`), before calling `paper_fields(paper_info)`: if `not paper_info.get("openalex_id")`, log a warning, set `paper["pdf_status"] = NOT_AVAILABLE` and `paper_info["pdf_status"] = NOT_AVAILABLE`, and `continue` (no `ValueError`, run does not crash).
+
+**Upsert duplicate merge (#35):**
+
+*   In `PostgresRepository.upsert_paper` (`src/db/repository.py`) and `InMemoryRepository.upsert_paper` (`src/db/memory_repository.py`), when `len(matches) > 1` (`openalex_id` matched row A and `doi` matched row B):
+    1.  Choose `survivor`: sort `matches` by `(row.ingestion_status != "chunked", row.id)` and take the first (`survivor.openalex_id` is retained; multi-ID alias mapping stays deferred in backlog `#19`).
+    2.  For each duplicate `dup` in `matches` (`dup.id != survivor.id`):
+        *   Re-point `screenings.paper_id` and `extractions.paper_id` from `dup.id` to `survivor.id`.
+        *   If `survivor` has no chunks and `dup` has chunks, re-point `chunks.paper_id` to `survivor.id` and copy `ingestion_status`.
+        *   Copy any missing `year`, `venue`, `pdf_url`, `doi` from `dup` into local variables.
+        *   Delete `dup` (in `InMemoryRepository`, also `self._chunks.pop(dup.id, None)` and use monotonic `_next_paper_id` so IDs never collide after deletion) and `session.flush()` **before** writing `doi` onto `survivor` (preventing Postgres `UNIQUE` violation on `papers.doi`).
+    3.  Fill any missing fields on `survivor` from the incoming payload and return `survivor.id`.
+
+---
+
+### B4. Screening Experiment (`BX-SC1`): Per-Criterion Output, Prompt `v2`, & `uncertain` Downstream (#37)
+
+**Schema (`src/pipeline/screening/screening_schemas.py`, decision `1a` & review B5):**
+
+```python
+class InclusionCheck(BaseModel):
+    criterion_id: str  # e.g. "I1", "I2" (compact; avoids 7B copying long text)
+    status: Literal["met", "not_met", "unclear"]
+    evidence: str
+
+class ExclusionCheck(BaseModel):
+    criterion_id: str  # e.g. "E1", "E2"
+    status: Literal["triggered", "not_triggered", "unclear"]
+    evidence: str
+```
+
+*   Use a separate LLM `response_model` `PaperScreeningResponseV2` (omitting `decision`) that places `inclusion_checks` and `exclusion_checks` **first**, followed by `reasoning`, `confidence_score`, `relevance_score`. `screen_single_paper` converts it into the normalized `PaperScreeningResult` (which gains optional `inclusion_checks` / `exclusion_checks` fields serialized into `NewScreening.criterion_checks`).
+*   Deterministic `derive_screening_decision(inclusion_checks, exclusion_checks, *, expected_inclusions: int, expected_exclusions: int) -> ScreeningDecision`:
+    *   If any `c.status == "not_met"` in `inclusion_checks` OR any `c.status == "triggered"` in `exclusion_checks` → `ScreeningDecision.EXCLUDE`.
+    *   Verify completeness: any expected `I1..In` or `E1..Em` ID omitted by the LLM counts as `"unclear"` (never `INCLUDE` if a criterion was skipped).
+    *   Else if all `expected_inclusions` are `"met"` AND all `expected_exclusions` are `"not_triggered"` AND at least one check exists → `ScreeningDecision.INCLUDE`.
+    *   Else → `ScreeningDecision.UNCERTAIN`.
+*   Backward compatibility: `matched_inclusion_criteria` is populated with the matching criterion text for each `"met"` check and `matched_exclusion_criteria` for each `"triggered"` check, so `eval/harness/adapters/phase1.py`, `ScreeningRecord`, and UI stay compatible.
+
+**Prompt `v2` (`src/llm/prompts/screening.py`, safeguard included):**
+
+*   Setting `screening_prompt_version: Literal["v1", "v2"] = "v1"` in `src/llm/settings.py` (flipped to `"v2"` on `keep`, `v1` deleted in B7). Read active prompt version dynamically via `get_settings()` in `Phase1Adapter.provenance()`, `src/api/main.py::build_provenance()`, and `screening_node` (so `provenance.json`, `screenings.prompt_version`, and `compare.py` latency attribution reflect `v2`).
+*   User prompt (`render_user_prompt` and `screen_papers` accept `Sequence[str] | str`, stripping leading `"- "` bullets when given a string) renders numbered inclusion criteria (`I1, I2, ...`) and numbered exclusion criteria (`E1, E2, ...`), followed by the untrusted paper metadata block (stable → variable ordering per `plan_v2.md` section 7.1).
+*   System prompt rules (domain-generic, no gold leakage):
+    *   Evaluate every numbered inclusion criterion and every numbered exclusion criterion independently using **only** the title, abstract, and metadata.
+    *   **Inclusion statuses (owner safeguard):**
+        *   `"met"`: the title/abstract clearly satisfies the criterion.
+        *   **`"not_met"`: the title/abstract explicitly contradicts the criterion** (e.g., explicitly states a review/meta-analysis when a primary study is required, or states an adult-only sample when adolescents are required).
+        *   **`"unclear"`: the title/abstract does not mention or provide enough information to judge the criterion.** Never mark `"not_met"` merely because a detail is missing.
+    *   **Exclusion statuses (owner safeguard, tightened in review):**
+        *   `"triggered"`: the title/abstract explicitly shows the exclusion condition applies.
+        *   `"not_triggered"`: no indication in the title/abstract that the exclusion condition applies (an abstract describing a study that does not fit the exclusion counts as `"not_triggered"`).
+        *   `"unclear"`: the abstract is missing or too vague to tell whether the exclusion condition applies.
+    *   Cite a brief phrase from the title/abstract in `evidence` (or `"not stated in title/abstract"` for `"unclear"`).
+
+**`uncertain` downstream (#37, decision `2a`):**
+
+*   `document_processing_node` (`src/pipeline/ingestion/node.py`) iterates over both `included_papers` and `uncertain_papers`, tagging each item with `screening_decision = "include" | "uncertain"` and updating its status denominator to `len(included_papers) + len(uncertain_papers)`.
+*   `extraction_node` (`src/pipeline/extraction/node.py`) extracts both `included_papers` and `uncertain_papers` that have `pdf_path` and `context_blocks`, propagating `screening_decision` onto each `extracted_papers` entry.
+*   `src/ui/app.py` displays a clear badge/label when an extracted paper came from `uncertain` screening.
+
+**Experiment `BX-SC1`:**
+
+*   Cluster run with `SCREENING_PROMPT_VERSION=v2` (frozen search, no `--run-search`), judged with `make eval-judge RUN=<id>` (`gpt-oss-20b-ctx32k`, 0 LLM calls where extraction outputs hit cache, required before moving `eval/reference.json`), compared via `make eval-compare CAND=<id> TARGET=screening_exclude`.
+*   Goal check: `screening_exclude > 8/36` (wins − losses ≥ 2), Include gate passing (`0` `exclude`/`failed` on gold includes AND `<= 3` gold includes `uncertain`), `screening_include` guard not worse, 0 failed calls.
+*   *(Conditional `BX-SC2`: only if `BX-SC1` fails to reach `keep` or over-marks `unclear` on gold includes; inspect errors, revise prompt `v2` once, re-run.)*
+
+---
+
+### B5. Search Fixes & Experiments (`BX-SE0`, `BX-SE1a`, `BX-SE1b`, `BX-SE2`, #7)
+
+**Guarded engineering fixes (`src/pipeline/search/api_client.py`, `agent.py`, `new_main.py`, `src/api/schemas.py`, `src/api/main.py`, `src/graph/state.py`, `src/graph/nodes.py`):**
+
+*   **OpenAlex 429 retry cap, pagination cap & deterministic search temperature:** In `OpenAlexClient.execute_retrieval`, track consecutive 429 responses; cap at `MAX_429_RETRIES = 3` with exponential backoff (`2, 4, 8 s`, injectable sleep for fast unit tests). After 3 failed 429 attempts, log and raise/surface the transport error cleanly instead of looping forever. Add `MAX_PAGES = 5` and safe `meta` null-guards on pagination (`api_client.py:124`). Set search LLM `temperature=0` (`agent.py:81`, review decision `1a`) to remove query-sampling noise.
+*   **Optional OpenAlex subfield filter (#7):** Add `subfield_id: str | None = None` to `ResearchRequest`, `reviews.criteria`, `PipelineState`, `new_main.main`, `UniversalAcademicSearchAgent.run_precise_retrieval_cycle`, `OpenAlexClient.execute_retrieval`, and `src/llm/fake.py::fake_execute_retrieval`. Normalize bare IDs (e.g. `"1702"` or `"https://openalex.org/subfields/1702"` → `"subfields/1702"`). Verify live against OpenAlex `search.semantic` whether `primary_topic.subfield.id:<id>` is accepted in `filter`; if the semantic endpoint rejects it (HTTP 400), apply the exact same filter locally after normalizing both sides of `doc.get("primary_topic", {}).get("subfield", {}).get("id")`.
+
+**Same-session live control (`BX-SE0`, review decision `1a`):**
+
+*   Run an unmodified `v1` search (`SEARCH_ONLY=1` + `make eval-search-judge`) in the same session right before `BX-SE1a`, `BX-SE1b`, and `BX-SE2` so live OpenAlex index drift and judge shift cancel out across search experiments (reporting both `BX-SE0` and frozen baseline in `experiments_2b.md`).
+
+**Experiment `BX-SE1a` (`TARGET=search_precision`): Deduplication (split per review decision `3a`):**
+
+*   Setting `search_dedup: bool = False` in `src/llm/settings.py` (flipped to `True` on `keep`; recorded in `RunProvenance`).
+*   **Deduplication helper (`src/pipeline/search/dedup.py` or in `api_client.py`):**
+    *   `normalize_base_doi(doi)`: lowercase, strip `https?://(dx\.)?doi\.org/`, strip version suffixes (`(?:_v|/v|\.v)\d+$`).
+    *   `normalize_title(title)`: lowercase, keep alphanumeric + single spaces, strip (`search_judge.py` keeps `eval/harness/text.py::normalize_title` for gold-pool matching).
+    *   Run deduplication **after** `pdf_url`, `start_year`, `min_citations`, and `subfield_id` filtering (so filtered-out works never poison `seen_dois`/`seen_titles`); on duplicate, replace in-place at `seen_index` (preserving rank order and accurate `len(retrieved_documents)`) when the new record is better: journal article (`doc.get("type") == "article"` or `doc.get("type_crossref") == "journal-article"` AND non-preprint venue, matching `build_pool.py::is_journal_venue`) over preprint, then higher `publication_year`, then has `pdf_url`.
+*   Screen via `SEARCH_ONLY=1 SEARCH_DEDUP=true` + `make eval-search-judge` (spot-checking newly judged papers, `#43`) + `eval-compare TARGET=search_precision`; promote keepers with one full `RUN_SEARCH=1` + `eval-judge` run to update `eval/reference.json`.
+
+**Experiment `BX-SE1b` (`TARGET=search_precision`): All-`locations` PDF check (split per review decision `3a`):**
+
+*   Setting `search_all_locations_pdf: bool = False` in `src/llm/settings.py` (flipped to `True` on `keep`; recorded in `RunProvenance`).
+*   Extract one shared `best_pdf_url_from_work(work)` helper (reusing Step B3's repository-priority host ordering across `primary_location.pdf_url`, `best_oa_location.pdf_url`, and `doc.get("locations", [])`) used by both `api_client.py` and `agent.py::format_openalex_work`.
+*   Screen via `SEARCH_ONLY=1 SEARCH_ALL_LOCATIONS_PDF=true` + `make eval-search-judge` (`#43` spot-check) + `eval-compare TARGET=search_precision`; promote on `keep` with a full `RUN_SEARCH=1` + `eval-judge` run.
+
+**Experiment `BX-SE2` (`TARGET=search_precision`): Search prompt `v2`:**
+
+*   Setting `search_prompt_version: Literal["v1", "v2"] = "v1"` in `src/llm/settings.py` (flipped to `"v2"` on `keep`; read dynamically in `provenance()` and `build_provenance()`).
+*   Update `new_main.py::main` and `UniversalAcademicSearchAgent` to pass structured `research_question`, `inclusion_criteria`, and `additional_info` instead of pre-flattening into one string.
+*   Prompt `v2` (`src/llm/prompts/search.py`): takes `research_question` and `inclusion_criteria` explicitly (structured sections in the user prompt rather than a flat blob); instructs the LLM to write a 120–150 word synthetic abstract that concretely encodes **study design** (e.g. primary empirical study, survey, panel, benchmark), **population / data level**, and **measured outcomes** from the inclusion criteria using positive-only scientific phrasing, strictly forbidding filler openings (*"This paper investigates..."*).
+*   Screen via `SEARCH_ONLY=1 SEARCH_PROMPT_VERSION=v2` + `make eval-search-judge` (`#43` spot-check) + `eval-compare TARGET=search_precision`; promote on `keep` with a full `RUN_SEARCH=1` + `eval-judge` run.
+
+---
+
+### B6. Loop 1: Re-Search Conditional Edge
+
+**Settings & state (`src/llm/settings.py`, `src/api/schemas.py`, `src/graph/state.py`, `src/ui/app.py`):**
+
+*   `Settings`: `max_search_iterations: int = Field(default=2, ge=0)` (2 re-search iterations = at most 3 searches total: iteration 0, 1, 2).
+*   `ResearchRequest`: add `target_included: int = Field(default=10, ge=1)` (distinct from `target_output_count: int = 25`, the per-search batch size; raise Streamlit `app.py`'s `target_output_count` default from `10` to `25` so interactive runs don't loop unnecessarily) and `subfield_id: Optional[str] = None`.
+*   `PipelineState`: add `review_id: Optional[int]` (default `None`), `subfield_id: Optional[str]` (default `None`), `target_included: int` (default `10`), `search_iteration: int` (default `0`), `last_new_papers_count: int` (default `0`), `previous_synthetic_abstract: Optional[str]` (default `None`), `exclusion_feedback: Optional[str]` (default `None`), `loop1_shortfall: Optional[str]` (default `None`). *(Keeps v1's dict shape for `/status/{job_id}` until Phase 3 per backlog `#18`, while reading screened keys from `screenings` per `plan_v2.md:120`.)*
+
+**Graph topology (`src/graph/graph.py`):**
+
+```text
+pre_search → search_agent → pre_screening → screening_agent
+  ─┬─ (last_new_papers_count == 0 AND search_iteration > 0) → pre_extraction
+   └─ (otherwise) → pre_document_processing → document_processing_node
+        ─┬─ (usable_included < target_included AND search_iteration < max_search_iterations AND last_new_papers_count > 0)
+         │    → prepare_research_node → pre_search
+         └─ (otherwise)
+              → pre_extraction → extraction_node → store_node → END
+```
+
+**Loop 1 mechanics:**
+
+1.  **Counting (`6a`):** `usable_included` counts only papers in `screening_results["included_papers"]` with `pdf_status == DOWNLOADED` (state constant `"Downloaded"`, distinct from DB `"chunked"`, written on both `paper` and `paper_info`; `uncertain_papers` are extracted when available, but do NOT count toward `target_included`).
+2.  **Skip already-screened papers:** After `search_agent` returns papers, `screening_node` reads `(screened_ids, screened_dois) = await asyncio.to_thread(repository.list_screened_paper_keys, review_id)` (plus any in-state screened `openalex_id`s / normalized `doi`s when `review_id is None`), filters out any paper matching either key (preventing DOI-merged duplicates like `W9000000005` from re-screening), records `last_new_papers_count = len(new_papers)`, and screens only `new_papers`.
+3.  **Accumulation without re-ingesting:** `screening_node` appends new `included_papers`, `excluded_papers`, `uncertain_papers`, `failed_papers` to the existing `screening_results` buckets. `document_processing_node` skips any paper that already has `pdf_status` set from an earlier iteration.
+4.  **Query rewrite (`prepare_research_node` + `search_node`):** `search_node` saves `state["previous_synthetic_abstract"] = search_results.get("synthetic_abstract")`. `prepare_research_node` reads up to 10 top/recent exclusion reasons (capped at `<= 1,000` chars) from the review's `screenings` rows (or `excluded_papers` in state) — using a fallback hint (*"Previous search yielded too few downloadable PDFs; broaden terminology/synonyms while staying within scope"*) when 0 papers were excluded — increments `search_iteration`, and passes `exclusion_feedback` + `previous_synthetic_abstract` via `new_main.py` to `UniversalAcademicSearchAgent` using `RETRY_USER_PROMPT_TEMPLATE` (`src/llm/prompts/search.py`) so OpenAlex receives a genuinely redirected synthetic abstract.
+5.  **Shortfall reporting:** Conditional edges only return the next node name (no state mutation). `pre_extraction_node` checks `usable_included < target_included` and sets `state["loop1_shortfall"] = f"Included {usable_included}/{target_included} usable papers (shortfall: {shortfall})"`; `store_node` appends `state["loop1_shortfall"]` to the final `status_message` before `END`.
+
+---
+
+### B7. Block B Clean-Up & Close
+
+*   Delete rejected experiment settings/code, unused `v1` prompt branches replaced by kept `v2` prompts, and dead `_apply_programmatic_gatekeeping_firewall` and `_emit` (`src/pipeline/search/agent.py:15–18, 97–140`) if unused.
+*   Write `eval/reports/2b_block_b.md` (checking `BG1`–`BG6`), `docs/reviews/2b_block_b_drift_check.md`, and add Block B section to `docs/notes/phase2b_explanations.md`.
+*   Update `docs/findings.md`, `docs/architecture.md`, `eval/README.md`, `docs/plan_v2.md` checkboxes, and `docs/STATUS.md`.
+
+---
+
+### Risks & Mitigations (Block B)
+
+| Risk | Effect | Mitigation |
+| --- | --- | --- |
+| `gpt-oss-20b-ctx32k` fails validation (`< 48/60`, format failure, or `include` bias `> 2`) | Search judge cannot be trusted for `BX-SE1a`/`BX-SE1b`/`BX-SE2` | Hard 60-paper validation gate (3-way agreement, 0 format failures, bounded `include` bias) stops before any search run; escalate to owner (`phi4:14b` or wait for Claude CLI) |
+| Screening `v2` on 7B over-marks `unclear` on terse abstracts | Gold includes move to `uncertain` | Safeguard in prompt (`not_met` = explicit contradiction only; tightened `not_triggered`); `uncertain` goes downstream (`2a`) and is non-loss on `screening_include` up to the `<= 3` Include-gate cap; allow 1 prompt revision (`BX-SC2`) if needed |
+| OpenAlex `search.semantic` rejects `primary_topic.subfield.id` server-side | HTTP 400 on subfield-filtered runs | Live probe during Step B5; automatic local fallback normalizing both sides of `doc["primary_topic"]["subfield"]["id"]` |
+| Live OpenAlex results fluctuate vs frozen baseline or between runs | Noise in `search_precision` | Search `temperature=0`, same-session `BX-SE0` live control before `BX-SE1a`/`BX-SE1b`/`BX-SE2`, and `#43` spot-check; keep frozen search for all screening runs |
+| Loop 1 infinite loop in `PROFILE=test` | `make test` hangs or fails `golden_run.json` | `list_screened_paper_keys` (`openalex_id` + normalized `doi`) + `last_new_papers_count == 0` stops Loop 1 immediately on duplicate fake results; explicit fake-LLM tests for all 3 stop conditions |
+
+---
+
+### Detailed Implementation Plan (Block B Steps B1–B7)
+
+Each step ends with `make test`, `ruff check src tests eval`, `ruff format --check src tests eval`, and `docs/STATUS.md` + `docs/experiments_2b.md` updates. No code tour; explain only at marked learning points.
+
+*   **Step B1 — S1 amendments, search judge & live-search eval scaffolding:**
+    *   `eval/harness/search_judge.py` (Create): `gpt-oss-20b-ctx32k` + optional `claude` search judge, 60-paper validation (`>= 48/60`, `0` format failures, `|judge_includes - gold_includes| <= 2`, binary `include` `>= 52/60`), per-paper cache, token accounting, `#43` new-paper summary table.
+    *   `eval/harness/topics.py`, `eval/gold_build/label_prepare.py`, `eval/harness/judge_clients.py`, `eval/harness/run.py`, `scoring.py`, `error_report.py`, `compare.py`, `records.py`, `eval/harness/adapters/phase1.py`, `Makefile` (Modify): move `paper_input_text` to `topics.py`, add `OllamaJudge.judge_with_usage`, `--run-search` (`RUN_SEARCH=1`), `--search-only` (`SEARCH_ONLY=1`), skip auto-score on unjudged live search, live `error_report.py::_search_section`, `Timings.search_s`, `.PHONY` targets (`eval-search-judge-validate`, `eval-search-judge`), `search_precision` enabled in `compare.py` (unpaired, skip `MIN_WIN_PAPERS`, `not measured` without live `search.json`), amended Include gate (`0` `exclude`/`failed`, `<= 3` `uncertain`; non-loss on `screening_include`), `correctness` active as guard for ingestion/PDF/document-processing/extraction changes and report-only only for search/screening changes, latency report-only.
+    *   `tests/unit/eval/test_search_judge.py`, `test_reference_sync.py` (#47) (Create); update `test_compare.py`, `test_scoring.py`, `test_run_dry.py`.
+    *   Cluster step: run `make eval-search-judge-validate` and confirm all gate bars pass before proceeding to search experiments.
+    *   *Learning point:* how the 60-paper validation check (including `include`-rate bias) catches judge drift before trusting live `precision@10` numbers.
+*   **Step B2 — Persistence (`screenings` & `extractions`, migration `0004`) & `store_node`:**
+    *   `src/db/models.py`, `records.py`, `repository.py`, `memory_repository.py` (Modify: `0004` models/methods, `user_id` scoping, `InMemoryRepository` monotonic IDs & `user_id=1`); `src/db/migrations/versions/0004_screenings_extractions.py` (Create).
+    *   `src/api/main.py`, `src/graph/state.py`, `src/graph/nodes.py`, `src/graph/graph.py`, `src/pipeline/ingestion/node.py`, `src/pipeline/extraction/node.py` (Modify): pass `review_id`, persist `screenings` (incl. `failed_papers`) after screening via `asyncio.to_thread`, write `paper_id` + `pdf_status` on both `paper` and `paper_info`, set `extraction_node` `current_step = "extraction"` with full provenance metadata, add `store_node` after `extraction_node` (mapping `not_found` → `not_reported` vs `missing`, setting `current_step = "completed"`).
+    *   Tests: `tests/unit/test_store_persistence.py` (Create: append-only, latest-row rule, `not_reported` vs `missing`, review-independent fields, `user_id` scoping); `tests/integration/test_migrations_0004.py` (Create: `make integration` round-trip); update `tests/integration/conftest.py` (`LIBRARY_TABLES`), `test_duplicate_doi.py`, `test_duplicate_run.py`, `test_extraction_node.py`; regenerate `tests/fixtures/golden_run.json` if state keys change.
+*   **Step B3 — Ingestion fixes (#40 PDF fallback, #34 missing `openalex_id`, #35 upsert duplicate):**
+    *   `src/pipeline/ingestion/pdf.py` (Modify): `PDF_MAGIC = b"%PDF-"`, `get_openalex_pdf_candidates` (deleting `get_openalex_pdf_url`), `_CitationPdfParser(HTMLParser)`, `http`/`https` + redirect + size guards, browser headers.
+    *   `src/pipeline/ingestion/node.py` (Modify): iterate up to 5 fallback candidates passing settings email/key; skip missing `openalex_id` (#34, setting `pdf_status` on both dicts).
+    *   `src/db/repository.py`, `memory_repository.py` (Modify): merge duplicate `openalex_id`/DOI rows in `upsert_paper` (#35, deterministic sort, `_chunks.pop` & monotonic IDs).
+    *   `src/llm/fake.py`, `tests/conftest.py` (Modify): replace `fake_pdf_url` / `get_openalex_pdf_url` monkeypatch with `fake_pdf_candidates`.
+    *   `eval/gold_build/check_pdfs.py` (Create): measure retrievable PDFs on the 22 gold includes in a fresh temp dir with per-stage rescue counts (`BG3`, goal `> 15/22`).
+    *   Tests: `%PDF-` rejection of fake PDF content-type, `html.parser` `citation_pdf_url` resolution + size/scheme guards, candidate ordering & 5-attempt cap, #34 skip (update `test_ingestion_node.py`), #35 merge (unit + `make integration`).
+*   **Step B4 — Screening experiment `BX-SC1` (per-criterion + prompt `v2` + #37 `uncertain` downstream):**
+    *   `src/pipeline/screening/screening_schemas.py`, `screening_agent.py`, `src/llm/prompts/screening.py`, `src/llm/settings.py`, `src/graph/nodes.py`, `src/api/main.py`, `eval/harness/adapters/phase1.py`, `src/pipeline/ingestion/node.py`, `src/pipeline/extraction/node.py`, `src/ui/app.py` (Modify).
+    *   Tests: deterministic `derive_screening_decision` (all combinations + omitted-criterion guard), `v2` prompt rendering (`Sequence[str] | str`) + safeguard wording, `uncertain` flowing through ingestion & extraction, update `tests/fakes.py`, `tests/unit/eval/test_run_dry.py`, `tests/e2e/test_fake_pipeline.py`, `tests/integration/test_restart.py`, `test_prompts.py`, `test_phase1_adapter.py`, `test_run_status.py`.
+    *   Cluster run (`SCREENING_PROMPT_VERSION=v2`) + `make eval-judge RUN=<id>` + `eval-compare TARGET=screening_exclude` + `experiments_2b.md` row `BX-SC1`. On `keep`, flip default to `"v2"`, update `eval/reference.json`, regenerate `golden_run.json`. *(Optional `BX-SC2` only if needed.)*
+    *   *Learning point:* why placing per-criterion checks before the verdict and deriving the decision in Python breaks the 7B topical-fit bias.
+*   **Step B5 — Search fixes (429 cap, #7 `subfield_id`, `temp=0`) & experiments (`BX-SE0`, `BX-SE1a`, `BX-SE1b`, `BX-SE2`):**
+    *   Fixes: `OpenAlexClient` 429 retry cap (`max_retries=3` + backoff), `MAX_PAGES = 5` + `meta` null-guards, search `temperature=0`, optional `subfield_id` filter (#7, with live OpenAlex check + normalized local fallback), and `ResearchRequest`/`reviews.criteria`/`PipelineState`/`new_main.py`/`src/api/schemas.py`/`src/api/main.py`/`src/llm/fake.py`/`adapters/phase1.py` plumbing.
+    *   `BX-SE0` (same-session live `v1` control, `SEARCH_ONLY=1` + `eval-search-judge`).
+    *   `BX-SE1a` (`SEARCH_DEDUP=true`): post-filter DOI-version + normalized-title dedup (in-place replacement, `type == "article"` / `type_crossref == "journal-article"` + non-preprint venue); screen `SEARCH_ONLY=1` + `eval-search-judge` (`#43` spot-check) + `eval-compare TARGET=search_precision`.
+    *   `BX-SE1b` (`SEARCH_ALL_LOCATIONS_PDF=true`): shared `best_pdf_url_from_work` helper across `api_client.py` & `agent.py`; screen `SEARCH_ONLY=1` + `eval-search-judge` (`#43` spot-check) + `eval-compare TARGET=search_precision`.
+    *   `BX-SE2` (`SEARCH_PROMPT_VERSION=v2`): structured criteria-aware empirical synthetic abstract prompt `v2` via `new_main.py`; screen `SEARCH_ONLY=1` + `eval-search-judge` (`#43` spot-check) + `eval-compare TARGET=search_precision`. Promote keepers with full `RUN_SEARCH=1` + `eval-judge` run to update `eval/reference.json`.
+    *   Tests: 429 retry cap (stubbed sleep), `MAX_PAGES`/null-meta, `subfield_id` normalization & filtering, dedup (versioned OSF DOI + identical title + journal tie-break + post-filter ordering), shared `best_pdf_url_from_work`, prompt `v2` rendering; update `test_restart.py` (`reviews.criteria`), `test_fake_pipeline.py`, `test_prompts.py`, `test_phase1_adapter.py`.
+    *   *Learning point:* how duplicate removal and positive empirical framing move `precision@10` on semantic search.
+*   **Step B6 — Loop 1 conditional re-search:**
+    *   `src/llm/settings.py`, `src/api/schemas.py`, `src/api/main.py`, `src/graph/state.py`, `src/graph/nodes.py`, `src/graph/graph.py`, `src/pipeline/search/new_main.py`, `src/pipeline/search/agent.py`, `src/llm/prompts/search.py`, `src/ui/app.py` (Modify).
+    *   Tests: `tests/unit/test_loop1.py` (Create: stops when `usable_included >= target_included`, stops at `max_search_iterations`, stops when `last_new_papers_count == 0`, skips already-screened papers by `openalex_id` AND normalized `doi` from `screenings`, does not count `uncertain` toward `target_included`, handles 0-excludes PDF-shortfall rewrite, sets `loop1_shortfall` in `pre_extraction_node` and appends in `store_node`); update `tests/e2e/test_fake_pipeline.py` and `tests/fixtures/golden_run.json`.
+*   **Step B7 — Block B clean-up & closing docs:**
+    *   Delete unused v1 prompt branches, rejected flags, and dead `_apply_programmatic_gatekeeping_firewall` + `_emit` (`src/pipeline/search/agent.py`).
+    *   Write `eval/reports/2b_block_b.md`, `docs/reviews/2b_block_b_drift_check.md`, update `docs/notes/phase2b_explanations.md`, `docs/findings.md`, `docs/architecture.md`, `eval/README.md`, `docs/plan_v2.md`, `docs/STATUS.md`.
+
+### Verification Plan (Block B)
+
+*   **Unit & integration:** `make test`, `make integration` (`0004_screenings_extractions.py`, `screenings`/`extractions` round-trips, `user_id` scoping, #35 duplicate merge on Postgres), `ruff check src tests eval`, `ruff format --check src tests eval`.
+*   **Search judge gate:** `make eval-search-judge-validate` passes `>= 48/60` agree, `0` format failures, `|judge_includes - gold_includes| <= 2`, and binary `include` agreement `>= 52/60` on the 60 gold screening papers before any search experiment runs.
+*   **PDF fallback check:** `python -m eval.gold_build.check_pdfs` (fresh temp dir) reports `> 15/22` retrievable gold includes (`%PDF-` verified) with per-stage rescue breakdown.
+*   **Cluster & S1:** `BX-SC1`, `BX-SE0`, `BX-SE1a`, `BX-SE1b`, `BX-SE2` complete with 0 failed calls, `#43` spot-check reviewed on newly judged search papers, `eval-compare` blocks logged in `docs/experiments_2b.md`, `eval/reference.json` updated on each `keep` (with `eval-judge` run and verified by #47 test), and `BG1`–`BG6` checked in `eval/reports/2b_block_b.md`.
 
 --------------------------------------------------------------------------------
 
