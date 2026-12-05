@@ -1,0 +1,68 @@
+{
+  "judge_id": "gpt-oss-20b-ctx32k",
+  "identity": "f38aa0c53da5+0ed83261d2eb",
+  "prompt_sha": "593fb18e7982d44be9344e767d06631b66772969d783b7d5068eb28c13bace43",
+  "agree_k": 56,
+  "agree_n": 60,
+  "include_agree_k": 58,
+  "judge_includes": 20,
+  "gold_includes": 22,
+  "format_failures": 0,
+  "confusion_matrix": {
+    "include": {
+      "include": 20,
+      "exclude": 2,
+      "uncertain": 0,
+      "failed": 0
+    },
+    "exclude": {
+      "include": 0,
+      "exclude": 35,
+      "uncertain": 1,
+      "failed": 0
+    },
+    "uncertain": {
+      "include": 0,
+      "exclude": 1,
+      "uncertain": 1,
+      "failed": 0
+    }
+  },
+  "prompt_tokens": 69990,
+  "completion_tokens": 18343,
+  "passed": true,
+  "disagreements": [
+    {
+      "topic": "t1_social_media",
+      "paper_key": "W4220861150",
+      "title": "Current Challenges to Adolescent Well-being",
+      "gold": "include",
+      "judge": "exclude",
+      "reasons": "c1 yes (The abstract explicitly mentions adolescents, middle and high school students.); c2 yes (Social media use is discussed, specifically Instagram and general social media.); c3 yes (Wellbeing (depression, anxiety, self-esteem) is examined as an outcome.); c4 not_stated (The abstract does not indicate whether the sample is clinical or not; it only mentions students.); c5 no (The paper is a review of previous research literature, not a primary study.)"
+    },
+    {
+      "topic": "t2_llm_mas_eval",
+      "paper_key": "W4414934022",
+      "title": "Risk Analysis Techniques for Governed LLM-based Multi-Agent Systems",
+      "gold": "include",
+      "judge": "exclude",
+      "reasons": "c1 yes (The abstract discusses multi-agent networks and interactions between agents.); c2 yes (The agents are explicitly described as LLM-based.); c3 no (The main contribution is a risk analysis methodology, not an evaluation benchmark or empirical comparison.); c4 yes (The paper presents a primary study/report, not a survey or review.)"
+    },
+    {
+      "topic": "t2_llm_mas_eval",
+      "paper_key": "W7141713967",
+      "title": "Rethinking Failure Attribution in Multi-Agent Systems: A Multi-Perspective Benchmark and Evaluation",
+      "gold": "uncertain",
+      "judge": "exclude",
+      "reasons": "c1 yes (The abstract explicitly discusses multi-agent systems (MAS) and their failure attribution.); c2 no (The abstract does not state that the agents are built on large language models; it only mentions LLMs in a comparative context.); c3 yes (The main contribution is the introduction of MP-Bench and a new evaluation protocol for multi-perspective failure attribution.); c4 yes (The paper presents a primary study with a new benchmark and evaluation, not a survey or review.)"
+    },
+    {
+      "topic": "t3_mobile_money",
+      "paper_key": "W4396854085",
+      "title": "Investigating the Economic Dynamics of Mobile Money in Post-Conflict Economies: Empirical Evidence from Somalia",
+      "gold": "exclude",
+      "judge": "uncertain",
+      "reasons": "c1 yes (The abstract explicitly discusses mobile money services and their impact.); c2 yes (The study uses data from Somalia, a Sub‑Saharan African country.); c3 not_stated (The abstract does not specify whether the data are at household or individual level.); c4 yes (Outcomes include household consumption and real income, which are on the required list.); c5 yes (The paper reports an empirical analysis using ARDL, indicating a primary empirical study.)"
+    }
+  ]
+}
