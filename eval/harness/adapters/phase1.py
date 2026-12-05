@@ -243,6 +243,9 @@ class Phase1Adapter:
         }
         if settings.context_full_body:
             prompt_versions["extraction_full"] = extraction_prompt.FULL_PROMPT_VERSION
+        active_settings = context_settings()
+        if settings.screening_reasoning_effort is not None:
+            active_settings["screening_reasoning_effort"] = settings.screening_reasoning_effort
         return {
             "models": {
                 "search": settings.search_model,
@@ -254,7 +257,7 @@ class Phase1Adapter:
             "chunker_version": CHUNKER_VERSION,
             "retrieval_top_k": self.retrieval_top_k,
             "concurrency": SCREENING_CONCURRENCY,
-            "context_settings": context_settings(),
+            "context_settings": active_settings,
         }
 
 

@@ -91,6 +91,20 @@ class ExclusionCheck(BaseModel):
     evidence: str = Field(..., description="A brief phrase from the title/abstract.")
 
 
+# Evidence that names no statement in the paper; a verdict resting on it cannot exclude.
+NO_EVIDENCE_MARKERS = ("not stated", "not mentioned", "not specified", "no information")
+
+
+def effective_status(check: InclusionCheck | ExclusionCheck) -> str:
+    """The check's status; `not_met` or `triggered` without contradicting evidence is `unclear`."""
+    if check.status not in ("not_met", "triggered"):
+        return check.status
+    evidence = check.evidence.strip().lower()
+    if not evidence or any(marker in evidence for marker in NO_EVIDENCE_MARKERS):
+        return "unclear"
+    return check.status
+
+
 def derive_screening_decision(
     inclusion_checks: Sequence[InclusionCheck],
     exclusion_checks: Sequence[ExclusionCheck],
@@ -98,7 +112,11 @@ def derive_screening_decision(
     expected_inclusions: int,
     expected_exclusions: int,
 ) -> ScreeningDecision:
-    """Derive the decision from the checks; a criterion the model skipped counts as unclear."""
+    """Derive the decision from the checks.
+
+    A criterion the model skipped counts as unclear, and so does a `not_met` or `triggered` check
+    whose evidence is empty or says the paper does not state it.
+    """
     inclusion = _status_by_id(inclusion_checks, "I", expected_inclusions)
     exclusion = _status_by_id(exclusion_checks, "E", expected_exclusions)
     if "not_met" in inclusion.values() or "triggered" in exclusion.values():
@@ -116,7 +134,7 @@ def _status_by_id(
     """Map each expected id (I1..In or E1..Em) to its first reported status, else unclear."""
     reported: dict[str, str] = {}
     for check in checks:
-        reported.setdefault(check.criterion_id.strip().upper(), check.status)
+        reported.setdefault(check.criterion_id.strip().upper(), effective_status(check))
     return {f"{prefix}{n}": reported.get(f"{prefix}{n}", "unclear") for n in range(1, expected + 1)}
 
 

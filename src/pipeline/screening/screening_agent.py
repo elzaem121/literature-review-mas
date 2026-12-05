@@ -13,6 +13,7 @@ from src.llm.prompts.screening import (
     render_system_prompt,
     render_user_prompt,
 )
+from src.llm.settings import get_settings
 from src.pipeline.screening.screening_schemas import (
     PaperScreeningResponseV2,
     PaperScreeningResult,
@@ -24,6 +25,7 @@ from src.pipeline.screening.screening_schemas import (
     ScreeningOutput,
     SearchAgentOutput,
     derive_screening_decision,
+    effective_status,
 )
 
 logger = logging.getLogger(__name__)
@@ -197,8 +199,15 @@ class AcademicScreeningAgent:
             response_model=PaperScreeningResult,
             messages=messages,
             temperature=0,
+            **self._llm_kwargs(),
         )
         return ScreenedPaper(paper=paper, screening=result)
+
+    @staticmethod
+    def _llm_kwargs() -> dict[str, str]:
+        """Optional reasoning_effort kwarg for the screening LLM call, omitted when unset."""
+        effort = get_settings().screening_reasoning_effort
+        return {} if effort is None else {"reasoning_effort": effort}
 
     async def _screen_with_checks(
         self,
@@ -213,6 +222,7 @@ class AcademicScreeningAgent:
             response_model=PaperScreeningResponseV2,
             messages=messages,
             temperature=0,
+            **self._llm_kwargs(),
         )
         decision = derive_screening_decision(
             response.inclusion_checks,
@@ -223,12 +233,12 @@ class AcademicScreeningAgent:
         met = {
             check.criterion_id.strip().upper()
             for check in response.inclusion_checks
-            if check.status == "met"
+            if effective_status(check) == "met"
         }
         triggered = {
             check.criterion_id.strip().upper()
             for check in response.exclusion_checks
-            if check.status == "triggered"
+            if effective_status(check) == "triggered"
         }
         screening = PaperScreeningResult(
             decision=decision,
