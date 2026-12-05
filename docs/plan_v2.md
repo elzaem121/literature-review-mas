@@ -263,8 +263,8 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 **Goal:** exclude recall above 8/36 with include recall kept; search precision@10 above 12/30; retrievable PDFs above 15/22 gold includes.
 - [x] Brainstorm (agent review) and design section (`docs/reviews/2b_block_b_concepts_brief.md`, `docs/designs/phase2b.md` Part 4, `docs/reviews/2b_block_b_consolidated_review_report.md`)
 - [ ] Screening: output per criterion; prompt v2; `uncertain` papers downstream (backlog #37)
-- [ ] `screenings` table: decision, reason, `model` and `prompt_version` per (review, paper), written by a store node
-- [ ] `extractions` table, written by the same store node (moved from Block C, decision 2026-11-30): status, value, evidence quote, page, ordinal, `chunker_version`, `model` and `prompt_version` per (paper, field). First settle the three data rules of section 6: append-only rows with a rule for the current row; `found | not_reported | missing`; only review-independent fields (the research question out of the field prompt)
+- [x] `screenings` table: decision, reason, `model` and `prompt_version` per (review, paper) (migration `0004`; written right after screening, `docs/designs/phase2b.md` B2)
+- [x] `extractions` table, written by the store node (moved from Block C, decision 2026-11-30): status, value, evidence quote, page, ordinal, `chunker_version`, `model` and `prompt_version` per (paper, field). First settle the three data rules of section 6: append-only rows with a rule for the current row; `found | not_reported | missing`; only review-independent fields (the research question out of the field prompt)
 - [ ] Search: query construction; duplicates; filter by OpenAlex subfield (`primary_topic.subfield`), taken from the review's criteria when set (backlog #7)
 - [x] Search judge for precision@10 under `eval/`: the Phase 2a gold labeler, run on new papers only, cached, with its token cost reported per run (moved from Block A, decision 2026-11-28)
 - [ ] Ingestion: PDF fallback via other OpenAlex locations (backlog #40); paper without `openalex_id` (backlog #34); upsert duplicate (backlog #35)

@@ -17,7 +17,7 @@ from src.llm.settings import get_settings
 COMPOSE_DATABASE_URL = "postgresql+psycopg://postgres:postgres@localhost:5432/postgres"
 TEST_DATABASE_NAME = "literature_review_test"
 ALEMBIC_INI = Path(__file__).parents[2] / "alembic.ini"
-LIBRARY_TABLES = "chunks, papers, runs, reviews"
+LIBRARY_TABLES = "extractions, screenings, chunks, papers, runs, reviews"
 
 # Read before any fixture overrides DATABASE_URL for a test.
 SERVER_DATABASE_URL = os.environ.get("DATABASE_URL", COMPOSE_DATABASE_URL)

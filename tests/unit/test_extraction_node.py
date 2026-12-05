@@ -8,6 +8,7 @@ from src.llm.settings import get_settings
 from src.pipeline.extraction import node as extraction_node_module
 from src.pipeline.extraction.node import extract_from_retrieved_chunks, extraction_node
 from src.pipeline.extraction.schemas import ExtractedField, ExtractedPaperInfo
+from src.pipeline.ingestion.chunking import CHUNKER_VERSION
 from tests.fakes import default_registry
 
 BLOCKS = [
@@ -47,7 +48,7 @@ def test_canned_extraction_round_trips_into_the_state_shape_with_verified_eviden
         "page": 1,
         "ordinal": 0,
     }
-    assert result["current_step"] == "completed"
+    assert result["current_step"] == "extraction"  # the store node completes the run
     assert result["extracted_papers"] == [
         {
             "paper": {
@@ -65,6 +66,12 @@ def test_canned_extraction_round_trips_into_the_state_shape_with_verified_eviden
                 "main_findings": matched,
                 "limitations": None,
             },
+            "paper_id": None,
+            "openalex_id": None,
+            "context_mode": "fields",
+            "model": get_settings().extraction_model,
+            "prompt_version": "v2",
+            "chunker_version": CHUNKER_VERSION,
         }
     ]
 

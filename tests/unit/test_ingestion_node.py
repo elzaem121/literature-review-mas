@@ -235,3 +235,18 @@ def test_a_paper_without_an_openalex_id_fails_loudly(source: PdfSource):
 
     with pytest.raises(ValueError, match="Paper 'Paper W1' has no openalex_id"):
         _run(paper)
+
+
+def test_paper_id_and_pdf_status_are_written_on_both_levels_on_success_and_failure(
+    source: PdfSource,
+):
+    result = _run(_paper("W1", "10.1/a"), _paper("W2", "10.1/b", pdf_url=None))
+
+    ready, unavailable = result["screening_results"]["included_papers"]
+    assert (ready["paper_id"], ready["paper"]["paper_id"]) == (1, 1)
+    assert (ready["pdf_status"], ready["paper"]["pdf_status"]) == ("Downloaded", "Downloaded")
+    assert (unavailable["paper_id"], unavailable["paper"]["paper_id"]) == (2, 2)
+    assert (unavailable["pdf_status"], unavailable["paper"]["pdf_status"]) == (
+        "Not Available",
+        "Not Available",
+    )

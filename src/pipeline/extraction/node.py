@@ -4,11 +4,18 @@ from collections.abc import Sequence
 from typing import Any
 
 from src.llm.client import get_llm
-from src.llm.prompts.extraction import ContextBlock, ContextMode, build_messages
+from src.llm.prompts.extraction import (
+    FULL_PROMPT_VERSION,
+    PROMPT_VERSION,
+    ContextBlock,
+    ContextMode,
+    build_messages,
+)
 from src.llm.settings import get_settings
 from src.llm.tracing import traceable_stage
 from src.pipeline.extraction.evidence import has_evidence
 from src.pipeline.extraction.schemas import SCORED_FIELDS, ExtractedField, ExtractedPaperInfo
+from src.pipeline.ingestion.chunking import CHUNKER_VERSION
 
 
 def _verify_evidence(
@@ -107,11 +114,20 @@ async def extraction_node(state: dict) -> dict:
             mode=mode,
         )
 
+        # Provenance for the store node; the UI keys of `extraction` stay unchanged
+        extraction.update(
+            paper_id=paper.get("paper_id") or paper_info.get("paper_id"),
+            openalex_id=paper_info.get("openalex_id"),
+            context_mode=mode,
+            model=get_settings().extraction_model,
+            prompt_version=FULL_PROMPT_VERSION if mode == "full" else PROMPT_VERSION,
+            chunker_version=CHUNKER_VERSION,
+        )
         results.append(extraction)
 
     # 3. Return the results to update the PipelineState and UI tracking
     return {
         "extracted_papers": results,
-        "current_step": "completed",
+        "current_step": "extraction",
         "status_message": "Extraktion abgeschlossen! (Daten sind bereit)",
     }

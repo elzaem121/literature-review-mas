@@ -12,15 +12,32 @@ from typing import Any
 
 import numpy as np
 
-from src.db.models import INGESTION_STATUSES, Chunk, Paper, Review, Run
+from src.db.models import (
+    EXTRACTION_FIELDS,
+    EXTRACTION_STATUSES,
+    INGESTION_STATUSES,
+    SCREENING_DECISIONS,
+    Chunk,
+    Extraction,
+    Paper,
+    Review,
+    Run,
+    Screening,
+)
 from src.db.records import (
     RUN_INITIAL_MESSAGE,
     RUN_INITIAL_STEP,
     UNFINISHED_STATUSES,
     NewChunk,
+    NewExtraction,
+    NewScreening,
     StoredChunk,
+    StoredExtraction,
+    StoredScreening,
     normalize_doi,
 )
+
+LOCAL_USER_ID = 1  # the seeded `local` user of migration 0002
 
 
 def _json_round_trip(value: Any) -> Any:
@@ -35,6 +52,8 @@ class InMemoryRepository:
         self._runs: dict[uuid.UUID, Run] = {}
         self._papers: dict[int, Paper] = {}
         self._chunks: dict[int, list[Chunk]] = {}
+        self._screenings: list[Screening] = []
+        self._extractions: list[Extraction] = []
 
     def create_run(
         self, question: str, criteria: dict[str, Any], provenance: dict[str, Any]
@@ -42,10 +61,14 @@ class InMemoryRepository:
         """Store a review and its `pending` run."""
         review_id = len(self._reviews) + 1
         self._reviews[review_id] = Review(
-            id=review_id, question=question, criteria=_json_round_trip(criteria)
+            id=review_id,
+            user_id=LOCAL_USER_ID,
+            question=question,
+            criteria=_json_round_trip(criteria),
         )
         run = Run(
             id=uuid.uuid4(),
+            user_id=LOCAL_USER_ID,
             review_id=review_id,
             status="pending",
             current_step=RUN_INITIAL_STEP,
@@ -203,4 +226,113 @@ class InMemoryRepository:
         return [
             StoredChunk(c.page, c.ordinal, c.text, c.section_title, c.section_role)
             for c in ranked[:limit]
+        ]
+
+    def add_screenings(self, review_id: int, screenings: Sequence[NewScreening]) -> None:
+        """Append screening rows for a review, owned by the review's user; never overwrites."""
+        review = self._reviews.get(review_id)
+        if review is None:
+            raise ValueError(f"Review {review_id} does not exist; cannot store screenings.")
+        for item in screenings:
+            if item.decision not in SCREENING_DECISIONS:
+                raise ValueError(f"Unknown screening decision '{item.decision}'")
+            self._screenings.append(
+                Screening(
+                    id=len(self._screenings) + 1,
+                    user_id=review.user_id,
+                    review_id=review_id,
+                    paper_id=item.paper_id,
+                    decision=item.decision,
+                    reason=item.reason,
+                    criterion_checks=_json_round_trip(item.criterion_checks),
+                    model=item.model,
+                    prompt_version=item.prompt_version,
+                    created_at=datetime.now(UTC),
+                )
+            )
+
+    def _review_screenings(self, review_id: int) -> list[Screening]:
+        review = self._reviews.get(review_id)
+        if review is None:
+            return []
+        return [
+            row
+            for row in self._screenings
+            if row.review_id == review_id and row.user_id == review.user_id
+        ]
+
+    def list_screened_paper_keys(self, review_id: int) -> tuple[set[str], set[str]]:
+        """Return the OpenAlex ids and DOIs of the review's screened (not failed) papers."""
+        papers = [
+            self._papers[row.paper_id]
+            for row in self._review_screenings(review_id)
+            if row.decision != "failed"
+        ]
+        return {paper.openalex_id for paper in papers}, {paper.doi for paper in papers if paper.doi}
+
+    def list_latest_screenings(self, review_id: int) -> list[StoredScreening]:
+        """Return the current (latest) screening row of each paper of a review."""
+        latest: dict[int, Screening] = {}
+        for row in sorted(self._review_screenings(review_id), key=lambda r: (r.created_at, r.id)):
+            latest[row.paper_id] = row
+        return [
+            StoredScreening(
+                id=row.id,
+                paper_id=row.paper_id,
+                decision=row.decision,
+                reason=row.reason,
+                criterion_checks=row.criterion_checks,
+                model=row.model,
+                prompt_version=row.prompt_version,
+                created_at=row.created_at,
+            )
+            for _, row in sorted(latest.items())
+        ]
+
+    def add_extractions(self, paper_id: int, extractions: Sequence[NewExtraction]) -> None:
+        """Append extraction rows for a paper; never overwrites."""
+        for item in extractions:
+            if item.field not in EXTRACTION_FIELDS:
+                raise ValueError(f"Unknown extraction field '{item.field}'")
+            if item.status not in EXTRACTION_STATUSES:
+                raise ValueError(f"Unknown extraction status '{item.status}'")
+            self._extractions.append(
+                Extraction(
+                    id=len(self._extractions) + 1,
+                    paper_id=paper_id,
+                    field=item.field,
+                    status=item.status,
+                    value=item.value,
+                    evidence_quote=item.evidence_quote,
+                    evidence_page=item.evidence_page,
+                    evidence_ordinal=item.evidence_ordinal,
+                    chunker_version=item.chunker_version,
+                    model=item.model,
+                    prompt_version=item.prompt_version,
+                    created_at=datetime.now(UTC),
+                )
+            )
+
+    def list_latest_extractions(self, paper_id: int) -> list[StoredExtraction]:
+        """Return the current (latest) extraction row of each field of a paper."""
+        latest: dict[str, Extraction] = {}
+        rows = [row for row in self._extractions if row.paper_id == paper_id]
+        for row in sorted(rows, key=lambda r: (r.created_at, r.id)):
+            latest[row.field] = row
+        return [
+            StoredExtraction(
+                id=row.id,
+                paper_id=row.paper_id,
+                field=row.field,
+                status=row.status,
+                value=row.value,
+                evidence_quote=row.evidence_quote,
+                evidence_page=row.evidence_page,
+                evidence_ordinal=row.evidence_ordinal,
+                chunker_version=row.chunker_version,
+                model=row.model,
+                prompt_version=row.prompt_version,
+                created_at=row.created_at,
+            )
+            for _, row in sorted(latest.items())
         ]

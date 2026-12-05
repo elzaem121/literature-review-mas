@@ -1,4 +1,4 @@
-"""SQLAlchemy models for the library (users, reviews, runs, papers, chunks)."""
+"""SQLAlchemy models for the library, from users and reviews to screenings and extractions."""
 
 import uuid
 from datetime import datetime
@@ -10,10 +10,12 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Identity,
+    Index,
     Integer,
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -21,6 +23,9 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 EMBEDDING_DIMENSIONS = 384
 RUN_STATUSES = ("pending", "running", "completed", "failed", "interrupted")
 INGESTION_STATUSES = ("pending", "downloaded", "chunked", "pdf_unavailable", "failed")
+SCREENING_DECISIONS = ("include", "exclude", "uncertain", "failed")
+EXTRACTION_FIELDS = ("paper_type", "method", "dataset", "task", "main_findings", "limitations")
+EXTRACTION_STATUSES = ("found", "not_reported", "missing")
 
 
 def _in_list_check(column: str, values: tuple[str, ...]) -> str:
@@ -118,3 +123,64 @@ class Chunk(Base):
     chunker_version: Mapped[str] = mapped_column(Text)
     section_title: Mapped[str | None] = mapped_column(Text)
     section_role: Mapped[str | None] = mapped_column(Text)
+
+
+class Screening(Base):
+    """One screening decision of a review for a paper; private to the user, append-only."""
+
+    __tablename__ = "screenings"
+    __table_args__ = (
+        CheckConstraint(
+            _in_list_check("decision", SCREENING_DECISIONS), name="ck_screenings_decision"
+        ),
+        Index(
+            "ix_screenings_review_paper_latest",
+            "review_id",
+            "paper_id",
+            text("created_at DESC"),
+            text("id DESC"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    review_id: Mapped[int] = mapped_column(ForeignKey("reviews.id", ondelete="CASCADE"))
+    paper_id: Mapped[int] = mapped_column(ForeignKey("papers.id", ondelete="CASCADE"))
+    decision: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(Text)
+    criterion_checks: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    model: Mapped[str] = mapped_column(Text)
+    prompt_version: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Extraction(Base):
+    """One extracted field of a paper, shared across reviews and append-only."""
+
+    __tablename__ = "extractions"
+    __table_args__ = (
+        CheckConstraint(_in_list_check("field", EXTRACTION_FIELDS), name="ck_extractions_field"),
+        CheckConstraint(
+            _in_list_check("status", EXTRACTION_STATUSES), name="ck_extractions_status"
+        ),
+        Index(
+            "ix_extractions_paper_field_latest",
+            "paper_id",
+            "field",
+            text("created_at DESC"),
+            text("id DESC"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    paper_id: Mapped[int] = mapped_column(ForeignKey("papers.id", ondelete="CASCADE"))
+    field: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text)
+    value: Mapped[str | None] = mapped_column(Text)
+    evidence_quote: Mapped[str | None] = mapped_column(Text)
+    evidence_page: Mapped[int | None] = mapped_column(Integer)
+    evidence_ordinal: Mapped[int | None] = mapped_column(Integer)
+    chunker_version: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(Text)
+    prompt_version: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

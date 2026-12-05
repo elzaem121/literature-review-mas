@@ -16,6 +16,7 @@ class PipelineState(TypedDict):
     exclusion_criteria: Optional[List[str]]
     additional_info: Optional[str]
     target_output_count: int
+    review_id: Optional[int]  # the stored review of this run; None when nothing is persisted
 
     # ---------------------------------------------------------
     # 2. OUTPUTS (Populated by Agents)
@@ -28,6 +29,9 @@ class PipelineState(TypedDict):
 
     # Filled by Extraction Agent
     extracted_papers: List[Dict[str, Any]]
+
+    # A shortfall note for the final message (Loop 1, Step B6); the store node appends it
+    loop1_shortfall: Optional[str]
 
     # ---------------------------------------------------------
     # 3. UI TRACKING (For Streamlit Progress Bar / Status)

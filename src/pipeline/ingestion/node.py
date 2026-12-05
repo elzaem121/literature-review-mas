@@ -143,9 +143,13 @@ async def document_processing_node(state: Dict[str, Any]) -> Dict[str, Any]:
         paper_id = await asyncio.to_thread(repository.upsert_paper, **paper_fields(paper_info))
         pdf_status = await ingest_paper(repository, paper_id)
 
+        # Both levels carry the ids and status, so every later node finds them
+        for level in (paper, paper_info):
+            level["paper_id"] = paper_id
+            level["pdf_status"] = pdf_status
+
         if pdf_status != DOWNLOADED:
             print(f"[SKIPPED] {pdf_status}.")
-            paper["pdf_status"] = pdf_status  # Flag for the extraction node to skip
             continue
 
         # Step B: Build the extraction context blocks
@@ -157,7 +161,6 @@ async def document_processing_node(state: Dict[str, Any]) -> Dict[str, Any]:
         paper_info["context_blocks"] = built.blocks
         paper_info["context_mode"] = built.mode
         paper_info["pdf_path"] = pdf_path
-        paper_info["pdf_status"] = DOWNLOADED
 
         paper["context_blocks"] = built.blocks
         paper["context_mode"] = built.mode

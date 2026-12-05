@@ -10,14 +10,18 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, sessionmaker
 
 from src.db.memory_repository import InMemoryRepository
-from src.db.models import Chunk, Paper, Review, Run, User
+from src.db.models import Chunk, Extraction, Paper, Review, Run, Screening, User
 from src.db.records import (
     LOCAL_USER_EMAIL,
     RUN_INITIAL_MESSAGE,
     RUN_INITIAL_STEP,
     UNFINISHED_STATUSES,
     NewChunk,
+    NewExtraction,
+    NewScreening,
     StoredChunk,
+    StoredExtraction,
+    StoredScreening,
     normalize_doi,
 )
 from src.db.session import create_session_factory
@@ -250,6 +254,112 @@ class PostgresRepository:
             return [
                 StoredChunk(page, ordinal, text, section_title, section_role)
                 for page, ordinal, text, section_title, section_role in rows
+            ]
+
+    def add_screenings(self, review_id: int, screenings: Sequence[NewScreening]) -> None:
+        """Append screening rows for a review, owned by the review's user; never overwrites."""
+        with self._sessions.begin() as session:
+            user_id = session.scalar(select(Review.user_id).where(Review.id == review_id))
+            if user_id is None:
+                raise ValueError(f"Review {review_id} does not exist; cannot store screenings.")
+            session.add_all(
+                Screening(
+                    user_id=user_id,
+                    review_id=review_id,
+                    paper_id=item.paper_id,
+                    decision=item.decision,
+                    reason=item.reason,
+                    criterion_checks=item.criterion_checks,
+                    model=item.model,
+                    prompt_version=item.prompt_version,
+                )
+                for item in screenings
+            )
+
+    def list_screened_paper_keys(self, review_id: int) -> tuple[set[str], set[str]]:
+        """Return the OpenAlex ids and DOIs of the review's screened (not failed) papers."""
+        with self._sessions() as session:
+            rows = session.execute(
+                select(Paper.openalex_id, Paper.doi)
+                .join(Screening, Screening.paper_id == Paper.id)
+                .join(Review, Review.id == Screening.review_id)
+                .where(
+                    Screening.review_id == review_id,
+                    Screening.user_id == Review.user_id,
+                    Screening.decision != "failed",
+                )
+            )
+            pairs = list(rows)
+        return {openalex_id for openalex_id, _ in pairs}, {doi for _, doi in pairs if doi}
+
+    def list_latest_screenings(self, review_id: int) -> list[StoredScreening]:
+        """Return the current (latest) screening row of each paper of a review."""
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(Screening)
+                .join(Review, Review.id == Screening.review_id)
+                .where(Screening.review_id == review_id, Screening.user_id == Review.user_id)
+                .distinct(Screening.paper_id)
+                .order_by(Screening.paper_id, Screening.created_at.desc(), Screening.id.desc())
+            ).all()
+            return [
+                StoredScreening(
+                    id=row.id,
+                    paper_id=row.paper_id,
+                    decision=row.decision,
+                    reason=row.reason,
+                    criterion_checks=row.criterion_checks,
+                    model=row.model,
+                    prompt_version=row.prompt_version,
+                    created_at=row.created_at,
+                )
+                for row in rows
+            ]
+
+    def add_extractions(self, paper_id: int, extractions: Sequence[NewExtraction]) -> None:
+        """Append extraction rows for a paper; never overwrites."""
+        with self._sessions.begin() as session:
+            session.add_all(
+                Extraction(
+                    paper_id=paper_id,
+                    field=item.field,
+                    status=item.status,
+                    value=item.value,
+                    evidence_quote=item.evidence_quote,
+                    evidence_page=item.evidence_page,
+                    evidence_ordinal=item.evidence_ordinal,
+                    chunker_version=item.chunker_version,
+                    model=item.model,
+                    prompt_version=item.prompt_version,
+                )
+                for item in extractions
+            )
+
+    def list_latest_extractions(self, paper_id: int) -> list[StoredExtraction]:
+        """Return the current (latest) extraction row of each field of a paper."""
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(Extraction)
+                .where(Extraction.paper_id == paper_id)
+                .distinct(Extraction.field)
+                .order_by(Extraction.field, Extraction.created_at.desc(), Extraction.id.desc())
+            ).all()
+            return [
+                StoredExtraction(
+                    id=row.id,
+                    paper_id=row.paper_id,
+                    field=row.field,
+                    status=row.status,
+                    value=row.value,
+                    evidence_quote=row.evidence_quote,
+                    evidence_page=row.evidence_page,
+                    evidence_ordinal=row.evidence_ordinal,
+                    chunker_version=row.chunker_version,
+                    model=row.model,
+                    prompt_version=row.prompt_version,
+                    created_at=row.created_at,
+                )
+                for row in rows
             ]
 
 

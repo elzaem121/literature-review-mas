@@ -53,8 +53,14 @@ only sets `current_step`/`status_message` for UI polling, before the actual work
 ```
 pre_search → search_agent → pre_screening → screening_agent
   → pre_document_processing → document_processing_node
-  → pre_extraction → extraction_node → END
+  → pre_extraction → extraction_node → store_node → END
 ```
+
+`store_node` writes the six review-independent fields of each extracted paper to `extractions` and sets
+`current_step = "completed"` (`extraction_node` ends on `"extraction"`, so UI polling cannot stop early).
+Screening writes `screenings` (private to the review's user) right after it runs, using `review_id` from the
+state (`src/api/main.py` reads it from the created run). Both tables are append-only; the current row is the
+one with the largest `(created_at, id)` (migration `0004`).
 
 `src/api/main.py` compiles this graph once and, per request, runs it with `workflow_app.astream(...)`
 inside a FastAPI `BackgroundTasks` job, writing each node's state to the run's row in Postgres
@@ -107,7 +113,9 @@ on process start the lifespan marks unfinished runs `interrupted`. `src/ui/app.p
    `relevance_to_research_question`, and `confidence` stay plain values. `has_evidence` (`evidence.py`) checks
    each `found` field's cited block and quote (split at ellipses only, spanning at most into the next sent
    block on the same page). Final state field: `extracted_papers`, a list of
-   `{"paper": {...}, "rag_extraction": {...}, "evidence": {...}}`.
+   `{"paper": {...}, "rag_extraction": {...}, "evidence": {...}, "paper_id", "openalex_id", "context_mode", "model", "prompt_version", "chunker_version"}`;
+   the last six are provenance for `store_node`, which maps `not_found` to `not_reported` in `full` mode and
+   to `missing` in `fields` mode.
 
 ## LLM access pattern
 

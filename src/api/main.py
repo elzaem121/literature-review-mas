@@ -183,7 +183,10 @@ async def start_pipeline(request: ResearchRequest, background_tasks: BackgroundT
         get_repository().create_run, request.research_question, criteria, build_provenance()
     )
 
+    run = await asyncio.to_thread(get_repository().get_run, run_id)
+
     initial_state = {
+        "review_id": run.review_id,
         "research_question": request.research_question,
         "min_year": request.min_year,
         "inclusion_criteria": request.inclusion_criteria,

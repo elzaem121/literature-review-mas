@@ -2,6 +2,8 @@
 
 import re
 from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
 
 LOCAL_USER_EMAIL = "local@localhost"
 RUN_INITIAL_STEP = "initialized"
@@ -31,6 +33,65 @@ class StoredChunk:
     text: str
     section_title: str | None = None
     section_role: str | None = None
+
+
+@dataclass(frozen=True)
+class NewScreening:
+    """A screening decision to store for one paper of a review."""
+
+    paper_id: int
+    decision: str
+    reason: str
+    criterion_checks: dict[str, Any] | None
+    model: str
+    prompt_version: str
+
+
+@dataclass(frozen=True)
+class StoredScreening:
+    """One screening row read from the library."""
+
+    id: int
+    paper_id: int
+    decision: str
+    reason: str
+    criterion_checks: dict[str, Any] | None
+    model: str
+    prompt_version: str
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class NewExtraction:
+    """One extracted field to store for a paper, with its evidence pointer and provenance."""
+
+    field: str
+    status: str
+    value: str | None
+    evidence_quote: str | None
+    evidence_page: int | None
+    evidence_ordinal: int | None
+    chunker_version: str
+    model: str
+    prompt_version: str
+
+
+@dataclass(frozen=True)
+class StoredExtraction:
+    """One extraction row read from the library."""
+
+    id: int
+    paper_id: int
+    field: str
+    status: str
+    value: str | None
+    evidence_quote: str | None
+    evidence_page: int | None
+    evidence_ordinal: int | None
+    chunker_version: str
+    model: str
+    prompt_version: str
+    created_at: datetime
 
 
 def normalize_doi(doi: str | None) -> str | None:

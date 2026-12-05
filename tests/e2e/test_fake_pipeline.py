@@ -1,4 +1,7 @@
+import asyncio
+
 from src.graph.graph import app
+from tests.e2e.conftest import INITIAL_STATE
 
 V1_STATE_KEYS = {
     "research_question",
@@ -44,3 +47,18 @@ def test_full_fake_run_completes_with_the_v1_state_shape(final_state):
         assert paper["paper"]["pdf_status"] == "Downloaded"
         assert paper["context_mode"] == "full"
         assert {block["section"] for block in paper["context_blocks"]} == {"full"}
+
+
+def test_the_store_node_closes_the_run_and_persists_screenings_and_extractions(fake_surface):
+    from src.db.repository import get_repository
+    from src.graph.graph import app
+
+    repository = get_repository()
+    review_id = 1
+    repository.create_run("Q", {}, {})
+    state = asyncio.run(app.ainvoke({**INITIAL_STATE, "review_id": review_id}))
+
+    assert state["current_step"] == "completed"
+    assert {row.decision for row in repository.list_latest_screenings(review_id)} >= {"include"}
+    fields = {row.field for row in repository.list_latest_extractions(1)}
+    assert fields == {"paper_type", "method", "dataset", "task", "main_findings", "limitations"}

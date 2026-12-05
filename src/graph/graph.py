@@ -8,6 +8,7 @@ from src.graph.nodes import (
     pre_search_node,
     screening_node,
     search_node,
+    store_node,
 )
 from src.graph.state import PipelineState
 
@@ -29,6 +30,7 @@ workflow.add_node("document_processing_node", document_processing_node)
 
 workflow.add_node("pre_extraction", pre_extraction_node)
 workflow.add_node("extraction_node", extraction_node)
+workflow.add_node("store_node", store_node)
 
 # 2. Wire them up in sequence (Status -> Work -> Status -> Work)
 workflow.set_entry_point("pre_search")
@@ -40,13 +42,14 @@ workflow.add_edge("pre_screening", "screening_agent")
 
 # Extraction phase wiring:
 # screening_agent -> pre_document_processing -> document_processing_node
-# -> pre_extraction -> extraction_node -> END
+# -> pre_extraction -> extraction_node -> store_node -> END
 workflow.add_edge("screening_agent", "pre_document_processing")
 workflow.add_edge("pre_document_processing", "document_processing_node")
 workflow.add_edge("document_processing_node", "pre_extraction")
 
 workflow.add_edge("pre_extraction", "extraction_node")
-workflow.add_edge("extraction_node", END)
+workflow.add_edge("extraction_node", "store_node")
+workflow.add_edge("store_node", END)
 
 # 3. Compile
 app = workflow.compile()

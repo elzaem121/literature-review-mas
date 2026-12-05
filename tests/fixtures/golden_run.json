@@ -6,6 +6,8 @@
   ],
   "extracted_papers": [
     {
+      "chunker_version": "v2",
+      "context_mode": "full",
       "evidence": {
         "dataset": null,
         "limitations": null,
@@ -13,6 +15,8 @@
         "method": null,
         "task": null
       },
+      "model": "qwen3.6:35b-a3b-ctx32k",
+      "openalex_id": "W9000000001",
       "paper": {
         "authors": [
           "Alice Example",
@@ -23,6 +27,8 @@
         "url": "https://openalex.org/W9000000001",
         "year": 2023
       },
+      "paper_id": 1,
+      "prompt_version": "v2-full",
       "rag_extraction": {
         "confidence": "medium",
         "dataset": {
@@ -60,6 +66,8 @@
       }
     },
     {
+      "chunker_version": "v2",
+      "context_mode": "full",
       "evidence": {
         "dataset": null,
         "limitations": null,
@@ -67,6 +75,8 @@
         "method": null,
         "task": null
       },
+      "model": "qwen3.6:35b-a3b-ctx32k",
+      "openalex_id": "W9000000005",
       "paper": {
         "authors": [
           "Alice Example",
@@ -77,6 +87,8 @@
         "url": "https://openalex.org/W9000000005",
         "year": 2023
       },
+      "paper_id": 1,
+      "prompt_version": "v2-full",
       "rag_extraction": {
         "confidence": "medium",
         "dataset": {
@@ -296,6 +308,7 @@
           "context_mode": "full",
           "doi": "https://doi.org/10.1000/fixture.shared.1",
           "openalex_id": "W9000000001",
+          "paper_id": 1,
           "pdf_path": "<PDF_PATH>",
           "pdf_status": "Downloaded",
           "pdf_url": "https://fixtures.invalid/pdf/1.pdf",
@@ -305,7 +318,9 @@
           "venue": "Journal of Fixture Studies",
           "year": 2023
         },
+        "paper_id": 1,
         "pdf_path": "<PDF_PATH>",
+        "pdf_status": "Downloaded",
         "screening": {
           "confidence_score": 8,
           "decision": "include",
@@ -370,6 +385,7 @@
           "context_mode": "full",
           "doi": "https://doi.org/10.1000/fixture.shared.1",
           "openalex_id": "W9000000005",
+          "paper_id": 1,
           "pdf_path": "<PDF_PATH>",
           "pdf_status": "Downloaded",
           "pdf_url": "https://fixtures.invalid/pdf/5.pdf",
@@ -379,7 +395,9 @@
           "venue": "Fixture Preprint Server",
           "year": 2023
         },
+        "paper_id": 1,
         "pdf_path": "<PDF_PATH>",
+        "pdf_status": "Downloaded",
         "screening": {
           "confidence_score": 8,
           "decision": "include",

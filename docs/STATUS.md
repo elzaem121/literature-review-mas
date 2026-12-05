@@ -1,15 +1,21 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-05 · state as of commit `5e5a6b5` (a commit cannot name its own hash)
+> Last updated: 2026-12-05 · state as of commit `129ac78` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** **Block B — Paper selection** (`docs/designs/phase2b.md` Part 4, reviewed and ready for Step B1). Block A and Block C are closed.
+- **Block:** **Block B — Paper selection** (`docs/designs/phase2b.md` Part 4; Steps B1 and B2 done, B3 next). Block A and Block C are closed.
 - **Reference run:** `eval/results/20261203T163148-phase1-8a13fd8.json` (`CX-M+FB`, kept 2026-12-03; `keep_threshold: 4`; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
+
+- **Block B Step B2 — persistence (`screenings` and `extractions`, migration `0004`) and `store_node`** (`docs/designs/phase2b.md` Part 4 B2, 2026-12-05):
+  - Migration `0004_screenings_extractions.py` (reversible), models `Screening` and `Extraction`, records, and five repository methods on both repositories (`add_screenings`, `list_screened_paper_keys`, `list_latest_screenings`, `add_extractions`, `list_latest_extractions`), scoped by `user_id` taken from the review; the in-memory repository seeds `user_id=1` and keeps monotonic ids.
+  - `review_id` flows from `start_pipeline` into the state; `screening_node` upserts every screened paper that has an `openalex_id` and appends its screening row (failed papers as `failed`); `document_processing_node` writes `paper_id` and `pdf_status` on both dict levels; `extraction_node` ends on `current_step = "extraction"` and adds provenance keys; new `store_node` (`extraction_node` -> `store_node` -> `END`) maps `not_found` to `not_reported` (`full`) or `missing` (`fields`) and sets `completed`.
+  - Side effect to know: the `papers` table now holds every screened paper (excluded, uncertain, failed too), with `ingestion_status = pending` until ingested; `test_duplicate_doi.py` and `test_duplicate_run.py` were updated for that. `golden_run.json` regenerated (additions only: the new keys).
+  - `make test` 705 passed, `make integration` 26 passed (new `test_migrations_0004.py`, 8 tests), `ruff check` and `ruff format --check` clean. `docs/plan_v2.md` boxes for `screenings` and `extractions` ticked; `docs/architecture.md` updated.
 
 - **Block B Step B1 — code (S1 amendments, search judge, live-search scaffolding) and cluster validation PASSED** (`docs/designs/phase2b.md` Part 4 B1, 2026-12-05):
   - `eval/harness/search_judge.py` (`gpt-oss-20b-ctx32k` via `OllamaJudge.judge_with_usage`; optional `claude` backend; 60-paper validation gate scaled from 48/60 agree, 0 format failures, include bias `<= 2`, binary include `>= 52/60`; per-paper cache under `EVAL_DATA_DIR/search_judgments/`; `#43` spot-check table; `eval-search-judge` refuses an unvalidated judge, or one validated for another identity or prompt) and `eval/harness/search_live.py` (pure gold matching, live relevance, second-copy rule). `paper_input_text` moved to `eval/harness/topics.py`.
@@ -132,7 +138,7 @@
 
 ## Next step
 
-- **Step B2 (Block B)** per `docs/designs/phase2b.md` Part 4, once the owner gives the go-ahead. Watch the include-bias margin (0) when spot-checking new papers (#43).
+- **Step B3 (Block B)** per `docs/designs/phase2b.md` Part 4: ingestion fixes (#40 PDF fallback, #34 missing `openalex_id`, #35 upsert duplicate). Watch the include-bias margin (0) when spot-checking new papers (#43).
 - The owner runs `make eval-sync` to back up the Step R4/R5 outputs and the Sonnet confirmation judgments (`judgments/claude-sonnet-5-5/`) (`20261203T163148-phase1-8a13fd8-enforced`, `20261204T152950-phase1-1146c11`) in `EVAL_DATA_DIR`.
 
 ## Open decisions
