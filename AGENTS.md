@@ -182,6 +182,8 @@ make eval-compare CAND=<run_id> TARGET=<metric> [BASE=<run_id>]   # wins, losses
 # Block A judge commands (phase2b.md S3, A4)
 python -m eval.harness.calibration build|top-up N|status   # a faithfulness calibration set (--set) and its label sheet
 make eval-judge RUN=<run_id>              # judge a run's saved outputs (faithfulness, correctness); cached; needs eval/judge.json
+make eval-search-judge-validate           # Block B: the search judge on the 60 gold screening papers (gate bars in phase2b.md B1)
+make eval-search-judge RUN=<run_id>       # Block B: judge a live search run's new top-10 papers (RUN_SEARCH=1 or SEARCH_ONLY=1 runs)
 make eval-calibrate JUDGE=<judge_id> SET=<set>   # score one candidate judge against the owner's labels
 python -m eval.harness.judge --rescore <prompt_sha> --judge <judge_id> --set <set>   # score stored verdicts again, no calls
 ```

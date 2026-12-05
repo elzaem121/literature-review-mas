@@ -1,5 +1,5 @@
 .PHONY: up migrate test integration eval-run eval-score eval-sync hooks ollama-models eval-compare \
-	eval-judge eval-calibrate eval-confirm
+	eval-judge eval-calibrate eval-confirm eval-search-judge-validate eval-search-judge
 
 ADAPTER ?= phase1
 
@@ -16,7 +16,7 @@ integration:
 	pytest -m integration
 
 eval-run:
-	REPOSITORY_BACKEND=memory python -m eval.harness.run --adapter $(ADAPTER) $(if $(RETRIEVAL_ONLY),--retrieval-only) $(if $(PAPERS),--papers $(PAPERS)) $(if $(MAX_EXTRACTION_S),--max-extraction-s $(MAX_EXTRACTION_S))
+	REPOSITORY_BACKEND=memory python -m eval.harness.run --adapter $(ADAPTER) $(if $(RETRIEVAL_ONLY),--retrieval-only) $(if $(PAPERS),--papers $(PAPERS)) $(if $(MAX_EXTRACTION_S),--max-extraction-s $(MAX_EXTRACTION_S)) $(if $(RUN_SEARCH),--run-search) $(if $(SEARCH_ONLY),--search-only)
 
 eval-score:
 	python -m eval.harness.score $(RUN) $(if $(JUDGE),--judge $(JUDGE))
@@ -39,6 +39,13 @@ eval-calibrate:
 
 eval-confirm:
 	CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 python -m eval.harness.confirm $(RUN) $(if $(JUDGE),--judge $(JUDGE)) $(if $(FORCE),--force)
+
+eval-search-judge-validate:
+	python -m eval.harness.search_judge $(if $(SEARCH_JUDGE),--judge $(SEARCH_JUDGE)) validate
+
+eval-search-judge:
+	$(if $(RUN),,$(error RUN is required, for example RUN=<run_id>))
+	python -m eval.harness.search_judge $(if $(SEARCH_JUDGE),--judge $(SEARCH_JUDGE)) run $(RUN)
 
 hooks:
 	ln -sf "$(CURDIR)/scripts/check_status_updated.sh" "$$(git rev-parse --git-path hooks)/commit-msg"

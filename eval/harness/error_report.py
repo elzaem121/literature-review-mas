@@ -17,6 +17,12 @@ from eval.harness.gold import (
 )
 from eval.harness.records import ExtractionOutput, RetrievedChunk, ScreeningRecord
 from eval.harness.scoring import field_found, retrieval_hit
+from eval.harness.search_live import (
+    gold_index,
+    load_live_search,
+    load_search_judgments,
+    resolve_topic,
+)
 from eval.harness.text import normalize_ws
 
 
@@ -35,7 +41,7 @@ def render_errors(
     sections = [
         f"# Errors of run {outputs_dir.name}",
         *_screening_sections([g for g in gold if g.in_screening_set], screening, titles),
-        _search_section(gold_dir, gold, titles, search_size),
+        _search_section(outputs_dir, gold_dir, gold, titles, search_size),
         *_extraction_sections(outputs_dir, gold_dir),
     ]
     return "\n\n".join(sections) + "\n"
@@ -82,9 +88,37 @@ def _screening_sections(
     ]
 
 
+def _live_search_lines(outputs_dir: Path, gold_dir: Path, gold: list[ScreeningGold], size: int):
+    """The top results of a live search that are not relevant, with their decision and source."""
+    live = load_live_search(outputs_dir)
+    judgments = load_search_judgments(outputs_dir)
+    lines = []
+    for topic_id in sorted({g.topic_id for g in gold}):
+        index = gold_index(gold_dir, topic_id, gold)
+        results = resolve_topic(topic_id, live[topic_id].papers, index, judgments, size)
+        for rank, result in enumerate(results, start=1):
+            if result.duplicate:
+                lines.append(f"- {topic_id} rank {rank} `{result.key}`: second copy of a study")
+            elif not result.relevant:
+                lines.append(
+                    f"- {topic_id} rank {rank} `{result.key}` {result.title}\n"
+                    f"  {result.source} `{result.decision}`"
+                )
+    return lines
+
+
 def _search_section(
-    gold_dir: Path, gold: list[ScreeningGold], titles: dict[str, str], size: int
+    outputs_dir: Path,
+    gold_dir: Path,
+    gold: list[ScreeningGold],
+    titles: dict[str, str],
+    size: int,
 ) -> str:
+    if load_live_search(outputs_dir) is not None:
+        lines = _live_search_lines(outputs_dir, gold_dir, gold, size)
+        return "## Search (live): top results that are not relevant\n\n" + (
+            "\n".join(lines) or "None."
+        )
     lines: list[str] = []
     for topic_id in sorted({g.topic_id for g in gold}):
         labels = {g.paper_key: g for g in gold if g.topic_id == topic_id}

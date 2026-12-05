@@ -66,6 +66,10 @@ python -m eval.gold_build.check_sections_tokens [--verbose]               # offl
 python -m eval.gold_build.includes_text [--no-write-unseen]               # freeze screening-set gold includes, Tier 1/2/3 fit report, write unseen.json
 make eval-judge RUN=<run_id> [JUDGE=<judge_id>] [CORRECTNESS_ONLY=1]      # judge saved outputs (cluster port-forward needed; cached)
 make eval-confirm RUN=<run_id>              # Claude Sonnet CLI faithfulness confirmation (1 call/paper; needs owner approval)
+make eval-run RUN_SEARCH=1                  # also run the live search per topic (writes search.json; judge new papers next)
+make eval-run SEARCH_ONLY=1                 # live search only, about a minute: no screening, no extraction
+make eval-search-judge-validate [SEARCH_JUDGE=claude]   # 60 gold screening papers; the gate before any search run is judged
+make eval-search-judge RUN=<run_id> [SEARCH_JUDGE=claude]   # judge a live search's new top-10 papers (cached), print the #43 table
 make eval-sync
 ```
 

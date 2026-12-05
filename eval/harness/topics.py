@@ -103,6 +103,11 @@ def render_labeling_prompt(topic: Topic) -> str:
     )
 
 
+def paper_input_text(title: str, abstract: str) -> str:
+    """What the labeler sees of one paper: its title and abstract, nothing else."""
+    return f"Title: {title}\n\nAbstract: {abstract}\n"
+
+
 def labeling_json_schema(topic: Topic) -> dict[str, Any]:
     """The JSON schema of the labeler's answer: exactly one answer per check, ids from the topic."""
     count = len(topic.checks)

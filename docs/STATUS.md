@@ -1,7 +1,7 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-05 · state as of commit `50234f0` (a commit cannot name its own hash)
+> Last updated: 2026-12-05 · state as of commit `947de9b` (a commit cannot name its own hash)
 
 ## Phase and block
 
@@ -10,6 +10,12 @@
 - **Reference run:** `eval/results/20261203T163148-phase1-8a13fd8.json` (`CX-M+FB`, kept 2026-12-03; `keep_threshold: 4`; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
+
+- **Block B Step B1 — code (S1 amendments, search judge, live-search scaffolding), cluster validation pending** (`docs/designs/phase2b.md` Part 4 B1, 2026-12-05):
+  - `eval/harness/search_judge.py` (`gpt-oss-20b-ctx32k` via `OllamaJudge.judge_with_usage`; optional `claude` backend; 60-paper validation gate scaled from 48/60 agree, 0 format failures, include bias `<= 2`, binary include `>= 52/60`; per-paper cache under `EVAL_DATA_DIR/search_judgments/`; `#43` spot-check table; `eval-search-judge` refuses an unvalidated judge, or one validated for another identity or prompt) and `eval/harness/search_live.py` (pure gold matching, live relevance, second-copy rule). `paper_input_text` moved to `eval/harness/topics.py`.
+  - `--run-search` / `--search-only` (`RUN_SEARCH=1` / `SEARCH_ONLY=1`), `search.json`, `Timings.search_s`, new run status `search_only`; a fallback, a transport error or fewer than 10 papers (how `OpenAlexClient` surfaces a swallowed request error until B5 caps retries) marks the run `incomplete`; a run with new papers waits for `make eval-search-judge`.
+  - `compare.py`: `search_precision` enabled (unpaired pooled slots, keep at net `>= 2`, no win-paper rule, not measured without a live `search.json`); Include gate reads `screening_1.json` (0 newly excluded or failed gold includes, `<= 3` gold includes `uncertain`), `uncertain` on a gold include is a non-loss on `screening_include`; `correctness` report-only only for pure search or screening targets with unchanged extraction provenance. Backlog #47 `test_reference_sync.py` added.
+  - `make test` 689 passed, `ruff check` and `ruff format --check` clean. The cluster validation (`make eval-search-judge-validate`) is the next step; the plan box for B1 stays open until it passes.
 
 - **Block C Claude Sonnet confirmation (`C7`, `make eval-confirm`, owner-approved, 2026-12-05):** `claude-sonnet-5-5`, 1 call/paper. Final reference `20261203T163148-phase1-8a13fd8`: agreement **24/30 (80.0%) — CONFIRMED at the `>= 80%` bar, zero margin** (judge faithful 29/30, Sonnet 25/30 = 83.3%; 5 of 6 disagreements are judge `supported` vs Sonnet `partial`, 1 the reverse). Baseline `20261127T160606-phase1-e7f7169`: 18/25 (72.0%), informational. Updated `eval/reports/2b_block_c.md` (CG7 now met), `docs/plan_v2.md`, `docs/notes/phase2b_explanations.md`, and a `docs/decisions.md` row. No code, judge or reference change.
 
@@ -125,7 +131,7 @@
 
 ## Next step
 
-- **Step B1 (Block B):** S1 amendments, `eval/harness/search_judge.py` (`gpt-oss-20b-ctx32k` + optional Claude backend, 60-paper validation gate, `#43` summary table), `--run-search`/`--search-only` live-search harness scaffolding, backlog `#47` `test_reference_sync.py`, and cluster `make eval-search-judge-validate` (`docs/designs/phase2b.md` Part 4, Step B1).
+- **Step B1 (Block B), finish:** run `make eval-search-judge-validate` on the cluster and record the gate bars (`docs/designs/phase2b.md` Part 4, Step B1); only when all four pass, start Step B2.
 - The owner runs `make eval-sync` to back up the Step R4/R5 outputs and the Sonnet confirmation judgments (`judgments/claude-sonnet-5-5/`) (`20261203T163148-phase1-8a13fd8-enforced`, `20261204T152950-phase1-1146c11`) in `EVAL_DATA_DIR`.
 
 ## Open decisions

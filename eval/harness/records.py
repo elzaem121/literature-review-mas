@@ -19,7 +19,7 @@ LabelSource = Literal["model", "model_verified", "human"]
 GoldDecision = Literal["include", "exclude", "uncertain"]
 ModelDecision = Literal["include", "exclude", "uncertain", "failed"]
 FieldStatus = Literal["found", "not_found"]
-RunStatus = Literal["complete", "incomplete", "retrieval_only", "unseen"]
+RunStatus = Literal["complete", "incomplete", "retrieval_only", "unseen", "search_only"]
 
 
 class SearchRecord(BaseModel):
@@ -122,6 +122,7 @@ class Timings(BaseModel):
     screening_papers: int = Field(default=0, ge=0)
     retrieval_s: dict[str, float]
     extraction_s: dict[str, float]
+    search_s: dict[str, float] | None = None
 
 
 class RunProvenance(BaseModel):

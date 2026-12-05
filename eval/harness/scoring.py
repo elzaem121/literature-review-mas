@@ -37,6 +37,12 @@ from eval.harness.records import (
     ScreeningRecord,
     Timings,
 )
+from eval.harness.search_live import (
+    gold_index,
+    load_live_search,
+    load_search_judgments,
+    resolve_topic,
+)
 from eval.harness.text import joined_runs, quote_on_page
 
 RESULTS_DIR = Path(__file__).resolve().parents[1] / "results"
@@ -61,6 +67,8 @@ def score(
     provenance = RunProvenance.model_validate_json(_read(outputs_dir / "provenance.json"))
     if provenance.status == "unseen":
         return _score_unseen(outputs_dir, provenance, judge_file=judge_file, judge_id=judge_id)
+    if provenance.status == "search_only":
+        return _score_search_only(outputs_dir, provenance, gold_dir, search_size)
     if provenance.status != "complete":
         reason = f" ({provenance.incomplete_reason})" if provenance.incomplete_reason else ""
         raise ValueError(f"run {outputs_dir.name} is {provenance.status}{reason}; not scored")
@@ -86,7 +94,7 @@ def score(
         "provenance": provenance.model_dump(exclude_unset=True),
         "screening": _screening_section(screening_gold, first),
         "noise": _noise(screening_gold, first, second),
-        "search": _search_section(gold_dir, all_gold, snapshots, search_size),
+        "search": _search_section(gold_dir, all_gold, snapshots, search_size, outputs_dir),
         "retrieval": _retrieval_section(extraction_gold, retrieval),
         "extraction": _extraction_section(extraction_gold, extraction, provenance),
         "failures": {
@@ -104,6 +112,25 @@ def score(
     if context is not None:
         results["context"] = _context_section(extraction_gold, context)
     return results
+
+
+def _score_search_only(
+    outputs_dir: Path, provenance: RunProvenance, gold_dir: Path, search_size: int
+) -> dict[str, Any]:
+    """Score a search-only run: `precision@10` of its live search, nothing else is measured."""
+    if load_live_search(outputs_dir) is None:
+        raise ValueError(f"run {outputs_dir.name} is search_only but has no search.json")
+    all_gold = load_screening_gold(gold_dir)
+    snapshots = {
+        topic_id: load_search_snapshot(gold_dir, topic_id)
+        for topic_id in sorted({r.topic_id for r in all_gold})
+    }
+    return {
+        "run_id": outputs_dir.name,
+        "status": provenance.status,
+        "provenance": provenance.model_dump(exclude_unset=True),
+        "search": _search_section(gold_dir, all_gold, snapshots, search_size, outputs_dir),
+    }
 
 
 def _score_unseen(
@@ -290,8 +317,17 @@ def _noise(
 
 
 def _search_section(
-    gold_dir: Path, gold: list[ScreeningGold], snapshots: dict[str, SearchSnapshot], size: int
+    gold_dir: Path,
+    gold: list[ScreeningGold],
+    snapshots: dict[str, SearchSnapshot],
+    size: int,
+    outputs_dir: Path | None = None,
 ) -> dict[str, Any]:
+    """`precision@10` of the run's live search when it has one, else of the frozen snapshots."""
+    live = load_live_search(outputs_dir) if outputs_dir is not None else None
+    if live is not None:
+        assert outputs_dir is not None
+        return _live_search_section(outputs_dir, gold_dir, gold, live, size)
     topics = {
         topic_id: _precision(
             {r.paper_key: r.decision for r in gold if r.topic_id == topic_id},
@@ -301,8 +337,38 @@ def _search_section(
         )
         for topic_id, snapshot in snapshots.items()
     }
+    return {"live": False, "precision_at_10": _pooled_precision(topics)}
+
+
+def _pooled_precision(topics: dict[str, dict[str, Any]]) -> dict[str, Any]:
     pooled = ratio(sum(t["k"] for t in topics.values()), sum(t["n"] for t in topics.values()))
-    return {"precision_at_10": {"topics": topics, "pooled": pooled}}
+    return {"topics": topics, "pooled": pooled}
+
+
+def _live_search_section(
+    outputs_dir: Path,
+    gold_dir: Path,
+    gold: list[ScreeningGold],
+    live: dict[str, SearchSnapshot],
+    size: int,
+) -> dict[str, Any]:
+    """Relevant top-10 slots of a live search; new papers need the run's search judgments."""
+    judgments = load_search_judgments(outputs_dir)
+    topics = {}
+    for topic_id in sorted({record.topic_id for record in gold}):
+        if topic_id not in live:
+            raise ValueError(f"{outputs_dir.name} search.json has no search for {topic_id}")
+        results = resolve_topic(
+            topic_id, live[topic_id].papers, gold_index(gold_dir, topic_id, gold), judgments, size
+        )
+        topics[topic_id] = ratio(sum(result.relevant for result in results), size)
+    section: dict[str, Any] = {"live": True, "precision_at_10": _pooled_precision(topics)}
+    if judgments is not None:
+        section["judge_tokens"] = {
+            "prompt": judgments.totals.get("prompt_tokens", 0),
+            "completion": judgments.totals.get("completion_tokens", 0),
+        }
+    return section
 
 
 def _precision(
@@ -432,8 +498,12 @@ def _extraction_per_paper(timings: Timings, keys: list[str]) -> float:
 def _latency_budget(
     timings: Timings, gold: list[ExtractionGold], snapshots: dict[str, SearchSnapshot]
 ) -> float:
-    """Search time (mean over the topics' snapshot runs) plus the per-paper agent times."""
-    search_s = mean(snapshot.duration_s for snapshot in snapshots.values())
+    """Search time plus the per-paper agent times; a live search replaces the frozen search time."""
+    search_s = (
+        mean(timings.search_s.values())
+        if timings.search_s
+        else mean(snapshot.duration_s for snapshot in snapshots.values())
+    )
     keys = [paper.paper_key for paper in gold]
     return (
         search_s

@@ -72,6 +72,34 @@ class OllamaJudge:
         self.identity = identity(self.tag, digests)
         self.ollama_version = ollama_version(self.base_url)
 
+    async def judge_with_usage[T: BaseModel](
+        self, system: str, user: str, schema: type[T]
+    ) -> tuple[T | None, int, int]:
+        """Like `judge`, plus the prompt and completion tokens Ollama reports (0 on a failure)."""
+        try:
+            result, completion = await self._llm.chat.completions.create_with_completion(
+                model=self.tag,
+                response_model=schema,
+                messages=[
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+                temperature=0,
+                max_tokens=JUDGE_MAX_TOKENS,
+                max_retries=JUDGE_MAX_RETRIES,
+                **self._options,
+            )
+        except InstructorRetryException as exc:
+            if isinstance(exc.__cause__, PromptTruncatedError):
+                raise exc.__cause__ from exc
+            if isinstance(exc.__cause__, ValueError):  # a ValidationError or invalid JSON
+                return None, 0, 0
+            raise
+        except ValidationError:
+            return None, 0, 0
+        usage = completion.usage
+        return result, usage.prompt_tokens, usage.completion_tokens
+
     async def judge[T: BaseModel](self, system: str, user: str, schema: type[T]) -> T | None:
         """Answer one call at temperature 0; None if the answer fails validation after one retry."""
         try:

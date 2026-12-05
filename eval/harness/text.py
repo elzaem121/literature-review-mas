@@ -7,6 +7,8 @@ from typing import Protocol
 # Whitespace and every hyphen-like character: PDF text breaks words as "capabil-\nities" and a judge
 # may copy the break as "capabil- ities" or close the word up.
 IGNORED_IN_QUOTE_MATCH = re.compile(r"[\s\-\u00ad\u2010\u2011]+")
+DOI_PREFIX = re.compile(r"^https?://(dx\.)?doi\.org/")
+DOI_VERSION_SUFFIX = re.compile(r"(?:_v|/v|\.v)\d+$")
 
 
 class _LocatedChunk(Protocol):
@@ -23,6 +25,19 @@ def normalize_ws(text: str) -> str:
 def normalize_title(title: str) -> str:
     """Lowercase a title and drop everything that is not a letter or a digit."""
     return "".join(char for char in title.lower() if char.isalnum())
+
+
+def normalize_doi(doi: str | None) -> str | None:
+    """Lowercase a DOI and strip its resolver URL prefix; empty values become None."""
+    if not doi:
+        return None
+    return DOI_PREFIX.sub("", doi.strip().lower()) or None
+
+
+def base_doi(doi: str | None) -> str | None:
+    """The normalized DOI without a version suffix, so preprint versions of a study match."""
+    normalized = normalize_doi(doi)
+    return DOI_VERSION_SUFFIX.sub("", normalized) if normalized else None
 
 
 def quote_on_page(quote: str, page_text: str) -> bool:

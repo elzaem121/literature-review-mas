@@ -4,7 +4,12 @@ from pathlib import Path
 
 from eval.gold_build.files import labeling_dir, load_topics, write_json
 from eval.harness.gold import DEFAULT_GOLD_DIR, load_pool
-from eval.harness.topics import TOPICS_DIR, labeling_json_schema, render_labeling_prompt
+from eval.harness.topics import (
+    TOPICS_DIR,
+    labeling_json_schema,
+    paper_input_text,
+    render_labeling_prompt,
+)
 
 LABELING_PROMPT_FILE = "labeling_prompt.md"
 INPUTS = "inputs"
@@ -15,11 +20,6 @@ SCHEMA_FILE = "schema.json"
 def inputs_dir(data_root: Path, topic_id: str) -> Path:
     """The folder a topic's labeling calls run in: the papers' inputs, the prompt, the schema."""
     return labeling_dir(data_root) / INPUTS / topic_id
-
-
-def paper_input_text(title: str, abstract: str) -> str:
-    """What the labeler sees of one paper: its title and abstract, nothing else."""
-    return f"Title: {title}\n\nAbstract: {abstract}\n"
 
 
 def prepare_labeling(

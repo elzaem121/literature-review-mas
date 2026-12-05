@@ -160,12 +160,13 @@ def test_comparing_a_run_with_itself_gives_no_change_and_passes_every_gate(
 def test_screening_include_counts_gold_includes_the_reference_missed_as_wins(
     base: Path, cand: Path, reference_file: Path
 ):
-    # reference hits WA1, WB1, WB5; it missed WA2 (uncertain), WA6 (failed) and WB4 (exclude)
+    # reference hits WA1, WB1, WB5; it missed WA6 (failed) and WB4 (exclude); its uncertain on
+    # WA2 is not a loss, so including WA2 is not a win
     decide(cand, {"WA2": "include", "WA6": "include", "WB4": "include"})
 
     result = run_compare(base, cand, reference_file, "screening_include")
 
-    assert net(result, "screening_include") == (3, 0)
+    assert net(result, "screening_include") == (2, 0)
     assert result.verdict == "keep"
 
 
@@ -180,7 +181,7 @@ def test_screening_exclude_counts_gold_excludes_in_both_directions(
     assert net(result, "screening_exclude") == (1, 1)
 
 
-def test_a_model_uncertain_is_neither_an_include_nor_an_exclude(
+def test_a_model_uncertain_is_not_a_loss_on_a_gold_include_and_not_a_win_on_a_gold_exclude(
     base: Path, cand: Path, reference_file: Path
 ):
     # WB3 is a gold exclude the reference excluded; WA1 a gold include it included
@@ -189,7 +190,45 @@ def test_a_model_uncertain_is_neither_an_include_nor_an_exclude(
     result = run_compare(base, cand, reference_file, "screening_exclude")
 
     assert net(result, "screening_exclude") == (0, 1)
+    assert net(result, "screening_include") == (0, 0)
+    assert result.gates["include gate"].passed
+
+
+def test_an_uncertain_reference_include_that_the_candidate_excludes_is_newly_missed(
+    base: Path, cand: Path, reference_file: Path
+):
+    decide(cand, {"WA2": "exclude"})
+
+    result = run_compare(base, cand, reference_file, "screening_exclude")
+
     assert net(result, "screening_include") == (0, 1)
+    assert not result.gates["include gate"].passed
+    assert result.verdict == "reject"
+
+
+def test_an_include_the_reference_already_missed_is_not_newly_missed(
+    base: Path, cand: Path, reference_file: Path
+):
+    decide(base, {"WA6": "exclude"})
+    decide(cand, {"WA6": "failed"})
+
+    result = run_compare(base, cand, reference_file, "screening_exclude")
+
+    assert result.gates["include gate"].passed
+
+
+def test_the_include_gate_allows_three_uncertain_gold_includes_and_fails_on_four(
+    base: Path, cand: Path, reference_file: Path
+):
+    decide(cand, {"WA1": "uncertain", "WA2": "uncertain", "WA6": "uncertain"})
+    three = run_compare(base, cand, reference_file, "screening_exclude")
+    decide(cand, {"WB1": "uncertain"})
+    four = run_compare(base, cand, reference_file, "screening_exclude")
+
+    assert three.gates["include gate"].passed
+    assert not four.gates["include gate"].passed
+    assert "4 gold includes uncertain" in four.gates["include gate"].detail
+    assert four.verdict == "reject"
 
 
 def test_gold_uncertain_papers_are_left_out_of_both_screening_metrics(
@@ -214,7 +253,7 @@ def test_the_include_gate_fails_on_one_newly_missed_include_even_when_everything
 
     result = run_compare(base, cand, reference_file, "screening_include")
 
-    assert net(result, "screening_include") == (3, 1)
+    assert net(result, "screening_include") == (2, 1)
     assert net(result, "screening_exclude") == (1, 0)
     assert net(result, "extraction_found") == (2, 0)
     assert not result.gates["include gate"].passed
@@ -308,9 +347,9 @@ def test_extraction_found_counts_status_changes_in_both_directions(
 def test_a_net_of_exactly_two_keeps_and_a_net_of_one_is_no_change(
     base: Path, cand: Path, reference_file: Path
 ):
-    decide(cand, {"WA2": "include"})
-    one = run_compare(base, cand, reference_file, "screening_include")
     decide(cand, {"WA6": "include"})
+    one = run_compare(base, cand, reference_file, "screening_include")
+    decide(cand, {"WB4": "include"})
     two = run_compare(base, cand, reference_file, "screening_include")
 
     assert (one.verdict, two.verdict) == ("no change", "keep")
@@ -471,10 +510,10 @@ def test_only_a_guard_capable_metric_can_be_the_target(
         run_compare(base, cand, reference_file, target)
 
 
-def test_search_precision_as_a_target_is_not_measured_until_block_b(
+def test_search_precision_as_a_target_needs_a_live_search_in_the_candidate(
     base: Path, cand: Path, reference_file: Path
 ):
-    with pytest.raises(ValueError, match="not measured until Block B"):
+    with pytest.raises(ValueError, match="no live search.json"):
         run_compare(base, cand, reference_file, "search_precision")
 
 
@@ -525,17 +564,17 @@ def test_a_recorded_identity_equal_to_the_assumed_one_does_not_warn(
 def test_the_rendered_block_names_the_target_gates_and_verdict(
     base: Path, cand: Path, reference_file: Path
 ):
-    decide(cand, {"WA2": "include", "WA6": "include"})
+    decide(cand, {"WA6": "include", "WB4": "include"})
 
     text = render(run_compare(base, cand, reference_file, "screening_include"))
 
     assert "candidate `cand` against reference `base`" in text
     assert "| `screening_include` (target) | 2 | 0 | +2 | no |" in text
-    assert "| `search_precision` | not measured | | | not measured until Block B |" in text
+    assert "| `search_precision` | not measured | | | no live search.json |" in text
     assert "| `retrieval_recall` (report only) | 0 | 0 | +0 | no |" in text
     assert "| include gate | pass |" in text
     assert "Verdict: **keep** (target `screening_include`)" in text
-    assert "Target win papers: WA2, WA6" in text
+    assert "Target win papers: WA6, WB4" in text
 
 
 def test_the_reference_file_holds_the_run_and_later_the_budget(tmp_path: Path):
@@ -885,3 +924,148 @@ def test_cli_judge_flag_reads_explicit_judge_folder(
     assert cli(["--cand", "cand", "--target", "complete", "--judge", "alt-judge"]) == 0
     out = capsys.readouterr().out
     assert "Verdict: **keep** (target `complete`)" in out
+
+
+def live_search(run_dir: Path, papers: dict[str, list[str]], *, durations: dict | None = None):
+    """Write a live `search.json`: the frozen snapshots with these openalex ids as top results."""
+    snapshots = {}
+    for topic_id, keys in papers.items():
+        frozen = json.loads((GOLD_DIR / topic_id / "search.json").read_text("utf-8"))
+        frozen["papers"] = [{"openalex_id": key, "title": f"Title of {key}"} for key in keys]
+        frozen["duration_s"] = (durations or {}).get(topic_id, 10.0)
+        snapshots[topic_id] = frozen
+    (run_dir / "search.json").write_text(json.dumps(snapshots), encoding="utf-8")
+
+
+def judged_new_papers(run_dir: Path, decisions: dict[str, dict[str, str]]) -> None:
+    topics = {
+        topic_id: {
+            key: {"decision": decision, "source": "judge"} for key, decision in found.items()
+        }
+        for topic_id, found in decisions.items()
+    }
+    (run_dir / "search_judgments.json").write_text(
+        json.dumps({"topics": topics, "totals": {}}), encoding="utf-8"
+    )
+
+
+# frozen top 3 hold 3 relevant slots: ta WA1, WA2 (WA2D is a second copy); tb WB1
+BETTER = {"ta_mini": ["WA1", "WA2", "WA6"], "tb_mini": ["WB1", "WB4", "WB5"]}
+
+
+def test_search_precision_counts_the_relevant_slots_of_a_live_search_unpaired(
+    base: Path, cand: Path, reference_file: Path
+):
+    live_search(cand, BETTER)
+
+    result = run_compare(base, cand, reference_file, "search_precision")
+
+    assert net(result, "search_precision") == (3, 0)
+    assert result.verdict == "keep"
+    assert result.metrics["search_precision"].win_papers == ()
+    assert "Target win papers" not in render(result)
+
+
+def test_a_search_precision_net_of_one_is_no_change_and_two_keeps(
+    base: Path, cand: Path, reference_file: Path
+):
+    live_search(cand, {"ta_mini": ["WA1", "WA2", "WA6"], "tb_mini": ["WB2", "WB3", "WB1"]})
+    one = run_compare(base, cand, reference_file, "search_precision")
+    live_search(cand, {"ta_mini": ["WA1", "WA2", "WA6"], "tb_mini": ["WB4", "WB2", "WB1"]})
+    two = run_compare(base, cand, reference_file, "search_precision")
+
+    assert (net(one, "search_precision"), one.verdict) == ((1, 0), "no change")
+    assert (net(two, "search_precision"), two.verdict) == ((2, 0), "keep")
+
+
+def test_a_live_search_that_loses_two_slots_is_worse_as_a_guard(
+    base: Path, cand: Path, reference_file: Path
+):
+    live_search(cand, {"ta_mini": ["WA1", "WA4", "WA5"], "tb_mini": ["WB2", "WB3", "WB1"]})
+    decide(cand, {"WA6": "include"})
+
+    result = run_compare(base, cand, reference_file, "screening_include")
+
+    assert net(result, "search_precision") == (0, 1)
+    live_search(cand, {"ta_mini": ["WA4", "WA5", "WA7"], "tb_mini": ["WB2", "WB3", "WB1"]})
+    worse = run_compare(base, cand, reference_file, "screening_include")
+    assert net(worse, "search_precision") == (0, 2)
+    assert worse.verdict == "reject"
+
+
+def test_a_run_without_a_live_search_leaves_search_precision_out_of_the_guards(
+    base: Path, cand: Path, reference_file: Path
+):
+    decide(cand, {"WA6": "include", "WB4": "include"})
+
+    result = run_compare(base, cand, reference_file, "screening_include")
+
+    assert not result.metrics["search_precision"].measured
+    assert result.verdict == "keep"
+
+
+def test_a_new_paper_without_a_search_judgment_is_an_error_not_a_miss(
+    base: Path, cand: Path, reference_file: Path
+):
+    live_search(cand, {"ta_mini": ["WA1", "WX9", "WA2"], "tb_mini": ["WB1", "WB4", "WB5"]})
+
+    with pytest.raises(ValueError, match="has no search judgment"):
+        run_compare(base, cand, reference_file, "search_precision")
+
+    judged_new_papers(cand, {"ta_mini": {"WX9": "include"}})
+    assert net(run_compare(base, cand, reference_file, "search_precision"), "search_precision") == (
+        3,
+        0,
+    )
+
+
+def test_a_search_only_candidate_is_compared_on_search_precision_alone(
+    base: Path, cand: Path, reference_file: Path
+):
+    for name in ("screening_1.json", "screening_2.json", "extraction.json", "timings.json"):
+        (cand / name).unlink()
+    edit(cand / "provenance.json", lambda data: data.update(status="search_only"))
+    live_search(cand, BETTER)
+
+    result = run_compare(base, cand, reference_file, "search_precision")
+
+    assert result.verdict == "keep"
+    assert [name for name, m in result.metrics.items() if m.measured] == ["search_precision"]
+    assert all(gate.report_only for gate in result.gates.values())
+
+
+def test_correctness_is_report_only_for_a_pure_screening_change_and_a_guard_for_a_fix(
+    base: Path, cand: Path, reference_file: Path
+):
+    judge(base, "correctness", all_found("yes"))
+    judge(
+        cand,
+        "correctness",
+        {**all_found("yes"), ("WA1", "method"): "no", ("WA1", "dataset"): "no"},
+    )
+    decide(cand, {"WA6": "include", "WB4": "include"})
+
+    pure = run_compare(base, cand, reference_file, "screening_include", judge_id=JUDGE)
+    fix = run_compare(base, cand, reference_file, None, fix=True, judge_id=JUDGE)
+
+    assert pure.metrics["correctness"].worse
+    assert pure.verdict == "keep"
+    assert "`correctness` (report only)" in render(pure)
+    assert fix.verdict == "reject"
+
+
+def test_correctness_stays_a_guard_when_extraction_provenance_changed(
+    base: Path, cand: Path, reference_file: Path
+):
+    judge(base, "correctness", all_found("yes"))
+    judge(
+        cand,
+        "correctness",
+        {**all_found("yes"), ("WA1", "method"): "no", ("WA1", "dataset"): "no"},
+    )
+    decide(cand, {"WA6": "include", "WB4": "include"})
+    edit(cand / "provenance.json", lambda data: data["prompt_versions"].update(extraction="v9"))
+
+    result = run_compare(base, cand, reference_file, "screening_include", judge_id=JUDGE)
+
+    assert result.verdict == "reject"

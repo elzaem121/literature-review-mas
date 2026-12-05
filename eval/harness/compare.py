@@ -49,8 +49,14 @@ GUARD_METRICS = (
 )
 TARGET_METRICS = (*GUARD_METRICS, "complete")
 REPORT_ONLY_METRICS = ("retrieval_recall", "complete")
-NOT_MEASURED_TILL_BLOCK_B = "not measured until Block B"
+NO_LIVE_SEARCH = "no live search.json"
+SEARCH_ONLY_RUN = "search-only run"
 SKIPPED_FORMAT_FAILURE = "judge format failure"
+MAX_UNCERTAIN_INCLUDES = 3
+MISSED = {"exclude", "failed"}
+# Targets that change only search or screening: extraction is untouched, `correctness` only drifts.
+PURE_SELECTION_TARGETS = {"screening_include", "screening_exclude", "search_precision"}
+EXTRACTION_PROVENANCE_PREFIX = "extraction"
 
 Verdict = Literal["keep", "reject", "no change", "accept fix"]
 
@@ -119,6 +125,7 @@ class Comparison:
     verdict: Verdict
     warnings: list[str] = field(default_factory=list)
     fix: bool = False
+    report_only: tuple[str, ...] = ()
 
 
 def load_reference(path: Path = REFERENCE_FILE) -> Reference:
@@ -146,18 +153,23 @@ def compare(
     _check_comparable(base_dir, base_provenance, cand_dir, cand_provenance)
     base_scores = score(base_dir, gold_dir, search_size=search_size, judge_file=judge_file)
     cand_scores = score(cand_dir, gold_dir, search_size=search_size, judge_file=judge_file)
-    metrics = _metrics(base_dir, cand_dir, gold_dir, judge_id)
+    metrics = _metrics(
+        base_dir, cand_dir, gold_dir, judge_id, base_scores, cand_scores, cand_provenance
+    )
     if target is not None and not metrics[target].measured:
         raise ValueError(f"target {target} is not measured: {metrics[target].note}")
     reference = load_reference(reference_file)
     gates = _gates(
-        metrics,
+        base_dir,
+        cand_dir,
+        gold_dir,
         base_provenance,
         cand_provenance,
         base_scores,
         cand_scores,
         reference,
     )
+    report_only = _report_only_guards(target, fix, base_provenance, cand_provenance)
     warnings = _warnings(base_provenance, cand_provenance, metrics)
     repeat_diff = _judge_repeat_diff(judge_file, judge_id)
     verdict = _verdict(
@@ -167,6 +179,7 @@ def compare(
         fix=fix,
         keep_threshold=reference.keep_threshold,
         repeat_diff=repeat_diff,
+        report_only=report_only,
     )
     return Comparison(
         base_run=base_dir.name,
@@ -177,6 +190,7 @@ def compare(
         verdict=verdict,
         warnings=warnings,
         fix=fix,
+        report_only=report_only,
     )
 
 
@@ -190,7 +204,8 @@ def render(comparison: Comparison) -> str:
         "| --- | --- | --- | --- | --- |",
     ]
     lines += [
-        _metric_row(name, result, comparison.target) for name, result in comparison.metrics.items()
+        _metric_row(name, result, comparison.target, comparison.report_only)
+        for name, result in comparison.metrics.items()
     ]
     lines += ["", "| Gate | Result | Detail |", "| --- | --- | --- |"]
     lines += [
@@ -199,7 +214,7 @@ def render(comparison: Comparison) -> str:
     ]
     scope = "fix" if comparison.fix else f"target `{comparison.target}`"
     lines += ["", f"Verdict: **{comparison.verdict}** ({scope})"]
-    if comparison.target is not None:
+    if comparison.target is not None and comparison.target != "search_precision":
         win_papers = comparison.metrics[comparison.target].win_papers
         papers = ", ".join(win_papers) if win_papers else "none"
         lines.append(f"Target win papers: {papers}")
@@ -282,8 +297,6 @@ def _check_mode(target: str | None, fix: bool) -> None:
         raise ValueError("a target metric is required unless --fix is set")
     if target not in TARGET_METRICS:
         raise ValueError(f"target must be one of {', '.join(TARGET_METRICS)}; got {target}")
-    if target == "search_precision":
-        raise ValueError(f"target search_precision is {NOT_MEASURED_TILL_BLOCK_B}")
 
 
 def _read_provenance(run_dir: Path) -> RunProvenance:
@@ -297,6 +310,9 @@ def _check_comparable(
     base_dir: Path, base: RunProvenance, cand_dir: Path, cand: RunProvenance
 ) -> None:
     for run_dir, provenance in ((base_dir, base), (cand_dir, cand)):
+        # A search-only candidate is compared on `search_precision` alone.
+        if provenance.status == "search_only" and run_dir == cand_dir:
+            continue
         if provenance.status != "complete":
             reason = f" ({provenance.incomplete_reason})" if provenance.incomplete_reason else ""
             raise ValueError(
@@ -336,12 +352,22 @@ def _tally(items: Iterable[tuple[str, str | None, bool, bool]]) -> MetricResult:
 
 
 def _metrics(
-    base_dir: Path, cand_dir: Path, gold_dir: Path, judge_id: str | None
+    base_dir: Path,
+    cand_dir: Path,
+    gold_dir: Path,
+    judge_id: str | None,
+    base_scores: dict,
+    cand_scores: dict,
+    cand_provenance: RunProvenance,
 ) -> dict[str, MetricResult]:
+    search = _search_precision_metric(base_scores, cand_scores)
+    if cand_provenance.status == "search_only":
+        skipped = MetricResult(measured=False, note=SEARCH_ONLY_RUN)
+        return {name: search if name == "search_precision" else skipped for name in TARGET_METRICS}
     results = {
         "screening_include": _screening_metric(base_dir, cand_dir, gold_dir, "include"),
         "screening_exclude": _screening_metric(base_dir, cand_dir, gold_dir, "exclude"),
-        "search_precision": MetricResult(measured=False, note=NOT_MEASURED_TILL_BLOCK_B),
+        "search_precision": search,
         "retrieval_recall": _retrieval_metric(base_dir, cand_dir, gold_dir),
         "prompt_recall": _prompt_recall_metric(base_dir, cand_dir, gold_dir),
         "extraction_found": _extraction_metric(base_dir, cand_dir, gold_dir, judge_id),
@@ -358,6 +384,15 @@ def _metrics(
     return results
 
 
+def _search_precision_metric(base_scores: dict, cand_scores: dict) -> MetricResult:
+    """Unpaired pooled relevant top-10 slots (S1, Block B); only a run with a live search counts."""
+    if not cand_scores["search"]["live"]:
+        return MetricResult(measured=False, note=NO_LIVE_SEARCH)
+    base_k = base_scores["search"]["precision_at_10"]["pooled"]["k"]
+    cand_k = cand_scores["search"]["precision_at_10"]["pooled"]["k"]
+    return MetricResult(wins=max(cand_k - base_k, 0), losses=max(base_k - cand_k, 0))
+
+
 def _screening_metric(
     base_dir: Path, cand_dir: Path, gold_dir: Path, decision: str
 ) -> MetricResult:
@@ -368,15 +403,14 @@ def _screening_metric(
         for record in load_screening_gold(gold_dir)
         if record.in_screening_set and record.decision == decision
     ]
-    return _tally(
-        (
-            key,
-            None,
-            model_decision(base, key, "screening_1.json") == decision,
-            model_decision(cand, key, "screening_1.json") == decision,
-        )
-        for key in papers
-    )
+
+    def good(run: dict, key: str) -> bool:
+        outcome = model_decision(run, key, "screening_1.json")
+        # Amendment j: `uncertain` papers go downstream, so on a gold include it is not a loss;
+        # on a gold exclude it is not a win.
+        return outcome in {"include", "uncertain"} if decision == "include" else outcome == decision
+
+    return _tally((key, None, good(base, key), good(cand, key)) for key in papers)
 
 
 def _retrieval_metric(base_dir: Path, cand_dir: Path, gold_dir: Path) -> MetricResult:
@@ -533,18 +567,26 @@ def _is_good(judged: JudgedValue, name: str, *, complete_only: bool = False) -> 
 
 
 def _gates(
-    metrics: dict[str, MetricResult],
+    base_dir: Path,
+    cand_dir: Path,
+    gold_dir: Path,
     base_provenance: RunProvenance,
     cand_provenance: RunProvenance,
     base_scores: dict,
     cand_scores: dict,
     reference: Reference,
 ) -> dict[str, GateResult]:
-    missed = metrics["screening_include"].losses
+    if cand_provenance.status == "search_only":
+        not_measured = GateResult(True, SEARCH_ONLY_RUN, report_only=True)
+        return {
+            "include gate": not_measured,
+            "failed-calls gate": not_measured,
+            "latency gate": not_measured,
+        }
     base_failed = _failed_calls(base_scores)
     cand_failed = _failed_calls(cand_scores)
     return {
-        "include gate": GateResult(missed == 0, f"{missed} gold includes newly missed (0 allowed)"),
+        "include gate": _include_gate(base_dir, cand_dir, gold_dir),
         "failed-calls gate": GateResult(
             cand_failed <= base_failed, f"candidate {cand_failed}, reference {base_failed}"
         ),
@@ -556,6 +598,57 @@ def _gates(
             reference.latency_budget_s,
         ),
     }
+
+
+def _include_gate(base_dir: Path, cand_dir: Path, gold_dir: Path) -> GateResult:
+    """Amendment j: no gold include newly excluded or failed, and at most 3 left `uncertain`."""
+    base = load_screening_run(base_dir / "screening_1.json")
+    cand = load_screening_run(cand_dir / "screening_1.json")
+    includes = [
+        record.paper_key
+        for record in load_screening_gold(gold_dir)
+        if record.in_screening_set and record.decision == "include"
+    ]
+    outcomes = {key: model_decision(cand, key, "screening_1.json") for key in includes}
+    missed = sum(
+        model_decision(base, key, "screening_1.json") not in MISSED and outcomes[key] in MISSED
+        for key in includes
+    )
+    uncertain = sum(outcome == "uncertain" for outcome in outcomes.values())
+    return GateResult(
+        missed == 0 and uncertain <= MAX_UNCERTAIN_INCLUDES,
+        f"{missed} gold includes newly excluded or failed (0 allowed); "
+        f"{uncertain} gold includes uncertain (<= {MAX_UNCERTAIN_INCLUDES} allowed)",
+    )
+
+
+def _report_only_guards(
+    target: str | None, fix: bool, base: RunProvenance, cand: RunProvenance
+) -> tuple[str, ...]:
+    """`correctness` is report-only for a pure search or screening change (amendment k)."""
+    if fix or target not in PURE_SELECTION_TARGETS or _extraction_changed(base, cand):
+        return ()
+    return ("correctness",)
+
+
+def _extraction_changed(base: RunProvenance, cand: RunProvenance) -> bool:
+    """Whether anything that shapes extraction differs between the two runs' provenance."""
+
+    def shaping(provenance: RunProvenance) -> tuple:
+        versions = {
+            role: version
+            for role, version in provenance.prompt_versions.items()
+            if role.startswith(EXTRACTION_PROVENANCE_PREFIX)
+        }
+        return (
+            provenance.models.get("extraction"),
+            versions,
+            provenance.chunker_version,
+            provenance.embedding_model,
+            provenance.context_settings,
+        )
+
+    return shaping(base) != shaping(cand)
 
 
 def _failed_calls(scores: dict) -> int:
@@ -611,8 +704,9 @@ def _verdict(
     fix: bool,
     keep_threshold: int,
     repeat_diff: int,
+    report_only: tuple[str, ...] = (),
 ) -> Verdict:
-    guards = list(GUARD_METRICS) if fix else [name for name in GUARD_METRICS if name != target]
+    guards = [name for name in GUARD_METRICS if (fix or name != target) and name not in report_only]
     active_gates = [gate for gate in gates.values() if not gate.report_only]
     if not all(gate.passed for gate in active_gates) or any(metrics[g].worse for g in guards):
         return "reject"
@@ -620,10 +714,9 @@ def _verdict(
         return "accept fix"
     assert target is not None
     result = metrics[target]
-    if (
-        result.net >= _keep_bar(target, keep_threshold, repeat_diff)
-        and len(result.win_papers) >= MIN_WIN_PAPERS
-    ):
+    # `search_precision` is unpaired (top-10 slots, not papers): there are no winning papers.
+    enough_papers = target == "search_precision" or len(result.win_papers) >= MIN_WIN_PAPERS
+    if result.net >= _keep_bar(target, keep_threshold, repeat_diff) and enough_papers:
         return "keep"
     return "no change"
 
@@ -684,9 +777,11 @@ def _gate_status(gate: GateResult) -> str:
     return "pass" if gate.passed else "FAIL"
 
 
-def _metric_row(name: str, result: MetricResult, target: str | None) -> str:
+def _metric_row(
+    name: str, result: MetricResult, target: str | None, report_only: tuple[str, ...] = ()
+) -> str:
     label = f"`{name}`" + (" (target)" if name == target else "")
-    if name in REPORT_ONLY_METRICS and name != target:
+    if (name in REPORT_ONLY_METRICS or name in report_only) and name != target:
         label += " (report only)"
     if not result.measured:
         return f"| {label} | not measured | | | {result.note} |"

@@ -16,6 +16,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
+import openai
+import requests
+from instructor.core.exceptions import InstructorError
 from pydantic import BaseModel, TypeAdapter
 
 from eval.harness.adapters import Adapter, get_adapter
@@ -26,6 +29,7 @@ from eval.harness.gold import (
     ExtractionGold,
     PoolPaper,
     ScreeningGold,
+    SearchSnapshot,
     UnseenPaper,
     load_extraction_gold,
     load_page_text,
@@ -48,6 +52,7 @@ from eval.harness.records import (
 )
 from eval.harness.score import score_run
 from eval.harness.scoring import RESULTS_DIR
+from eval.harness.search_live import SEARCH_FILE, gold_index, new_papers
 from eval.harness.tokens import DEFAULT_TOKENIZER, tokenizer_prompt_tokens
 from eval.harness.topics import TOPICS_DIR, Topic, load_topic
 from src.llm.ollama import (
@@ -59,6 +64,8 @@ from src.llm.ollama import (
 from src.llm.settings import FULL_BODY_MIN_CONTEXT_LENGTH, get_settings
 
 SCREENING_PASSES = 2
+SEARCH_ERRORS = (requests.RequestException, openai.OpenAIError, InstructorError)
+SEARCH_DURATION_DECIMALS = 1
 POOL_ONLY_FIELDS = {"paper_key", "origin", "search_rank", "aliases"}
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -284,13 +291,87 @@ async def _extract_gold_papers(
     return run
 
 
+@dataclass
+class SearchRun:
+    """The live searches of a run: one snapshot per topic, the problem that stopped it, if any."""
+
+    snapshots: dict[str, SearchSnapshot] = field(default_factory=dict)
+    error: str | None = None
+
+    @property
+    def durations(self) -> dict[str, float]:
+        """Seconds each topic's search took."""
+        return {topic_id: snapshot.duration_s for topic_id, snapshot in self.snapshots.items()}
+
+
+async def _search_everything(
+    adapter: Adapter, topics: dict[str, Topic], search_size: int
+) -> SearchRun:
+    """Run the live search of every topic; a fallback, a transport error or a short list stops it.
+
+    `OpenAlexClient` prints a failed request and returns what it has, so a short result list is
+    how a swallowed OpenAlex error shows up here.
+    """
+    system = adapter.provenance()
+    run = SearchRun()
+    for topic_id, topic in topics.items():
+        _progress(f"search: {topic_id}")
+        started = time.perf_counter()
+        try:
+            record = await adapter.search(topic)
+        except SEARCH_ERRORS as exc:
+            run.error = f"search for {topic_id} failed: {type(exc).__name__}: {exc}"
+            break
+        duration = time.perf_counter() - started
+        run.snapshots[topic_id] = SearchSnapshot(
+            topic_id=topic_id,
+            retrieved_at=f"{datetime.now(UTC):%Y-%m-%dT%H:%M:%SZ}",
+            duration_s=round(duration, SEARCH_DURATION_DECIMALS),
+            search_model=system["models"]["search"],
+            search_prompt_version=system["prompt_versions"]["search"],
+            synthetic_abstract=record.synthetic_abstract,
+            fallback_used=record.fallback_used,
+            openalex_params={"start_year": topic.min_year},
+            papers=record.papers,
+        )
+        if record.fallback_used:
+            run.error = f"query expansion failed for {topic_id} and fell back to the raw question"
+            break
+        if len(record.papers) < search_size:
+            run.error = (
+                f"search for {topic_id} returned {len(record.papers)} papers, "
+                f"fewer than the top {search_size} (an OpenAlex request failed?)"
+            )
+            break
+        _progress(f"search: {topic_id} done in {duration:.0f} s, {len(record.papers)} papers")
+    return run
+
+
+def _search_timings(search: SearchRun | None) -> dict[str, float] | None:
+    return search.durations if search is not None else None
+
+
+def _unjudged_papers(
+    search: SearchRun, gold_dir: Path, gold: list[ScreeningGold], search_size: int
+) -> int:
+    """How many top-`search_size` search papers are not in the gold pool and need the judge."""
+    return sum(
+        len(new_papers(snapshot.papers, gold_index(gold_dir, topic_id, gold), search_size))
+        for topic_id, snapshot in search.snapshots.items()
+    )
+
+
 def _incomplete_reason(
     models: list[str],
     base_url: str,
     screening_runs: list[list[ScreeningRecord]],
     extraction: dict[str, ExtractionOutput],
+    search: SearchRun | None = None,
 ) -> str | None:
-    """Why a run cannot be scored: Ollama failed after the run, or a call hit the infrastructure."""
+    """Why a run cannot be scored: a failed search, Ollama failing after the run, or a call that
+    hit the infrastructure."""
+    if search is not None and search.error:
+        return search.error
     try:
         check_models(models, base_url)
     except OllamaCheckError as exc:
@@ -308,14 +389,21 @@ def _save(run_dir: Path, name: str, value: Any, value_type: Any) -> None:
     (run_dir / name).write_bytes(payload + b"\n")
 
 
+def _save_search(run_dir: Path, search: SearchRun | None) -> None:
+    if search is not None:
+        _save(run_dir, SEARCH_FILE, search.snapshots, dict[str, SearchSnapshot])
+
+
 def _save_outputs(
     run_dir: Path,
     provenance: RunProvenance,
     screening_runs: list[list[ScreeningRecord]],
     extraction_run: ExtractionRun,
     timings: Timings,
+    search: SearchRun | None = None,
 ) -> None:
     run_dir.mkdir(parents=True)
+    _save_search(run_dir, search)
     _save(run_dir, "provenance.json", provenance, RunProvenance)
     for number, records in enumerate(screening_runs, start=1):
         _save(run_dir, f"screening_{number}.json", records, list[ScreeningRecord])
@@ -348,6 +436,69 @@ def _save_unseen(
     _save(run_dir, "timings.json", timings, Timings)
 
 
+def _needs_search_judge(
+    search: SearchRun | None, gold_dir: Path, gold: list[ScreeningGold], search_size: int
+) -> bool:
+    """Whether a live search has new papers that must be judged before the run can be scored."""
+    return search is not None and _unjudged_papers(search, gold_dir, gold, search_size) > 0
+
+
+async def _run_search_only(
+    adapter: Adapter,
+    system: dict[str, Any],
+    run_dir: Path,
+    topics: dict[str, Topic],
+    gold: list[ScreeningGold],
+    gold_dir: Path,
+    results_dir: Path,
+    search_size: int,
+    *,
+    run_id: str,
+    started_at: datetime,
+    git_commit: str,
+    snapshots: dict[str, str],
+) -> RunSummary:
+    """Run only the live search: no screening, no extraction; scored once its papers are judged."""
+    settings = get_settings()
+    search_model = system["models"]["search"]
+    _progress(f"checking search model: {search_model}")
+    context_lengths = check_context_lengths(
+        [search_model], settings.ollama_base_url, settings.min_context_length
+    )
+    digests = precheck_models([search_model], settings.ollama_base_url)
+    search = await _search_everything(adapter, topics, search_size)
+    reason = _incomplete_reason([search_model], settings.ollama_base_url, [], {}, search)
+    status: RunStatus = "incomplete" if reason else "search_only"
+    provenance = RunProvenance(
+        status=status,
+        incomplete_reason=reason,
+        adapter=adapter.name,
+        git_commit=git_commit,
+        started_at=f"{started_at:%Y-%m-%dT%H:%M:%SZ}",
+        ollama_digests=digests,
+        context_length=context_lengths[search_model],
+        context_lengths=context_lengths,
+        model_identities={search_model: identity(search_model, digests)},
+        ollama_version=ollama_version(settings.ollama_base_url),
+        gold_version=gold_dir.name,
+        snapshot_retrieved_at=snapshots,
+        **system,
+    )
+    run_dir.mkdir(parents=True)
+    _save(run_dir, "provenance.json", provenance, RunProvenance)
+    _save_search(run_dir, search)
+    timings = Timings(retrieval_s={}, extraction_s={}, search_s=_search_timings(search) or {})
+    _save(run_dir, "timings.json", timings, Timings)
+    results_path = None
+    if status == "search_only" and _needs_search_judge(search, gold_dir, gold, search_size):
+        _progress(f"Next: make eval-search-judge RUN={run_id} && make eval-score RUN={run_id}")
+    elif status == "search_only":
+        results_path = score_run(run_dir, gold_dir, results_dir, search_size=search_size)
+    return RunSummary(
+        run_id=run_id, status=status, incomplete_reason=reason, results_path=results_path
+    )
+
+
 async def run_eval(
     adapter_name: str,
     data_root: Path,
@@ -359,8 +510,13 @@ async def run_eval(
     retrieval_only: bool = False,
     papers: Literal["gold", "unseen"] = "gold",
     max_extraction_s: float | None = None,
+    run_search: bool = False,
+    search_only: bool = False,
 ) -> RunSummary:
-    """Run the eval for one adapter and the configured models; score it if it is complete."""
+    """Run the eval for one adapter and the configured models; score it if it is complete.
+
+    `run_search` also runs the live search of every topic; `search_only` runs only that.
+    """
     settings = get_settings()
     if settings.repository_backend != "memory":
         raise RuntimeError(
@@ -368,6 +524,8 @@ async def run_eval(
         )
     if retrieval_only and papers == "unseen":
         raise ValueError("--retrieval-only cannot be combined with --papers unseen")
+    if (run_search or search_only) and (retrieval_only or papers == "unseen"):
+        raise ValueError("live search cannot be combined with --retrieval-only or --papers unseen")
     adapter = get_adapter(adapter_name)
     system = adapter.provenance()
     started_at = datetime.now(UTC)
@@ -383,6 +541,22 @@ async def run_eval(
     extraction_gold = load_extraction_gold(gold_dir)
     run_id = f"{started_at:%Y%m%dT%H%M%S}-{adapter.name}-{git_commit}"
     run_dir = outputs_dir(data_root, run_id)
+
+    if search_only:
+        return await _run_search_only(
+            adapter,
+            system,
+            run_dir,
+            topics,
+            gold,
+            gold_dir,
+            results_dir,
+            search_size,
+            run_id=run_id,
+            started_at=started_at,
+            git_commit=git_commit,
+            snapshots=snapshots,
+        )
 
     if retrieval_only:
         extraction_run = _retrieve_gold_papers(adapter, data_root, extraction_gold, pools, topics)
@@ -485,6 +659,7 @@ async def run_eval(
     context_length = context_lengths[system["models"]["extraction"]]
     _progress(f"models ready, context length {context_length}")
 
+    search = await _search_everything(adapter, topics, search_size) if run_search else None
     inputs = _screening_inputs(gold, pools)
     passes = [
         await _screen_everything(adapter, inputs, topics, number)
@@ -508,9 +683,10 @@ async def run_eval(
         screening_papers=sum(len(papers) for papers in inputs.values()),
         retrieval_s=extraction_run.retrieval_s,
         extraction_s=extraction_run.extraction_s,
+        search_s=_search_timings(search),
     )
     reason = extraction_run.time_guard_error or _incomplete_reason(
-        models, settings.ollama_base_url, screening_runs, extraction_run.extraction
+        models, settings.ollama_base_url, screening_runs, extraction_run.extraction, search
     )
     status: RunStatus = "incomplete" if reason else "complete"
     provenance = RunProvenance(
@@ -528,9 +704,11 @@ async def run_eval(
         snapshot_retrieved_at=snapshots,
         **system,
     )
-    _save_outputs(run_dir, provenance, screening_runs, extraction_run, timings)
+    _save_outputs(run_dir, provenance, screening_runs, extraction_run, timings, search)
     results_path = None
-    if status == "complete":
+    if status == "complete" and _needs_search_judge(search, gold_dir, gold, search_size):
+        _progress(f"Next: make eval-search-judge RUN={run_id} && make eval-score RUN={run_id}")
+    elif status == "complete":
         _progress("scoring")
         results_path = score_run(run_dir, gold_dir, results_dir, search_size=search_size)
     return RunSummary(
@@ -545,6 +723,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--retrieval-only", action="store_true")
     parser.add_argument("--papers", choices=["gold", "unseen"], default="gold")
     parser.add_argument("--max-extraction-s", type=float, default=None)
+    parser.add_argument("--run-search", action="store_true", help="also run the live search")
+    parser.add_argument(
+        "--search-only", action="store_true", help="run only the live search (no screening)"
+    )
     args = parser.parse_args(argv)
     try:
         summary = asyncio.run(
@@ -554,6 +736,8 @@ def main(argv: list[str] | None = None) -> int:
                 retrieval_only=args.retrieval_only,
                 papers=args.papers,
                 max_extraction_s=args.max_extraction_s,
+                run_search=args.run_search,
+                search_only=args.search_only,
             )
         )
     except (ValueError, RuntimeError, OSError) as exc:

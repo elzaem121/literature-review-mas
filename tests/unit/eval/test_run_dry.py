@@ -102,7 +102,7 @@ def scripted_screener(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-def run(workspace: Path, *, retrieval_only: bool = False) -> RunSummary:
+def run(workspace: Path, *, retrieval_only: bool = False, **options: Any) -> RunSummary:
     return asyncio.run(
         run_eval(
             "phase1",
@@ -112,6 +112,7 @@ def run(workspace: Path, *, retrieval_only: bool = False) -> RunSummary:
             results_dir=workspace / "results",
             search_size=SEARCH_SIZE,
             retrieval_only=retrieval_only,
+            **options,
         )
     )
 
@@ -557,3 +558,98 @@ def test_run_eval_requires_32k_for_extraction_model_when_context_full_body_is_tr
     context = read(workspace / "data" / "outputs" / summary.run_id / "context.json")
     assert context["WA1"]["mode"] == "full"
     assert context["WA1"]["tier"] == "no_refs"
+
+
+def write_search_judgments(run_dir: Path, decision: str) -> None:
+    """Judge every top result of the live search that is not in the gold pool."""
+    snapshots = read(run_dir / "search.json")
+    topics = {
+        topic_id: {
+            paper["openalex_id"]: {"decision": decision, "source": "judge"}
+            for paper in snapshot["papers"]
+        }
+        for topic_id, snapshot in snapshots.items()
+    }
+    (run_dir / "search_judgments.json").write_text(
+        json.dumps({"topics": topics, "totals": {}}), encoding="utf-8"
+    )
+
+
+def test_a_run_search_run_saves_the_live_search_and_waits_for_the_search_judge(
+    workspace: Path, ollama: list[list[str]], fake_surface: None, capsys: pytest.CaptureFixture[str]
+):
+    summary = run(workspace, run_search=True)
+
+    run_dir = workspace / "data" / "outputs" / summary.run_id
+    assert summary.status == "complete"
+    assert summary.results_path is None
+    assert f"Next: make eval-search-judge RUN={summary.run_id}" in capsys.readouterr().out
+    search = read(run_dir / "search.json")
+    assert sorted(search) == ["ta_mini", "tb_mini"]
+    assert search["ta_mini"]["search_prompt_version"] == "v1"
+    assert search["ta_mini"]["fallback_used"] is False
+    assert len(search["ta_mini"]["papers"]) == 5
+    timings = read(run_dir / "timings.json")
+    assert sorted(timings["search_s"]) == ["ta_mini", "tb_mini"]
+
+    write_search_judgments(run_dir, "include")
+    results = score_run(run_dir, workspace / "gold", workspace / "results", search_size=SEARCH_SIZE)
+
+    scored = read(results)
+    assert scored["search"]["live"] is True
+    assert scored["search"]["precision_at_10"]["pooled"]["n"] == 6
+    assert scored["search"]["precision_at_10"]["pooled"]["k"] == 6
+    assert scored["latency_budget_s"] > 0
+
+
+def test_a_default_run_never_touches_live_search(workspace: Path, ollama: list[list[str]]):
+    summary = run(workspace)
+
+    run_dir = workspace / "data" / "outputs" / summary.run_id
+    assert not (run_dir / "search.json").exists()
+    assert read(run_dir / "timings.json")["search_s"] is None
+    assert read(summary.results_path)["search"]["live"] is False
+
+
+def test_a_search_only_run_saves_the_search_and_skips_screening_and_extraction(
+    workspace: Path, ollama: list[list[str]], fake_surface: None
+):
+    summary = run(workspace, search_only=True)
+
+    run_dir = workspace / "data" / "outputs" / summary.run_id
+    assert summary.status == "search_only"
+    assert sorted(path.name for path in run_dir.iterdir()) == [
+        "provenance.json",
+        "search.json",
+        "timings.json",
+    ]
+    assert ollama == [["qwen2.5-coder:7b-ctx16k"]] * len(ollama)
+    assert read(run_dir / "provenance.json")["status"] == "search_only"
+
+    write_search_judgments(run_dir, "exclude")
+    scored = read(score_run(run_dir, workspace / "gold", workspace / "results", search_size=3))
+    assert scored["status"] == "search_only"
+    assert sorted(scored) == ["provenance", "run_id", "search", "status"]
+    # the top result of ta_mini is the gold include WA1 (matched by title); the rest are judged out
+    assert scored["search"]["precision_at_10"]["pooled"]["k"] == 1
+    assert not (run_dir / "errors.md").exists()
+
+
+def test_a_search_that_returns_too_few_papers_makes_the_run_incomplete(
+    workspace: Path, ollama: list[list[str]], fake_surface: None, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(
+        "src.pipeline.search.api_client.OpenAlexClient.execute_retrieval",
+        lambda self, *args, **kwargs: [],
+    )
+
+    summary = run(workspace, search_only=True)
+
+    assert summary.status == "incomplete"
+    assert "returned 0 papers, fewer than the top 3" in summary.incomplete_reason
+    assert summary.results_path is None
+
+
+def test_live_search_cannot_be_combined_with_retrieval_only(workspace: Path):
+    with pytest.raises(ValueError, match="live search cannot be combined"):
+        run(workspace, retrieval_only=True, run_search=True)

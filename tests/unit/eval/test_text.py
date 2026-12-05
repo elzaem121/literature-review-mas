@@ -48,3 +48,15 @@ def test_joined_runs_ignores_a_chunk_listed_twice_and_handles_no_chunks():
 
     assert runs == ["ab"]
     assert joined_runs([]) == []
+
+
+def test_doi_helpers_strip_the_resolver_and_a_version_suffix():
+    from eval.harness.text import base_doi, normalize_doi
+
+    assert normalize_doi("https://DOI.org/10.1000/ABC") == "10.1000/abc"
+    assert normalize_doi("http://dx.doi.org/10.1000/abc") == "10.1000/abc"
+    assert normalize_doi("") is None and normalize_doi(None) is None
+    assert base_doi("https://doi.org/10.31219/osf.io/xyz_v2") == "10.31219/osf.io/xyz"
+    assert base_doi("https://doi.org/10.21203/rs.3.rs-1/v1") == "10.21203/rs.3.rs-1"
+    assert base_doi("10.1000/abc.v3") == "10.1000/abc"
+    assert base_doi("10.1000/abc") == "10.1000/abc"

@@ -109,3 +109,48 @@ def test_gpt_oss_32k_is_registered_with_low_reasoning_and_requires_32k_context(
 
     assert seen == {"models": ["gpt-oss:20b-ctx32k"], "minimum": 32768}
     assert judge.identity == "id32"
+
+
+class Usage:
+    prompt_tokens = 120
+    completion_tokens = 7
+
+
+class UsageCompletions(Completions):
+    async def create_with_completion(self, **kwargs: Any) -> Any:
+        self.kwargs = kwargs
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return self.outcome, type("Completion", (), {"usage": Usage()})()
+
+
+def usage_judge(outcome: Any) -> tuple[OllamaJudge, UsageCompletions]:
+    judge = OllamaJudge("gpt-oss:20b-ctx32k", "http://localhost:11434/v1")
+    completions = UsageCompletions(outcome)
+    judge._llm = type("Llm", (), {"chat": type("Chat", (), {"completions": completions})()})()
+    return judge, completions
+
+
+def test_judge_with_usage_returns_the_verdict_and_the_reported_tokens():
+    verdict = CorrectnessVerdict(correct="yes", reason="same")
+    judge, completions = usage_judge(verdict)
+
+    result = asyncio.run(judge.judge_with_usage("system", "user", CorrectnessVerdict))
+
+    assert result == (verdict, 120, 7)
+    assert completions.kwargs["temperature"] == 0
+    assert completions.kwargs["reasoning_effort"] == "low"
+    assert completions.kwargs["model"] == "gpt-oss:20b-ctx32k"
+
+
+def test_judge_with_usage_reports_a_format_failure_as_none_and_raises_a_tripped_guard():
+    try:
+        CorrectnessVerdict.model_validate({"correct": "maybe"})
+    except ValidationError as exc:
+        cause = exc
+    judge, _ = usage_judge(retry_error(cause))
+    assert asyncio.run(judge.judge_with_usage("s", "u", CorrectnessVerdict)) == (None, 0, 0)
+
+    guard, _ = usage_judge(retry_error(PromptTruncatedError("cut")))
+    with pytest.raises(PromptTruncatedError):
+        asyncio.run(guard.judge_with_usage("s", "u", CorrectnessVerdict))
