@@ -1,15 +1,21 @@
 # Status
 
 > Where the project is now. Every commit updates it, unless its message contains `[no-status]` (`AGENTS.md`, "Definition of Done").
-> Last updated: 2026-12-05 · state as of commit `871d6be` (a commit cannot name its own hash)
+> Last updated: 2026-12-08 · state as of commit `4099b0b` (a commit cannot name its own hash)
 
 ## Phase and block
 
 - **Phase:** 2b — Pipeline (`v0.4`), `docs/plan_v2.md` section 10. Phase 2a is closed (tag `v0.3`).
-- **Block:** **Block B — Paper selection** (`docs/designs/phase2b.md` Part 4; Steps B1, B2 and B3 done, B4 next). Block A and Block C are closed.
+- **Block:** **Block B — Paper selection** (`docs/designs/phase2b.md` Part 4; Steps B1 to B4 done, B5 next). Block A and Block C are closed.
 - **Reference run:** `eval/results/20261203T163148-phase1-8a13fd8.json` (`CX-M+FB`, kept 2026-12-03; `keep_threshold: 4`; frozen cluster baseline remains `eval/results/20261127T160606-phase1-e7f7169.json`).
 
 ## Last finished step
+
+- **Block B Step B4 closed by owner decision: `BX-SC3` adopted as the default screening config** (2026-12-08, `docs/decisions.md` row 2026-12-08):
+  - Defaults now `SCREENING_MODEL=qwen3.6:35b-a3b-ctx32k`, `SCREENING_PROMPT_VERSION=v2`, `SCREENING_REASONING_EFFORT=none` (`src/llm/settings.py`); `v1` stays available by setting. No other pipeline change; `eval/reference.json` not moved. Reason: the owner wants fewer, more relevant papers (precision): 23/36 gold excludes excluded against 8/36. Lost 2 gold includes: `W4403274833`, and `W4220861150` (may be a gold error, **owner to verify**).
+  - **Include gate amended post hoc:** the `<= 3` `uncertain` cap is removed from `eval/harness/compare.py` (uncertain papers go downstream, so they are not losses); the "0 newly excluded or failed" rule is unchanged in code, so `eval-compare` would still print `reject` for `BX-SC3` on its 2 lost includes; the adoption is an owner exception, recorded as such. Design `phase2b.md` S1/B4 text synced.
+  - Tests: the test profile pins the 7B `v1` screening so the fakes and `golden_run.json` stay unchanged; `test_settings.py` checks the new defaults; the `uncertain` cap test now asserts no cap. `make test` 768 passed, `ruff check` and `ruff format --check` clean.
+  - `docs/plan_v2.md` Block D: the held-out topic also validates `BX-SC3` (prompt `v2` was revised on the same 60 papers; overfitting risk).
 
 - **Block B Step B4 — `BX-SC3`: `reject`, by the include gate only** (run `20261205T213915-phase1-cb446f2`, `qwen3.6:35b-a3b-ctx32k` thinking off, prompt `v2` + safeguard): `screening_exclude` **+15** (16W/1L, 23/36), `screening_include` 0W/2L; include gate FAIL (2 gold includes `exclude`, **7** `uncertain` > 3); failed calls 0; 18 papers `uncertain` in total; screening 341 s/338 s per pass (7B about 180 s). Reference, default prompt `v1`, default model and plan box unchanged. Finding F15. All three B4 experiments rejected; the open question for the owner is in "Next step".
 
@@ -161,7 +167,7 @@
 
 ## Next step
 
-- **Owner decision on how Block B closes screening** (BG4 is not met: three rejected runs, F15), then Step B5. B4 text: per `docs/designs/phase2b.md` Part 4: screening experiment `BX-SC1` (per-criterion output, prompt `v2`, `uncertain` papers downstream, #37). Watch the include-bias margin (0) when spot-checking new papers (#43).
+- **Step B5** (`docs/designs/phase2b.md` Part 4). Watch the include-bias margin (0) when spot-checking new papers (#43). The owner verifies the gold label of `W4220861150`.
 - The owner runs `make eval-sync` to back up the Step R4/R5 outputs and the B3 run `20261205T133606-phase1-1dbfcd8` and the Sonnet confirmation judgments (`judgments/claude-sonnet-5-5/`) (`20261203T163148-phase1-8a13fd8-enforced`, `20261204T152950-phase1-1146c11`) in `EVAL_DATA_DIR`.
 
 ## Open decisions

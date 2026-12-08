@@ -52,7 +52,6 @@ REPORT_ONLY_METRICS = ("retrieval_recall", "complete")
 NO_LIVE_SEARCH = "no live search.json"
 SEARCH_ONLY_RUN = "search-only run"
 SKIPPED_FORMAT_FAILURE = "judge format failure"
-MAX_UNCERTAIN_INCLUDES = 3
 MISSED = {"exclude", "failed"}
 # Targets that change only search or screening: extraction is untouched, `correctness` only drifts.
 PURE_SELECTION_TARGETS = {"screening_include", "screening_exclude", "search_precision"}
@@ -601,7 +600,7 @@ def _gates(
 
 
 def _include_gate(base_dir: Path, cand_dir: Path, gold_dir: Path) -> GateResult:
-    """Amendment j: no gold include newly excluded or failed, and at most 3 left `uncertain`."""
+    """Amendment j (cap removed 2026-12-08): no gold include newly excluded or failed."""
     base = load_screening_run(base_dir / "screening_1.json")
     cand = load_screening_run(cand_dir / "screening_1.json")
     includes = [
@@ -616,9 +615,9 @@ def _include_gate(base_dir: Path, cand_dir: Path, gold_dir: Path) -> GateResult:
     )
     uncertain = sum(outcome == "uncertain" for outcome in outcomes.values())
     return GateResult(
-        missed == 0 and uncertain <= MAX_UNCERTAIN_INCLUDES,
+        missed == 0,
         f"{missed} gold includes newly excluded or failed (0 allowed); "
-        f"{uncertain} gold includes uncertain (<= {MAX_UNCERTAIN_INCLUDES} allowed)",
+        f"{uncertain} gold includes uncertain (no cap: they go downstream)",
     )
 
 

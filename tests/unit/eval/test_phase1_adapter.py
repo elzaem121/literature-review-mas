@@ -132,6 +132,7 @@ def test_the_provenance_names_the_models_prompts_and_retrieval_settings(
             "full_body_max_tokens": 27500,
             "full_body_chars_per_token": 3.2,
             "extraction_reasoning_effort": "none",
+            "screening_reasoning_effort": "none",
         },
     }
 

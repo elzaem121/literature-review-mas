@@ -217,7 +217,7 @@ def test_an_include_the_reference_already_missed_is_not_newly_missed(
     assert result.gates["include gate"].passed
 
 
-def test_the_include_gate_allows_three_uncertain_gold_includes_and_fails_on_four(
+def test_the_include_gate_has_no_cap_on_uncertain_gold_includes(
     base: Path, cand: Path, reference_file: Path
 ):
     decide(cand, {"WA1": "uncertain", "WA2": "uncertain", "WA6": "uncertain"})
@@ -226,9 +226,8 @@ def test_the_include_gate_allows_three_uncertain_gold_includes_and_fails_on_four
     four = run_compare(base, cand, reference_file, "screening_exclude")
 
     assert three.gates["include gate"].passed
-    assert not four.gates["include gate"].passed
+    assert four.gates["include gate"].passed
     assert "4 gold includes uncertain" in four.gates["include gate"].detail
-    assert four.verdict == "reject"
 
 
 def test_gold_uncertain_papers_are_left_out_of_both_screening_metrics(

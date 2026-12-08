@@ -255,11 +255,11 @@ def test_the_stored_screening_row_has_the_checks_and_the_v2_version(v2):
     assert by_decision["failed"].criterion_checks is None
 
 
-def test_reasoning_effort_is_sent_only_when_set(monkeypatch: pytest.MonkeyPatch):
+def test_reasoning_effort_is_sent_as_set(monkeypatch: pytest.MonkeyPatch):
     from src.pipeline.screening.screening_agent import AcademicScreeningAgent
 
-    assert AcademicScreeningAgent._llm_kwargs() == {}
-    monkeypatch.setenv("SCREENING_REASONING_EFFORT", "none")
+    assert AcademicScreeningAgent._llm_kwargs() == {"reasoning_effort": "none"}
+    monkeypatch.setenv("SCREENING_REASONING_EFFORT", "low")
     get_settings.cache_clear()
 
-    assert AcademicScreeningAgent._llm_kwargs() == {"reasoning_effort": "none"}
+    assert AcademicScreeningAgent._llm_kwargs() == {"reasoning_effort": "low"}

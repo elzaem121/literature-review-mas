@@ -296,7 +296,7 @@ Process (the default; a block may adjust it): one EGM cycle per block. Its brain
 - [ ] Latency optimisation and budget check (CG6, decisions 2026-12-01 and 2026-12-02): revisit/verify the 174.48 s end-to-end budget alongside parallel extraction (section 11)
 - [ ] End-to-end run
 - [ ] Parallel extraction (moved from Block C, decision 2026-11-30): papers extracted concurrently, run time reported from the end-to-end run, no gate
-- [ ] Small held-out topic, measured and reported
+- [ ] Small held-out topic, measured and reported; it also validates the `BX-SC3` screening default (`qwen3.6:35b-a3b-ctx32k`, prompt `v2`; decision 2026-12-08): prompt `v2` was revised on the same 60 gold papers, so measure its exclude and include recall and `uncertain` count on papers it has not seen, against prompt `v1`
 - [ ] Full drift report; update `docs/findings.md`
 - [ ] Tag `v0.4`
 

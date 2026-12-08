@@ -30,6 +30,11 @@ def test_profile(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("REPOSITORY_BACKEND", "memory")
     monkeypatch.setenv("OPENALEX_EMAIL", "tests@example.invalid")
     monkeypatch.delenv("DATABASE_URL", raising=False)
+    # The fakes and the golden run are written for the 7B `v1` screening; tests of the defaults
+    # (`test_settings.py`) and of `v2` (`test_screening_v2.py`) set what they need themselves.
+    monkeypatch.setenv("SCREENING_MODEL", "qwen2.5-coder:7b-ctx16k")
+    monkeypatch.setenv("SCREENING_PROMPT_VERSION", "v1")
+    monkeypatch.delenv("SCREENING_REASONING_EFFORT", raising=False)
     get_settings.cache_clear()
     get_repository.cache_clear()
     set_fake_answers(default_registry())

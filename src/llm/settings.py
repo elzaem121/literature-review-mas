@@ -20,9 +20,9 @@ class Settings(BaseSettings):
     profile: Literal["local", "test"] = "local"
     ollama_base_url: str = "http://localhost:11434/v1"
     search_model: str = "qwen2.5-coder:7b-ctx16k"
-    screening_model: str = "qwen2.5-coder:7b-ctx16k"
-    screening_prompt_version: Literal["v1", "v2"] = "v1"
-    screening_reasoning_effort: Literal["none", "low", "medium", "high"] | None = None
+    screening_model: str = "qwen3.6:35b-a3b-ctx32k"
+    screening_prompt_version: Literal["v1", "v2"] = "v2"
+    screening_reasoning_effort: Literal["none", "low", "medium", "high"] | None = "none"
     extraction_model: str = "qwen3.6:35b-a3b-ctx32k"
     min_context_length: int = 16384  # smallest num_ctx a role model may have; 0 turns the check off
     truncation_margin_tokens: int = 256  # the prompt guard fires within this many tokens of num_ctx

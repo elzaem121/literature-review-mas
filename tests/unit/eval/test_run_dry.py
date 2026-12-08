@@ -173,6 +173,7 @@ def test_a_retrieval_only_run_skips_ollama_and_writes_provenance_retrieval_and_c
         "full_body_max_tokens": 27500,
         "full_body_chars_per_token": 3.2,
         "extraction_reasoning_effort": "none",
+        "screening_reasoning_effort": "none",
     }
     context = read(run_dir / "context.json")
     assert sorted(context) == ["WA1", "WB1"]

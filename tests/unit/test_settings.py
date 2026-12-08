@@ -7,13 +7,21 @@ from src.llm.settings import Settings, get_settings
 
 
 def test_the_derived_16k_model_is_the_default(monkeypatch: pytest.MonkeyPatch):
-    for name in ("SEARCH_MODEL", "SCREENING_MODEL", "EXTRACTION_MODEL", "EMBEDDING_MODEL"):
+    for name in (
+        "SEARCH_MODEL",
+        "SCREENING_MODEL",
+        "SCREENING_PROMPT_VERSION",
+        "EXTRACTION_MODEL",
+        "EMBEDDING_MODEL",
+    ):
         monkeypatch.delenv(name, raising=False)
 
     settings = get_settings()
 
     assert settings.search_model == "qwen2.5-coder:7b-ctx16k"
-    assert settings.screening_model == "qwen2.5-coder:7b-ctx16k"
+    assert settings.screening_model == "qwen3.6:35b-a3b-ctx32k"
+    assert settings.screening_prompt_version == "v2"
+    assert settings.screening_reasoning_effort == "none"
     assert settings.extraction_model == "qwen3.6:35b-a3b-ctx32k"
     assert settings.embedding_model == "sentence-transformers/all-MiniLM-L6-v2"
     assert settings.min_context_length == 16384
